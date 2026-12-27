@@ -483,4 +483,18 @@
   <data name="Android_LicenseTitle" xml:space="preserve"><value>Android SDK 许可协议</value></data>
   <data name="Android_LicenseIntro" xml:space="preserve"><value>Google 要求你接受以下条款。接受后 D1V 会下载 {0} 到 {1}。</value></data>
   <data name="Android_Agree" xml:space="preserve"><value>同意并安装</value></data>
+  <data name="ComputerUse_Title" xml:space="preserve"><value>电脑操作</value></data>
+  <data name="ComputerUse_Setting" xml:space="preserve"><value>允许智能体使用这台电脑上的应用</value></data>
+  <data name="ComputerUse_SettingDetail" xml:space="preserve"><value>每个应用在每个会话中需要你批准一次。终端、密码管理器、管理员窗口和 D1V 自身永远不会被使用。按 Esc 即可停止。</value></data>
+  <data name="ComputerUse_On" xml:space="preserve"><value>开</value></data>
+  <data name="ComputerUse_Off" xml:space="preserve"><value>关</value></data>
+  <data name="ComputerUse_AccessQuestion" xml:space="preserve"><value>允许智能体使用 {0} 吗？</value></data>
+  <data name="ComputerUse_AccessFull" xml:space="preserve"><value>在会话结束前，它可以读取并操作该应用的窗口。发送、删除或付款前会再次询问你。</value></data>
+  <data name="ComputerUse_AccessReadOnly" xml:space="preserve"><value>它只能读取该应用的窗口，不能操作。</value></data>
+  <data name="ComputerUse_Allow" xml:space="preserve"><value>允许</value></data>
+  <data name="ComputerUse_Reject" xml:space="preserve"><value>拒绝</value></data>
+  <data name="ComputerUse_AllowOnce" xml:space="preserve"><value>允许一次</value></data>
+  <data name="ComputerUse_AllowOnceQuestion" xml:space="preserve"><value>允许执行一次此操作吗？</value></data>
+  <data name="ComputerUse_Working" xml:space="preserve"><value>D1V 正在使用 {0}</value></data>
+  <data name="ComputerUse_Stop" xml:space="preserve"><value>停止（Esc）</value></data>
 </root>

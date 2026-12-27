@@ -1,0 +1,21 @@
+// CsWin32 (Microsoft.Windows.CsWin32) generates these from Windows metadata: the UI Automation COM
+// interfaces computer use reads windows with (ComputerUse/).
+CUIAutomation8
+IUIAutomation
+IUIAutomationElement
+IUIAutomationElementArray
+IUIAutomationTreeWalker
+IUIAutomationCacheRequest
+IUIAutomationInvokePattern
+IUIAutomationTogglePattern
+IUIAutomationSelectionItemPattern
+IUIAutomationExpandCollapsePattern
+IUIAutomationValuePattern
+IUIAutomationRangeValuePattern
+IUIAutomationScrollPattern
+IUIAutomationTextPattern
+IUIAutomationTextRange
+IUIAutomationTextRangeArray
+UIA_PATTERN_ID
+UIA_PROPERTY_ID
+UIA_CONTROLTYPE_ID

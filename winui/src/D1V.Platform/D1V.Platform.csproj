@@ -24,6 +24,8 @@
     <!-- Foundation only (app lifecycle, app notifications, badges): no WinUI in this library. -->
     <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="$(D1VWindowsAppSdkVersion)" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />
+    <!-- Build-time source generator for the UI Automation interfaces listed in NativeMethods.txt. -->
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.183" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\D1V.Core\D1V.Core.csproj" />

@@ -422,8 +422,13 @@ public sealed partial class SettingsWindow : Window
             Section("Settings_SecuritySection"),
             Card("Bypass_SettingTitle", "Bypass_SettingDescription", hello, "\uE928"),
             Card("Approval_SettingTitle", "Approval_SettingDescription", RequireHelloToggle(helloNote), "\uE72E"),
-            helloNote);
+            helloNote,
+            ComputerUseCard());
     }
+
+    private FrameworkElement ComputerUseCard() => AppServices.ComputerUse is { } computer
+        ? D1V.Workbench.ComputerUse.ComputerUseSettingsCard.Create(computer)
+        : new Grid { Visibility = Visibility.Collapsed };
 
     /// <summary>Turning it on needs Windows Hello set up, or nothing risky could be allowed any more.</summary>
     private ToggleSwitch RequireHelloToggle(TextBlock note)

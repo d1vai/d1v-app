@@ -484,5 +484,12 @@
   "Carry out the plan.": "按计划执行。",
   "Planning can change once the running turn has ended.": "等当前这一轮结束后才能切换计划模式。",
   "The local agent on this PC is too old to plan. Update D1V to use it.": "这台电脑上的本地智能体版本过旧，无法先做计划。请更新 D1V。",
-  "Android Emulator": "安卓模拟器"
+  "Android Emulator": "安卓模拟器",
+  "Clicking {0}": "正在点击{0}",
+  "Double-clicking {0}": "正在双击{0}",
+  "Reading the window": "正在读取窗口",
+  "Looking at the window": "正在查看窗口",
+  "Typing with Return, which may send": "输入内容含回车，可能会直接发送",
+  "Unnamed button": "无名称的按钮",
+  "Click content that cannot be read in “{0}”": "点击“{0}”中无法读取的内容"
 }
