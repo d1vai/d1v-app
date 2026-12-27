@@ -87,6 +87,8 @@ public sealed partial class DemoLocalDaemon : IDisposable
         LocalMethod.SessionsFork, LocalMethod.SessionsSide, LocalMethod.SessionsRewind, LocalMethod.SessionsCompact,
         LocalMethod.SessionsRewindPreview, LocalMethod.SessionsImportScan, LocalMethod.SessionsImport, LocalMethod.SchedulesList,
         LocalMethod.SchedulesSave, LocalMethod.SchedulesDelete, LocalMethod.SchedulesRun,
+        LocalMethod.RemoteStatus, LocalMethod.RemoteEnable, LocalMethod.RemoteDisable, LocalMethod.RemoteSet,
+        LocalMethod.RemoteRespond, LocalMethod.RemoteUpdateDevice, LocalMethod.RemoteRemoveDevice,
     }.Order(StringComparer.Ordinal).ToArray();
 
     /// <summary>

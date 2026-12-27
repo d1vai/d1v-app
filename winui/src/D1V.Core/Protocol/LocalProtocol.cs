@@ -990,6 +990,13 @@ public static class LocalMethod
     public const string SchedulesSave = "schedules.save";
     public const string SchedulesDelete = "schedules.delete";
     public const string SchedulesRun = "schedules.run";
+    public const string RemoteStatus = "remote.status";
+    public const string RemoteEnable = "remote.enable";
+    public const string RemoteDisable = "remote.disable";
+    public const string RemoteSet = "remote.set";
+    public const string RemoteRespond = "remote.respond";
+    public const string RemoteUpdateDevice = "remote.update_device";
+    public const string RemoteRemoveDevice = "remote.remove_device";
 
     // Session options, environments, accounts and model providers.
     public const string ModelsList = "models.list";
@@ -1013,6 +1020,7 @@ public static class LocalMethod
         TasksPin, GrantsList, GrantsRevoke, ProvidersRegister, ChromeStatus, ChromeConnect, ModelsList, EnvStatus, EnvMerge, AccountSetDefaultEnv,
         AccountClearDefaultEnv, AccountStatus, ProvidersSave, ProvidersRemove, ProvidersTest, FilesSearch, CommandsList,
         CommandsExpand, SessionsFork, SessionsSide, SessionsCompact, SessionsRewind, SessionsRewindPreview, InboxList, InboxCancel, InboxPromote, SessionsImportScan, SessionsImport,
+        RemoteStatus, RemoteEnable, RemoteDisable, RemoteSet, RemoteRespond, RemoteUpdateDevice, RemoteRemoveDevice,
             ];
 }
 
@@ -1024,6 +1032,7 @@ public static class LocalNotificationMethod
     public const string TaskChanged = "task.changed";
     public const string InboxChanged = "inbox.changed";
     public const string SchedulesChanged = "schedules.changed";
+    public const string RemoteChanged = "remote.changed";
 }
 
 public static class LocalProviderMethod

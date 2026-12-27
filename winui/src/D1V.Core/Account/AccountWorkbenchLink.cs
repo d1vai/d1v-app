@@ -39,6 +39,16 @@ public sealed class AccountWorkbenchLink : IDisposable
         account.SessionEnded += OnSessionEnded;
         account.PropertyChanged += OnAccountChanged;
         _userId = account.User?.Id;
+
+        var remote = store.Remote;
+        remote.Settings = settings;
+        remote.DeviceName = () => device.DisplayName;
+        // A demo account never reaches a real daemon or relay.
+        remote.Account = () => _acceptsDefaultEnvironment && account.IsSignedIn && account.User is { Id: > 0 } user
+            ? new LocalRemoteAccount(user.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), user.Email ?? user.Nickname ?? "D1V")
+            : null;
+        remote.UserToken = () => account.Api.Token;
+        remote.UseAtRelay = hostId => CloudRelay.UseAsync(hostId, account.Api.Token);
     }
 
     public DefaultEnvironmentBootstrap Bootstrap { get; }
@@ -78,6 +88,8 @@ public sealed class AccountWorkbenchLink : IDisposable
     {
         if (e.PropertyName is not (nameof(AccountStore.User) or null)) return;
         var id = _account.User?.Id;
+        // The user arrived after the daemon answered: who the computer belongs to is checked again.
+        if (id is > 0 && id != _userId && _store.Connection.IsConnected) _ = _store.Remote.RefreshAsync();
         if (id == _userId) return;
         _userId = id;
         if (id is not null) EnsureDefaultEnvironment();
@@ -86,6 +98,7 @@ public sealed class AccountWorkbenchLink : IDisposable
     private void OnSessionEnded(AccountSessionEnd end)
     {
         _userId = null;
+        if (_acceptsDefaultEnvironment) _ = _store.Remote.SignOutAsync();
         // Clear the daemon's default environment; the project and the device tag stay, so signing in again reuses it.
         _ = Bootstrap.SignOutAsync(_acceptsDefaultEnvironment && _store.Connection.IsConnected ? _store.Client : null);
     }

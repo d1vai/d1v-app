@@ -23,7 +23,7 @@ namespace D1V.App.Settings;
 /// </summary>
 public sealed partial class SettingsWindow : Window
 {
-    public static readonly string[] Pages = ["account", "general", "appearance", "notifications", "providers", "integrations", "about"];
+    public static readonly string[] Pages = ["account", "cloud", "general", "appearance", "notifications", "providers", "integrations", "about"];
 
     private readonly IAppSettingsStore _settings = AppServices.Get<IAppSettingsStore>();
     private readonly NavigationView _nav;
@@ -50,6 +50,7 @@ public sealed partial class SettingsWindow : Window
             OpenPaneLength = 240,
         };
         AddItem("account", "\uE77B");
+        AddItem("cloud", "\uE753");
         AddItem("general", "\uE713");
         AddItem("appearance", "\uE790");
         AddItem("notifications", "\uEA8F");

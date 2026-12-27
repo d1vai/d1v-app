@@ -10,6 +10,10 @@ public sealed partial class LocalAgentStore
     /// <summary>The daemon's scheduled tasks, reloaded on every connection and on <c>schedules.changed</c>.</summary>
     public LocalSchedules Schedules => _schedules ??= new LocalSchedules(_client, _ui);
 
+    private LocalRemoteControl? _remote;
+    /// <summary>Cloud Computer: this PC used from the account's phones.</summary>
+    public LocalRemoteControl Remote => _remote ??= new LocalRemoteControl(_client, _ui);
+
     /// <summary>
     /// Adds sessions an import created or changed to the sidebar, one by one like a fork: a whole
     /// reload would redraw the list under the open dialog.

@@ -42,6 +42,7 @@ public abstract record LocalNotification
     public sealed record TaskChanged(LocalTaskInfo Value) : LocalNotification;
     public sealed record InboxChanged(LocalInboxChanged Value) : LocalNotification;
     public sealed record SchedulesChanged(LocalSchedulesList Value) : LocalNotification;
+    public sealed record RemoteChanged(LocalRemoteStatus Value) : LocalNotification;
     public sealed record Connection(LocalConnectionState State) : LocalNotification;
     public sealed record Unknown(string Method) : LocalNotification;
 }
@@ -422,6 +423,7 @@ public sealed class LocalClient
                 LocalNotificationMethod.TaskChanged => new LocalNotification.TaskChanged(LocalTaskInfo.Read(Params())),
                 LocalNotificationMethod.InboxChanged => new LocalNotification.InboxChanged(LocalInboxChanged.Read(Params())),
                 LocalNotificationMethod.SchedulesChanged => new LocalNotification.SchedulesChanged(LocalSchedulesList.Read(Params())),
+                LocalNotificationMethod.RemoteChanged => new LocalNotification.RemoteChanged(LocalRemoteStatus.Read(Params())),
                 _ => new LocalNotification.Unknown(method),
             };
         }

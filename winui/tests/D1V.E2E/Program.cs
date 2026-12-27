@@ -129,6 +129,7 @@ public static class Program
         }
 
         if (_only is null || _only.Contains("22-signed-in")) SignIn(app, daemon, Path.Combine(root, "account"), model.BaseUrl, guard);
+        if (_only is null || _only.Contains("37-cloud-computer-request")) CloudRequest(app, Path.Combine(root, "cloud"), guard);
 
         var report = new StringBuilder();
         report.AppendLine($"D1V end-to-end run, {DateTime.Now:yyyy-MM-dd HH:mm}");
@@ -903,6 +904,44 @@ public static class Program
     }
 
     /// <summary>
+    /// The demo daemon's phone asks to get in (a real one needs a paired device): the dialog's answer
+    /// reaches the daemon and the device is connected.
+    /// </summary>
+    private static void CloudRequest(string app, string root, EgressGuard guard)
+    {
+        var start = new ProcessStartInfo(app) { UseShellExecute = false, ArgumentList = { "--isolated", "--demo", "--demo-account", "--lang", "en-US" } };
+        start.Environment["D1V_APP_DATA"] = Directory.CreateDirectory(Path.Combine(root, "app")).FullName;
+        start.Environment["D1V_TEST_MODE"] = "1";
+        start.Environment.Remove("D1V_DAEMON_ENDPOINT");
+        guard.Apply(start);
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("D1V did not start");
+        var ui = new Ui(process.Id);
+        try
+        {
+            _window = ui.MainWindow(TimeSpan.FromSeconds(60));
+            Ui.BringToFront(_window);
+            Do("37-cloud-computer-request", "a phone's request to use this PC shows its code, and Allow lets it in", () =>
+            {
+                var avery = ui.Find("Avery", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(30));
+                Ui.Click(avery);
+                Ui.Click(ui.Find("Cloud Computer", exact: true, timeout: TimeSpan.FromSeconds(10)));
+                // The code is read digit by digit.
+                ui.Find("4 8 2 1 9 3", timeout: TimeSpan.FromSeconds(20));
+                Shot("37a-cloud-request");
+                Ui.Click(ui.Find("Allow", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(5)));
+                Ui.Click(avery);
+                ui.Find("1 device connected", timeout: TimeSpan.FromSeconds(15));
+                Ui.Keys("escape");
+            });
+        }
+        finally
+        {
+            try { if (!process.HasExited) { process.CloseMainWindow(); if (!process.WaitForExit(5000)) process.Kill(entireProcessTree: true); } }
+            catch (Exception) { }
+        }
+    }
+
+    /// <summary>
     /// A second launch on a fresh profile against the fake d1v.ai account backend: email sign-in with the
     /// demo code, a revoked session that asks to sign in again, and sign-out. Never a real account.
     /// </summary>
@@ -919,6 +958,7 @@ public static class Program
         start.Environment["D1V_TEST_MODE"] = "1";
         start.Environment["D1V_TRACE_EXCEPTIONS"] = "1";
         start.Environment["D1V_API_BASE_URL"] = backend.BaseUrl;
+        start.Environment["D1V_RELAY_URL"] = backend.BaseUrl;
         start.Environment.Remove("D1V_DAEMON_ENDPOINT");
         guard.Apply(start);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("D1V did not start");
@@ -941,6 +981,22 @@ public static class Program
                 ui.Find("This PC: ", timeout: TimeSpan.FromSeconds(10));
                 Shot("22a-account-menu");
                 Ui.Keys("escape");
+            });
+            Do("22b-cloud-computer", "Cloud Computer turns on against the fake relay (the daemon registers and connects), keeps the PC awake, and turns off", () =>
+            {
+                OpenSettings();
+                var settings = ui.Window(w => Ui.NameOf(w).Contains("Settings", StringComparison.Ordinal), what: "Settings window");
+                Ui.Click(ui.Find("Cloud Computer", ControlType.ListItem, exact: true, timeout: TimeSpan.FromSeconds(10)));
+                Ui.Click(ui.Find("Cloud Computer", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(10)));
+                ui.Find("Ready for your phone", timeout: TimeSpan.FromSeconds(60));
+                Ui.WaitUntil(() => backend.RelayConnections == 1, TimeSpan.FromSeconds(10), "the daemon to hold the relay connection");
+                ui.Find("Keep this PC awake", timeout: TimeSpan.FromSeconds(10));
+                Shot("22b-cloud-computer-on");
+                Ui.Click(ui.Find("Cloud Computer", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(10)));
+                ui.Find("Use this PC from your phone too", timeout: TimeSpan.FromSeconds(30));
+                Ui.WaitUntil(() => backend.RelayConnections == 0, TimeSpan.FromSeconds(10), "the relay connection to close");
+                if (settings.TryGetCurrentPattern(WindowPattern.Pattern, out var w)) ((WindowPattern)w).Close();
+                Ui.BringToFront(_window!);
             });
             Do("23-session-expired", "when the backend revokes the session, the app asks to sign in again", () =>
             {

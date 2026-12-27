@@ -188,6 +188,7 @@ public sealed class WorkbenchHost : IWorkbenchHost
             BypassServices = new ComposerServices { Consent = _consent, WindowHandle = () => App.Current?.SettingsWindowHandle ?? IntPtr.Zero },
         },
         "account" => new AccountSettingsPage(_services),
+        "cloud" => new CloudComputerPage(_services),
         _ => null,
     };
 
@@ -200,6 +201,8 @@ public sealed class WorkbenchHost : IWorkbenchHost
     public event Action? AccountChanged;
 
     public void SignOut() => _services.Entry.SignOut();
+
+    public D1V.Core.Store.LocalRemoteControl Remote => _services.Store.Remote;
 
     public async Task HandleSignInCallbackAsync(Uri url)
     {

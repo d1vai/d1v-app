@@ -458,7 +458,8 @@ public class LocalProtocolTests
             "models.list", "env.status", "env.merge", "account.set_default_env", "account.clear_default_env", "account.status",
             "providers.save", "providers.remove", "providers.test", "files.search", "commands.list", "commands.expand",
             "sessions.fork", "sessions.side", "sessions.compact", "sessions.rewind", "sessions.rewind_preview", "inbox.list", "inbox.cancel", "inbox.promote", "sessions.import_scan",
-            "sessions.import",
+            "sessions.import", "remote.status", "remote.enable", "remote.disable", "remote.set", "remote.respond",
+            "remote.update_device", "remote.remove_device",
         ], LocalMethod.All);
         Assert.Equal(LocalMethod.All.Count, LocalMethod.All.Distinct().Count());
         // Every method the demo daemon answers is a known one, so its hello list is a subset of All.

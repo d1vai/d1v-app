@@ -181,6 +181,9 @@ public interface IWorkbenchHost
     /// <summary>Ends the D1V session (the caller asked first). The local workbench keeps its sessions.</summary>
     void SignOut();
 
+    /// <summary>Cloud Computer: this PC used from the account's phones.</summary>
+    D1V.Core.Store.LocalRemoteControl Remote { get; }
+
     /// <summary>A <c>d1vai://login</c> callback reached the app: finishes the web sign-in waiting for it.</summary>
     Task HandleSignInCallbackAsync(Uri url);
 

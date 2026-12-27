@@ -12,6 +12,8 @@ namespace D1V.E2E;
 /// <c>D1V_API_BASE_URL=http://127.0.0.1:&lt;port&gt;</c>. Nothing here is a real credential.
 /// Test-only control routes: <c>GET /__test/revoke</c> revokes the demo account's sessions (the app
 /// then sees an expired session), <c>GET /__test/calls</c> lists the requests seen so far.
+/// It also stands in for the Cloud Computer relay (<c>D1V_RELAY_URL</c>): it registers the computer and
+/// holds its WebSocket open, answering pings. No device ever connects.
 /// </summary>
 public sealed class FakeAccountServer : IDisposable
 {
@@ -30,6 +32,10 @@ public sealed class FakeAccountServer : IDisposable
         _listener.Start();
         _ = Task.Run(AcceptLoopAsync);
     }
+
+    /// <summary>The computers holding a relay connection now.</summary>
+    public int RelayConnections => _relayConnections;
+    private int _relayConnections;
 
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
     public string BaseUrl => $"http://127.0.0.1:{Port}";
@@ -81,6 +87,22 @@ public sealed class FakeAccountServer : IDisposable
                 "DELETE" => AccountHttpMethod.Delete,
                 _ => AccountHttpMethod.Get,
             };
+            if (target == "/v1/hosts" && method == AccountHttpMethod.Post)
+            {
+                // The relay takes the account from the user token, as the backend names it.
+                var who = await Backend.SendAsync(new(AccountHttpMethod.Get, new Uri(BaseUrl + "/api/user/info"), headers, null, TimeSpan.FromSeconds(30)));
+                var account = who.Status == 200 ? JsonNode.Parse(who.Body)?["data"]?["id"]?.ToString() : null;
+                Console.WriteLine($"relay: register -> {(account is null ? 401 : 200)}");
+                await WriteAsync(stream, account is null ? 401 : 200, "application/json", Encoding.UTF8.GetBytes(account is null
+                    ? "{\"error\":\"unauthorized\"}"
+                    : $"{{\"host_token\":\"hst_{account}_fake\",\"account_id\":\"{account}\"}}"));
+                return;
+            }
+            if (target == "/v1/host" && headers.TryGetValue("Sec-WebSocket-Key", out var key))
+            {
+                await HoldRelayAsync(stream, key);
+                return;
+            }
             var request = new AccountHttpRequest(method, new Uri(BaseUrl + target), headers, body.Length == 0 ? null : body, TimeSpan.FromSeconds(30));
             AccountHttpResponse response;
             try { response = await Backend.SendAsync(request); }
@@ -106,6 +128,33 @@ public sealed class FakeAccountServer : IDisposable
             return Encoding.UTF8.GetBytes(answer.ToJsonString());
         }
         return Encoding.UTF8.GetBytes(text.Replace("https://pai.example.invalid/v1", _modelBaseUrl, StringComparison.Ordinal));
+    }
+
+    /// <summary>The computer's relay connection: each "ping" gets its "pong", until it closes.</summary>
+    private async Task HoldRelayAsync(NetworkStream stream, string key)
+    {
+        var accept = Convert.ToBase64String(System.Security.Cryptography.SHA1.HashData(Encoding.ASCII.GetBytes(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
+        await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n"));
+        Interlocked.Increment(ref _relayConnections);
+        Console.WriteLine("relay: computer connected");
+        using var socket = System.Net.WebSockets.WebSocket.CreateFromStream(stream, new System.Net.WebSockets.WebSocketCreationOptions { IsServer = true });
+        try
+        {
+            var buffer = new byte[64 * 1024];
+            while (true)
+            {
+                var got = await socket.ReceiveAsync(buffer.AsMemory(), _stop.Token);
+                if (got.MessageType == System.Net.WebSockets.WebSocketMessageType.Close) break;
+                if (Encoding.UTF8.GetString(buffer, 0, got.Count) == "ping")
+                    await socket.SendAsync("pong"u8.ToArray(), System.Net.WebSockets.WebSocketMessageType.Text, true, _stop.Token);
+            }
+        }
+        catch (Exception e) when (e is System.Net.WebSockets.WebSocketException or OperationCanceledException or IOException) { }
+        finally
+        {
+            Interlocked.Decrement(ref _relayConnections);
+            Console.WriteLine("relay: computer disconnected");
+        }
     }
 
     private string Revoke()

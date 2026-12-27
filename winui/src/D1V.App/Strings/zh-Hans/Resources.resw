@@ -284,4 +284,5 @@
   <data name="Hotkey_RecordHint" xml:space="preserve"><value>按 Esc 取消，按退格键删除快捷键。</value></data>
   <data name="Hotkey_None" xml:space="preserve"><value>未设置</value></data>
   <data name="Hotkey_Clear" xml:space="preserve"><value>清除快捷键</value></data>
+  <data name="SettingsPage_cloud" xml:space="preserve"><value>云电脑</value></data>
 </root>

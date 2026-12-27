@@ -65,6 +65,36 @@ public sealed partial class DemoLocalDaemon
                 }
                 return Reply(new LocalSessionsImportResult(results.ToValueList()));
             }
+            case LocalMethod.RemoteStatus:
+                return Reply(_remote);
+            case LocalMethod.RemoteEnable:
+            {
+                if (Params<LocalRemoteEnableParams>() is not { } p) return Fail(LocalErrorCode.InvalidParams, "account required");
+                var now = DateTimeOffset.UtcNow;
+                return Reply(Changed(_remote with
+                {
+                    Enabled = true, Connection = LocalRemoteConnection.Online, Name = p.Name, HostId = "demo-host", AccountId = p.AccountId, AccountLabel = p.AccountLabel,
+                    Devices = [new("demo-ipad", "Avery's iPad", "ipados", "iPad Pro", LocalRemoteAccess.View, LastSeenAt: now.AddHours(-3).ToUnixTimeMilliseconds())],
+                    Requests = [new("demo-request", "demo-iphone", "Avery's iPhone", "ios", "iPhone 17 Pro", "482193", now.AddMinutes(2).ToUnixTimeMilliseconds())],
+                }));
+            }
+            case LocalMethod.RemoteDisable:
+                return Reply(Changed(FrameFlag(line, "forget") ? new() : _remote with { Enabled = false, Connection = LocalRemoteConnection.Off, Requests = [] }));
+            case LocalMethod.RemoteSet:
+                return Reply(Changed(_remote with { KeepAwake = FrameFlag(line, "keep_awake") }));
+            case LocalMethod.RemoteRespond:
+            {
+                if (_remote.Requests.FirstOrDefault(r => r.RequestId == FrameText(line, "request_id")) is not { } asked)
+                    return Fail(LocalErrorCode.NotFound, "no such request");
+                var devices = _remote.Devices.ToList();
+                if (FrameFlag(line, "allow"))
+                    devices.Insert(0, new(asked.DeviceId, asked.Name, asked.Platform, asked.Model, FrameAccess(line), Online: true));
+                return Reply(Changed(_remote with { Devices = devices.ToValueList(), Requests = _remote.Requests.Where(r => r != asked).ToValueList() }));
+            }
+            case LocalMethod.RemoteUpdateDevice:
+                return Reply(Changed(_remote with { Devices = _remote.Devices.Select(d => d.DeviceId == FrameText(line, "device_id") ? d with { Access = FrameAccess(line) } : d).ToValueList() }));
+            case LocalMethod.RemoteRemoveDevice:
+                return Reply(Changed(_remote with { Devices = _remote.Devices.Where(d => d.DeviceId != FrameText(line, "device_id")).ToValueList() }));
             case LocalMethod.SchedulesList:
                 return Reply(new LocalSchedulesList(_schedules.ToValueList()));
             case LocalMethod.SchedulesSave:
@@ -108,6 +138,30 @@ public sealed partial class DemoLocalDaemon
                 return null;
         }
     }
+
+    private LocalRemoteStatus _remote = new();
+
+    private LocalRemoteStatus Changed(LocalRemoteStatus next)
+    {
+        _remote = next;
+        Broadcast(LocalNotificationMethod.RemoteChanged, next);
+        return next;
+    }
+
+    private static string FrameText(string line, string name)
+    {
+        using var frame = System.Text.Json.JsonDocument.Parse(line);
+        return frame.RootElement.GetProperty("params").TryGetProperty(name, out var value) ? value.GetString() ?? "" : "";
+    }
+
+    private static bool FrameFlag(string line, string name)
+    {
+        using var frame = System.Text.Json.JsonDocument.Parse(line);
+        return frame.RootElement.GetProperty("params").TryGetProperty(name, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.True;
+    }
+
+    private static LocalRemoteAccess FrameAccess(string line) =>
+        Enum.TryParse<LocalRemoteAccess>(FrameText(line, "access"), ignoreCase: true, out var access) ? access : LocalRemoteAccess.Control;
 
     private void BroadcastSchedules() => Broadcast(LocalNotificationMethod.SchedulesChanged, new LocalSchedulesList(_schedules.ToValueList()));
 

@@ -350,4 +350,67 @@
   <data name="Agent_Days" xml:space="preserve"><value>{0} 天</value></data>
   <data name="Agent_GroupClaudeGpt" xml:space="preserve"><value>Claude 和 GPT</value></data>
   <data name="Agent_AccountOf" xml:space="preserve"><value>{0} 账户</value></data>
+  <data name="Cloud_Title" xml:space="preserve"><value>云电脑</value></data>
+  <data name="Cloud_SignedOut" xml:space="preserve"><value>登录后使用</value></data>
+  <data name="Cloud_Off" xml:space="preserve"><value>在手机上也能使用这台电脑</value></data>
+  <data name="Cloud_Connecting" xml:space="preserve"><value>正在连接…</value></data>
+  <data name="Cloud_Ready" xml:space="preserve"><value>等待手机连接</value></data>
+  <data name="Cloud_OneConnected" xml:space="preserve"><value>已连接 1 台设备</value></data>
+  <data name="Cloud_Connected" xml:space="preserve"><value>已连接 {0} 台设备</value></data>
+  <data name="Cloud_Asking" xml:space="preserve"><value>{0} 请求连接</value></data>
+  <data name="Cloud_Offline" xml:space="preserve"><value>网络不通，正在重试…</value></data>
+  <data name="Cloud_Paused" xml:space="preserve"><value>当前套餐下已暂停</value></data>
+  <data name="Cloud_Rejected" xml:space="preserve"><value>请关闭后重新开启</value></data>
+  <data name="Cloud_Unsupported" xml:space="preserve"><value>请更新本地服务后使用云电脑。</value></data>
+  <data name="Cloud_KeepAwake" xml:space="preserve"><value>保持电脑唤醒</value></data>
+  <data name="Cloud_KeepAwakeDetail" xml:space="preserve"><value>接通电源时不会自动睡眠。</value></data>
+  <data name="Cloud_OfflineDetail" xml:space="preserve"><value>这台电脑连不上中继服务，正在持续重试。</value></data>
+  <data name="Cloud_RejectedDetail" xml:space="preserve"><value>中继服务不再接受这台电脑，请关闭云电脑后重新开启。</value></data>
+  <data name="Cloud_PausedTitle" xml:space="preserve"><value>这台电脑已暂停</value></data>
+  <data name="Cloud_PausedDetail" xml:space="preserve"><value>当前套餐不包含这台电脑。设备和权限都会保留。</value></data>
+  <data name="Cloud_PausedOne" xml:space="preserve"><value>{0} 套餐包含 1 台云电脑，已被另一台占用。设备和权限都会保留。</value></data>
+  <data name="Cloud_PausedMany" xml:space="preserve"><value>{0} 套餐包含 {1} 台云电脑，已被其他电脑占用。设备和权限都会保留。</value></data>
+  <data name="Cloud_Upgrade" xml:space="preserve"><value>升级套餐</value></data>
+  <data name="Cloud_UseThisPC" xml:space="preserve"><value>改用这台电脑</value></data>
+  <data name="Cloud_Waiting" xml:space="preserve"><value>等待你确认</value></data>
+  <data name="Cloud_Review" xml:space="preserve"><value>查看…</value></data>
+  <data name="Cloud_CodeLine" xml:space="preserve"><value>验证码 {0}</value></data>
+  <data name="Cloud_Devices" xml:space="preserve"><value>设备</value></data>
+  <data name="Cloud_SignedIn" xml:space="preserve"><value>已登录、尚未连接</value></data>
+  <data name="Cloud_ChooseThisPC" xml:space="preserve"><value>在该设备的 D1V 中选择这台电脑即可连接</value></data>
+  <data name="Cloud_EmptySignedOut" xml:space="preserve"><value>登录 D1V 后开启云电脑，就能在手机上使用这台电脑。</value></data>
+  <data name="Cloud_EmptyOff" xml:space="preserve"><value>开启云电脑，然后在手机或平板上打开 D1V，选择这台电脑。</value></data>
+  <data name="Cloud_EmptyOn" xml:space="preserve"><value>在手机或平板上打开 D1V，用 {0} 登录并选择这台电脑。连接前会在这里请你确认。</value></data>
+  <data name="Cloud_Privacy" xml:space="preserve"><value>会话保留在这台电脑上，与设备之间的连接是端到端加密的。</value></data>
+  <data name="Cloud_View" xml:space="preserve"><value>仅查看</value></data>
+  <data name="Cloud_Control" xml:space="preserve"><value>可操作</value></data>
+  <data name="Cloud_Full" xml:space="preserve"><value>完全控制</value></data>
+  <data name="Cloud_Unknown" xml:space="preserve"><value>未知</value></data>
+  <data name="Cloud_ViewDetail" xml:space="preserve"><value>查看会话和进度，不能发送消息或审批。</value></data>
+  <data name="Cloud_ControlDetail" xml:space="preserve"><value>发送消息、新建会话、单次批准。</value></data>
+  <data name="Cloud_FullDetail" xml:space="preserve"><value>还可使用跳过权限模式和“始终允许”。</value></data>
+  <data name="Cloud_UnknownDetail" xml:space="preserve"><value>由更新版本的 D1V 设置。</value></data>
+  <data name="Cloud_AccessFor" xml:space="preserve"><value>{0} 的权限</value></data>
+  <data name="Cloud_FullAsk" xml:space="preserve"><value>给“{0}”完全控制权限？</value></data>
+  <data name="Cloud_FullWarning" xml:space="preserve"><value>它可以不经询问在这台电脑上运行任何命令。</value></data>
+  <data name="Cloud_GiveFull" xml:space="preserve"><value>授予完全控制</value></data>
+  <data name="Cloud_Remove" xml:space="preserve"><value>移除…</value></data>
+  <data name="Cloud_RemoveAsk" xml:space="preserve"><value>移除“{0}”？</value></data>
+  <data name="Cloud_RemoveDetail" xml:space="preserve"><value>它会立即断开，再次使用这台电脑需要重新申请。</value></data>
+  <data name="Cloud_RemoveDo" xml:space="preserve"><value>移除</value></data>
+  <data name="Cloud_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Cloud_ConnectedNow" xml:space="preserve"><value>当前已连接</value></data>
+  <data name="Cloud_NeverConnected" xml:space="preserve"><value>从未连接</value></data>
+  <data name="Cloud_LastSeen" xml:space="preserve"><value>上次连接：{0}</value></data>
+  <data name="Cloud_MinutesAgo" xml:space="preserve"><value>{0} 分钟前</value></data>
+  <data name="Cloud_HoursAgo" xml:space="preserve"><value>{0} 小时前</value></data>
+  <data name="Cloud_Access" xml:space="preserve"><value>权限</value></data>
+  <data name="Cloud_WantsControl" xml:space="preserve"><value>“{0}”请求控制这台电脑</value></data>
+  <data name="Cloud_Compare" xml:space="preserve"><value>请确认 {0} 上显示的验证码一致</value></data>
+  <data name="Cloud_ComparePhone" xml:space="preserve"><value>请确认手机上显示的验证码一致</value></data>
+  <data name="Cloud_Allow" xml:space="preserve"><value>允许</value></data>
+  <data name="Cloud_DontAllow" xml:space="preserve"><value>不允许</value></data>
+  <data name="Cloud_Later" xml:space="preserve"><value>稍后</value></data>
+  <data name="Cloud_Settings" xml:space="preserve"><value>云电脑设置…</value></data>
+  <data name="Cloud_Hint" xml:space="preserve"><value>在手机或平板上打开 D1V，用 {0} 登录并选择这台电脑。</value></data>
 </root>

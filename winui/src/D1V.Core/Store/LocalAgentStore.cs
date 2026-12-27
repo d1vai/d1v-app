@@ -460,6 +460,9 @@ public sealed partial class LocalAgentStore : INotifyPropertyChanged
                     case LocalNotification.SchedulesChanged { Value: var schedules }:
                         Schedules.Apply(schedules);
                         break;
+                    case LocalNotification.RemoteChanged { Value: var remote }:
+                        Remote.Apply(remote);
+                        break;
                     case LocalNotification.Connection { State: var state }:
                         Connection = state;
                         if (!state.IsConnected) _warmPages.Clear();
@@ -477,6 +480,7 @@ public sealed partial class LocalAgentStore : INotifyPropertyChanged
                             foreach (var unread in _states.Where(s => s.Value.LoadError is not null).Select(s => s.Key).ToArray()) Open(unread);
                             // The first list is the baseline that later finished runs are compared with.
                             _ = Schedules.RefreshAsync();
+                            _ = Remote.RefreshAsync();
                             OnConnected?.Invoke();
                         }
                         break;

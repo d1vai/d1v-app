@@ -107,6 +107,7 @@ public sealed partial class ShellWindow : Window, IShellContext
         Root.Loaded += (_, _) =>
         {
             Guarded("loaded", UpdateAdaptiveLayout);
+            Guarded("cloud computer", OnCloudChanged);
             RequestTitleBarUpdate();
             // The client area's size and the monitor's scale (DPI) both arrive here, also after a restore.
             if (Root.XamlRoot is { } xamlRoot)
@@ -144,6 +145,8 @@ public sealed partial class ShellWindow : Window, IShellContext
         // The account row: name and plan, or "Not signed in"; its menu follows.
         Action account = () => DispatcherQueue.TryEnqueue(BuildAccountMenu);
         _host.AccountChanged += account;
+        Action cloud = () => DispatcherQueue.TryEnqueue(OnCloudChanged);
+        _host.Remote.Changed += cloud;
         // The host and catalog outlive session windows: let go of them when the window closes.
         Closed += (_, _) =>
         {
@@ -153,6 +156,7 @@ public sealed partial class ShellWindow : Window, IShellContext
             _host.SessionSelected -= selected;
             _host.Catalog.ConnectionChanged -= connection;
             _host.AccountChanged -= account;
+            _host.Remote.Changed -= cloud;
             _inspector.Model.Opened -= paneOpened;
             AgentStatusHost.Content = null;
             ReleaseConversation();
@@ -949,6 +953,52 @@ public sealed partial class ShellWindow : Window, IShellContext
 
     private static readonly Uri HelpDocs = new("https://www.d1v.ai/docs");
 
+    /// <summary>Cloud Computer in the account menu: its switch, and what it is doing (which opens its settings).</summary>
+    private void AddCloudItems()
+    {
+        var remote = _host.Remote;
+        if (!remote.IsSupported) return;
+        var toggle = new ToggleMenuFlyoutItem
+        {
+            Text = D1V.Workbench.Common.ViewStrings.T("Cloud_Title"), IsChecked = remote.IsOn, IsEnabled = remote.CanSwitch,
+        };
+        toggle.Click += (_, _) => _ = remote.SetEnabledAsync(toggle.IsChecked);
+        AccountMenu.Items.Add(toggle);
+        var line = new MenuFlyoutItem { Text = D1V.Workbench.Settings.CloudComputerText.Line(remote), Icon = new FontIcon { Glyph = "\uE753" } };
+        var settingsName = D1V.Workbench.Common.ViewStrings.T("Cloud_Settings");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(line, string.Join(" ", settingsName, line.Text));
+        ToolTipService.SetToolTip(line, settingsName);
+        line.Click += (_, _) =>
+        {
+            // While a device is asking, the row opens its request.
+            if (remote.Requests.FirstOrDefault() is { } request) remote.Show(request.RequestId);
+            else App.Current?.ShowSettings("cloud");
+        };
+        AccountMenu.Items.Add(line);
+        AccountMenu.Items.Add(new MenuFlyoutSeparator());
+    }
+
+    private string? _announcedRequest;
+
+    private void OnCloudChanged()
+    {
+        BuildAccountMenu();
+        var remote = _host.Remote;
+        var brush = remote.State switch
+        {
+            D1V.Core.Store.CloudComputerState.Connected => "SystemFillColorSuccessBrush",
+            D1V.Core.Store.CloudComputerState.Asking => "AccentFillColorDefaultBrush",
+            _ => null,
+        };
+        CloudDot.Visibility = brush is null ? Visibility.Collapsed : Visibility.Visible;
+        if (brush is not null && Application.Current.Resources.TryGetValue(brush, out var fill)) CloudDot.Fill = fill as Microsoft.UI.Xaml.Media.Brush;
+        // The request is asked about in the main window only.
+        if (Kind != ShellWindowKind.Main || Content?.XamlRoot is not { } root || remote.PresentedRequest is not { } request) return;
+        if (_announcedRequest != request.RequestId && !IsForeground) AppServices.Get<D1V.Platform.Notifications.ITaskbarService>().Flash(WindowHandle);
+        _announcedRequest = request.RequestId;
+        _ = D1V.Workbench.Settings.CloudComputerRequestDialog.PresentAsync(remote, root, Root.ActualTheme);
+    }
+
     private void BuildAccountMenu()
     {
         var account = _host.Account;
@@ -962,6 +1012,7 @@ public sealed partial class ShellWindow : Window, IShellContext
         AccountMenu.Items.Add(MenuHeader(account.Title, account.PlanBadge));
         AccountMenu.Items.Add(MenuHeader(Loc.Format("Menu_ThisPC", AppServices.DeviceIdentity().DisplayName), null));
         AccountMenu.Items.Add(new MenuFlyoutSeparator());
+        AddCloudItems();
         AccountMenu.Items.Add(MenuItem("Update_New", "\uE735", () => _ = ShowReleaseTourAsync(replay: true)));
         var settings = MenuItem("Menu_Settings", "", () => App.Current?.ShowSettings());
         settings.KeyboardAcceleratorTextOverride = "Ctrl+,";

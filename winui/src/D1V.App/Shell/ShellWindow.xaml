@@ -249,7 +249,11 @@
                 <Button x:Name="AccountButton" Style="{StaticResource SubtleButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="44" Padding="8,4" AccessKey="A">
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <PersonPicture x:Name="AccountPicture" Width="24" Height="24" Initials="D" />
+                        <Grid Width="24" Height="24">
+                            <PersonPicture x:Name="AccountPicture" Width="24" Height="24" Initials="D" />
+                            <!-- A device connected (green) or asking (accent), seen with the menu closed. -->
+                            <Ellipse x:Name="CloudDot" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-1,-1" Visibility="Collapsed" />
+                        </Grid>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                             <TextBlock x:Name="AccountName" x:Uid="AccountName" FontSize="13" TextTrimming="CharacterEllipsis" />
                             <TextBlock x:Name="DaemonStatusText" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />

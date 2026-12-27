@@ -350,4 +350,67 @@ This file runs a program or follows a link when it is opened. It was written in 
   <data name="Agent_Days" xml:space="preserve"><value>{0} days</value></data>
   <data name="Agent_GroupClaudeGpt" xml:space="preserve"><value>Claude and GPT</value></data>
   <data name="Agent_AccountOf" xml:space="preserve"><value>{0} account</value></data>
+  <data name="Cloud_Title" xml:space="preserve"><value>Cloud Computer</value></data>
+  <data name="Cloud_SignedOut" xml:space="preserve"><value>Sign in to use it</value></data>
+  <data name="Cloud_Off" xml:space="preserve"><value>Use this PC from your phone too</value></data>
+  <data name="Cloud_Connecting" xml:space="preserve"><value>Connecting…</value></data>
+  <data name="Cloud_Ready" xml:space="preserve"><value>Ready for your phone</value></data>
+  <data name="Cloud_OneConnected" xml:space="preserve"><value>1 device connected</value></data>
+  <data name="Cloud_Connected" xml:space="preserve"><value>{0} devices connected</value></data>
+  <data name="Cloud_Asking" xml:space="preserve"><value>{0} wants to connect</value></data>
+  <data name="Cloud_Offline" xml:space="preserve"><value>No connection, retrying…</value></data>
+  <data name="Cloud_Paused" xml:space="preserve"><value>Paused by your plan</value></data>
+  <data name="Cloud_Rejected" xml:space="preserve"><value>Turn it off and on again</value></data>
+  <data name="Cloud_Unsupported" xml:space="preserve"><value>Update the local agent to use Cloud Computer.</value></data>
+  <data name="Cloud_KeepAwake" xml:space="preserve"><value>Keep this PC awake</value></data>
+  <data name="Cloud_KeepAwakeDetail" xml:space="preserve"><value>While plugged in, it does not go to sleep on its own.</value></data>
+  <data name="Cloud_OfflineDetail" xml:space="preserve"><value>This PC cannot reach the relay service. It keeps trying.</value></data>
+  <data name="Cloud_RejectedDetail" xml:space="preserve"><value>The relay service no longer accepts this PC. Turn Cloud Computer off and on again.</value></data>
+  <data name="Cloud_PausedTitle" xml:space="preserve"><value>This PC is paused</value></data>
+  <data name="Cloud_PausedDetail" xml:space="preserve"><value>Your plan does not cover this PC. Devices and permissions are kept.</value></data>
+  <data name="Cloud_PausedOne" xml:space="preserve"><value>Your {0} plan covers 1 cloud computer, and another one is using it. Devices and permissions are kept.</value></data>
+  <data name="Cloud_PausedMany" xml:space="preserve"><value>Your {0} plan covers {1} cloud computers, and others are using them. Devices and permissions are kept.</value></data>
+  <data name="Cloud_Upgrade" xml:space="preserve"><value>Upgrade Plan</value></data>
+  <data name="Cloud_UseThisPC" xml:space="preserve"><value>Use This PC Instead</value></data>
+  <data name="Cloud_Waiting" xml:space="preserve"><value>Waiting for you</value></data>
+  <data name="Cloud_Review" xml:space="preserve"><value>Review…</value></data>
+  <data name="Cloud_CodeLine" xml:space="preserve"><value>Code {0}</value></data>
+  <data name="Cloud_Devices" xml:space="preserve"><value>Devices</value></data>
+  <data name="Cloud_SignedIn" xml:space="preserve"><value>Signed in, not connected yet</value></data>
+  <data name="Cloud_ChooseThisPC" xml:space="preserve"><value>Choose this PC in D1V on it to connect</value></data>
+  <data name="Cloud_EmptySignedOut" xml:space="preserve"><value>Sign in to D1V, then turn on Cloud Computer to use this PC from your phone.</value></data>
+  <data name="Cloud_EmptyOff" xml:space="preserve"><value>Turn on Cloud Computer, then open D1V on your phone or tablet and choose this PC.</value></data>
+  <data name="Cloud_EmptyOn" xml:space="preserve"><value>Open D1V on your phone or tablet, sign in with {0} and choose this PC. You will be asked here before it gets in.</value></data>
+  <data name="Cloud_Privacy" xml:space="preserve"><value>Sessions stay on this PC. The connection to your devices is end-to-end encrypted.</value></data>
+  <data name="Cloud_View" xml:space="preserve"><value>View Only</value></data>
+  <data name="Cloud_Control" xml:space="preserve"><value>Control</value></data>
+  <data name="Cloud_Full" xml:space="preserve"><value>Full Control</value></data>
+  <data name="Cloud_Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Cloud_ViewDetail" xml:space="preserve"><value>See sessions and progress. Cannot send or approve.</value></data>
+  <data name="Cloud_ControlDetail" xml:space="preserve"><value>Send messages, start sessions, approve once.</value></data>
+  <data name="Cloud_FullDetail" xml:space="preserve"><value>Also Bypass Permissions mode and Always Allow.</value></data>
+  <data name="Cloud_UnknownDetail" xml:space="preserve"><value>Set by a newer version of D1V.</value></data>
+  <data name="Cloud_AccessFor" xml:space="preserve"><value>Access for {0}</value></data>
+  <data name="Cloud_FullAsk" xml:space="preserve"><value>Give “{0}” full control?</value></data>
+  <data name="Cloud_FullWarning" xml:space="preserve"><value>It can run any command on this PC without asking.</value></data>
+  <data name="Cloud_GiveFull" xml:space="preserve"><value>Give Full Control</value></data>
+  <data name="Cloud_Remove" xml:space="preserve"><value>Remove…</value></data>
+  <data name="Cloud_RemoveAsk" xml:space="preserve"><value>Remove “{0}”?</value></data>
+  <data name="Cloud_RemoveDetail" xml:space="preserve"><value>It is disconnected now and has to ask again to use this PC.</value></data>
+  <data name="Cloud_RemoveDo" xml:space="preserve"><value>Remove</value></data>
+  <data name="Cloud_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Cloud_ConnectedNow" xml:space="preserve"><value>Connected now</value></data>
+  <data name="Cloud_NeverConnected" xml:space="preserve"><value>Never connected</value></data>
+  <data name="Cloud_LastSeen" xml:space="preserve"><value>Last seen {0}</value></data>
+  <data name="Cloud_MinutesAgo" xml:space="preserve"><value>{0} min ago</value></data>
+  <data name="Cloud_HoursAgo" xml:space="preserve"><value>{0} h ago</value></data>
+  <data name="Cloud_Access" xml:space="preserve"><value>Access</value></data>
+  <data name="Cloud_WantsControl" xml:space="preserve"><value>“{0}” wants to control this PC</value></data>
+  <data name="Cloud_Compare" xml:space="preserve"><value>Check that your {0} shows the same code</value></data>
+  <data name="Cloud_ComparePhone" xml:space="preserve"><value>Check that your phone shows the same code</value></data>
+  <data name="Cloud_Allow" xml:space="preserve"><value>Allow</value></data>
+  <data name="Cloud_DontAllow" xml:space="preserve"><value>Don’t Allow</value></data>
+  <data name="Cloud_Later" xml:space="preserve"><value>Not Now</value></data>
+  <data name="Cloud_Settings" xml:space="preserve"><value>Cloud Computer Settings…</value></data>
+  <data name="Cloud_Hint" xml:space="preserve"><value>Open D1V on your phone or tablet, sign in with {0} and choose this PC.</value></data>
 </root>
