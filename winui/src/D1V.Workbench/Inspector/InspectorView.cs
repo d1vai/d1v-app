@@ -40,7 +40,7 @@ public sealed partial class InspectorView : UserControl
         _model = services.Inspector;
         _strip = new InspectorTabStrip(registerCloseShortcut: false);
         _strip.TabSelected += (_, e) => { if (Pane(e.Text) is { } pane && _sessionId is { } id) _model.Select(pane, id); };
-        _strip.TabClosed += (_, e) => { if (Pane(e.Text) is { } pane && _sessionId is { } id) _model.Close(pane, id); };
+        _strip.TabClosed += (_, e) => { if (Pane(e.Text) is { } pane && _sessionId is { } id) CloseByUser(pane, id); };
         _strip.TabAdded += (_, e) => OnAdd(e.Text);
         _host = new Grid();
         Content = Ui.Rows("Auto,*", _strip, _host);
@@ -119,8 +119,23 @@ public sealed partial class InspectorView : UserControl
         e.Handled = true;
         if (e.KeyStatus.WasKeyDown) return;
         if (_sessionId is not { } id || _model.TabsFor(id).Selected is not { } pane) return;
-        _model.Close(pane, id);
+        CloseByUser(pane, id);
         _refresh.Flush();
+    }
+
+    /// <summary>
+    /// The user closed a tab. A side chat is typed into, so closing it gives the keyboard back to the
+    /// session's message field; left alone, focus would jump to the title bar, or into the terminal
+    /// of the tab shown next (where typing would run commands).
+    /// </summary>
+    private void CloseByUser(InspectorPane pane, string sessionId)
+    {
+        _model.Close(pane, sessionId);
+        if (pane != InspectorPane.SideChat) return;
+        _refresh.Flush();
+        // Behind what the next tab's pane queued to take the focus itself.
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+            () => ComposerCenter.Shared.State(sessionId, _services.Store).RequestFocus());
     }
 
     /// <summary>Applies pending changes now (screenshots).</summary>
@@ -206,7 +221,7 @@ public sealed partial class InspectorView : UserControl
         {
             pane = selected == InspectorPane.Terminal
                 ? TerminalFactory?.Invoke(sessionId) ?? Ui.EmptyState(Glyph.Terminal, ViewStrings.T("Inspector_TerminalShell"), _services.Store.Session(sessionId)?.Cwd, Ui.PaletteOf(this))
-                : InspectorPaneFactory.Create(selected, sessionId, _services, _navigator, () => _model.Close(InspectorPane.SideChat, sessionId))
+                : InspectorPaneFactory.Create(selected, sessionId, _services, _navigator, () => CloseByUser(InspectorPane.SideChat, sessionId))
                   ?? Ui.EmptyState(Glyph.Warning, selected.Title(), null, Ui.PaletteOf(this));
             _panes[selected] = pane;
         }

@@ -646,8 +646,12 @@ public sealed partial class SideChatPane : UserControl
         var close = Ui.IconButton(Glyph.Close, ViewStrings.TF("SideChat_CloseTab", tab.Title), p, (_, _) =>
         {
             var remaining = _model.Tabs.Count - 1;
+            var selected = tab.IsSelected;
+            // The button goes away: another side chat's field takes the keyboard (the last one: the panel does).
+            if (remaining > 0 && selected) _keepInputFocus = true;
             _model.Close(tab.Id);
             if (remaining == 0) _onEmpty?.Invoke();
+            else if (!selected) _input?.Focus(FocusState.Programmatic);
         }, size);
         // The tooltip says what closing does; the name stays "Close <title>".
         ToolTipService.SetToolTip(close, ViewStrings.T("SideChat_CloseHelp"));

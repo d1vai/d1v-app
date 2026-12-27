@@ -118,6 +118,43 @@ public sealed class FixedNetworkPath(bool available) : INetworkPathSource
 }
 
 /// <summary>
+/// Test seam (<c>D1V_TEST_OFFLINE_FILE</c>, isolated test instances only): while the file exists there
+/// is no network path, so offline behaviour can be driven without touching Windows networking.
+/// </summary>
+public sealed class OfflineFileNetworkPath(INetworkPathSource inner, string file, TimeSpan? poll = null) : INetworkPathSource
+{
+    private readonly object _gate = new();
+    private Timer? _timer;
+    private bool _inner = true;
+    private bool? _last;
+
+    public void Start(Action<bool> onChange)
+    {
+        void Report()
+        {
+            lock (_gate)
+            {
+                var available = _inner && !File.Exists(file);
+                if (available == _last) return;
+                _last = available;
+                onChange(available);
+            }
+        }
+        inner.Start(available => { _inner = available; Report(); });
+        var every = poll ?? TimeSpan.FromMilliseconds(500);
+        _timer = new Timer(_ => Report(), null, TimeSpan.Zero, every);
+    }
+
+    public void Stop()
+    {
+        _timer?.Dispose();
+        _timer = null;
+        _last = null;
+        inner.Stop();
+    }
+}
+
+/// <summary>
 /// "Can this app reach D1V right now" — a port of the Mac's ConnectivityMonitor. Two inputs: the
 /// network path, and what requests to the D1V server last said. A network error flips it offline even
 /// while the path looks fine; any later answer flips it back. While the server is unreachable on a

@@ -28,6 +28,7 @@ public sealed partial class AndroidEmulatorPane : UserControl, IDisposable
     private static readonly WindowsAndroidHost Host = new();
     /// <summary>One for the app: a download goes on when the tab closes.</summary>
     private static AndroidInstaller? _installer;
+    private static bool _installerFaked;
 
     private readonly WorkbenchServices _services;
     private readonly string _sessionId;
@@ -54,9 +55,16 @@ public sealed partial class AndroidEmulatorPane : UserControl, IDisposable
     {
         _services = services;
         _sessionId = sessionId;
-        _feed = new AndroidFeed(Host, services.Settings, sessionId);
+        var fixture = services.AndroidFixture is { IsActive: true } test ? test : null;
+        IAndroidHost host = fixture is not null ? fixture : Host;
+        _feed = new AndroidFeed(host, services.Settings, sessionId);
         _palette = Ui.PaletteOf(this);
-        var installer = _installer ??= new AndroidInstaller(() => Host.InstallTarget(services.Settings.Get(AndroidSdk.FolderKey)));
+        if (_installer is null || _installerFaked != fixture is not null)
+        {
+            _installerFaked = fixture is not null;
+            _installer = new AndroidInstaller(() => host.InstallTarget(services.Settings.Get(AndroidSdk.FolderKey)), fixture?.CreateHandler());
+        }
+        var installer = _installer;
         _setup = new AndroidSetupView(_feed, installer, services, navigator);
 
         _image = new Image { Stretch = Stretch.Fill };

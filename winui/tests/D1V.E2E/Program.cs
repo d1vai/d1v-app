@@ -66,7 +66,7 @@ public static class Program
         _daemon = daemon;
 
         // A fresh scratch root each run: daemon home, app data, the project folder.
-        foreach (var dir in new[] { "local", "app", "project", "home", "account" })
+        foreach (var dir in new[] { "local", "app", "project", "home", "account", "android" })
         {
             var path = Path.Combine(root, dir);
             if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
@@ -105,6 +105,9 @@ public static class Program
         start.Environment["USERPROFILE"] = home;
         start.Environment["HOME"] = home;
         start.Environment.Remove("D1V_API_BASE_URL");
+        // Test seam: once this folder exists, the Android pane sees a PC that can run the emulator, has no SDK,
+        // and reads Google's catalogs from it (step 41 creates it).
+        start.Environment["D1V_TEST_ANDROID"] = Path.Combine(root, "android");
         guard.Apply(start);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("D1V did not start");
         var ui = new Ui(process.Id);
@@ -469,6 +472,7 @@ public static class Program
             return;
         }
         Additions(ui, project, model.BaseUrl);
+        Panels(ui, start.Environment["D1V_TEST_ANDROID"]!, start.Environment["D1V_APP_DATA"]!);
         ComputerUse(ui, model, project);
         ModelOffline(ui, model);
         Do("25-daemon-killed-mid-turn", "killing d1vd while an answer streams: the app stays up, keeps the streamed text marked as partial, shows the interrupted notice with Retry; the same profile starts again (notice and Retry there too) and Retry completes the turn", () =>
@@ -748,6 +752,207 @@ public static class Program
                 Ui.BringToFront(main);
             }
         });
+    }
+
+    private const string AndroidUnsupported = "Google does not offer the Android Emulator for Windows on ARM.";
+
+    /// <summary>The Android tab, the side chat's focus and the global shortcut's recorder.</summary>
+    private static void Panels(Ui ui, string android, string appData)
+    {
+        void OpenAndroid()
+        {
+            OpenSession(ui);
+            if (ui.TryFind("Open a tab", ControlType.Button) is null) Ui.Chord(Ui.VK_CONTROL, Ui.VK_SHIFT, (ushort)'D');
+            Ui.Click(ui.Find("Open a tab", ControlType.Button, timeout: TimeSpan.FromSeconds(10)));
+            Ui.Click(ui.Find("Android Emulator", ControlType.MenuItem, timeout: TimeSpan.FromSeconds(10)));
+        }
+
+        void CloseAndroid()
+        {
+            Ui.Click(ui.Find("Close Android Emulator", ControlType.Button, timeout: TimeSpan.FromSeconds(10)));
+            Ui.WaitUntil(() => ui.TryFind("Close Android Emulator", ControlType.Button) is null, TimeSpan.FromSeconds(10), "the Android tab to close");
+        }
+
+        Do("41-android-panel", "the Android tab says what this PC can do; with no SDK it offers Install, says when Google cannot be reached, and shows the license, where Cancel downloads and records nothing", () =>
+        {
+            // This PC as it is: on ARM there is no emulator to install.
+            OpenAndroid();
+            ui.Find("Set up the Android Emulator", timeout: TimeSpan.FromSeconds(20));
+            if (System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64)
+            {
+                ui.Find(AndroidUnsupported, timeout: TimeSpan.FromSeconds(10));
+                if (ui.TryFind("Install", ControlType.Button, exact: true) is not null) throw new InvalidOperationException("Install is offered on a PC with no emulator");
+            }
+            Shot("41a-android-this-pc");
+            CloseAndroid();
+
+            // A PC that could run it: no catalogs yet, so Google cannot be reached.
+            Directory.CreateDirectory(android);
+            OpenAndroid();
+            Ui.Click(ui.Find("Install", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(20)));
+            ui.Find("Could not reach Google", timeout: TimeSpan.FromSeconds(30));
+            Shot("41b-android-offline");
+
+            WriteAndroidCatalogs(android);
+            Ui.Click(ui.Find("Try again", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(10)));
+            ui.Find("Android SDK License", timeout: TimeSpan.FromSeconds(30));
+            ui.Find("E2E license text", timeout: TimeSpan.FromSeconds(10));
+            Shot("41c-android-license");
+            // Cancel is the default button: Enter does not agree.
+            Ui.Keys("enter");
+            Ui.WaitUntil(() => ui.TryFind("Android SDK License") is null, TimeSpan.FromSeconds(10), "the license to close");
+            ui.Find("Install", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(10));
+            Thread.Sleep(1000);
+            if (Directory.Exists(Path.Combine(android, "sdk"))) throw new InvalidOperationException("something was written without the license being accepted");
+            // Asked again, and cancelled with its button.
+            Ui.Click(ui.Find("Install", ControlType.Button, exact: true));
+            ui.Find("Android SDK License", timeout: TimeSpan.FromSeconds(30));
+            Ui.Click(ui.Find("Cancel", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(10)));
+            Ui.WaitUntil(() => ui.TryFind("Android SDK License") is null, TimeSpan.FromSeconds(10), "the license to close");
+            ui.Find("Install", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(10));
+            if (Directory.Exists(Path.Combine(android, "sdk"))) throw new InvalidOperationException("something was written without the license being accepted");
+            CloseAndroid();
+        });
+
+        Do("42-side-chat-focus", "New Side Chat puts the caret in its question, then in the follow-up; closing the last side chat gives it back to the composer", () =>
+        {
+            void Focused(string name) => Ui.WaitUntil(() => FocusedName() == name && Ui.TypeOf(AutomationElement.FocusedElement) == ControlType.Edit,
+                TimeSpan.FromSeconds(10), $"focus in '{name}' (it is on '{FocusedName()}')");
+
+            void NewSideChat(string question)
+            {
+                if (ui.TryFind("Open a tab", ControlType.Button) is null) Ui.Chord(Ui.VK_CONTROL, Ui.VK_SHIFT, (ushort)'D');
+                Ui.Click(ui.Find("Open a tab", ControlType.Button, timeout: TimeSpan.FromSeconds(10)));
+                Ui.Click(ui.Find("New Side Chat", ControlType.MenuItem, timeout: TimeSpan.FromSeconds(10)));
+                Focused("Side question");
+                Ui.Type(question);
+                Ui.Chord(Ui.VK_RETURN);
+                ui.Find("You said: " + question, timeout: TimeSpan.FromSeconds(60));
+                Focused("Follow-up");
+            }
+
+            // Closes every side chat with its own button, the last one by keyboard.
+            void CloseAll()
+            {
+                for (var i = 0; i < 10; i++)
+                {
+                    var closes = Ui.All(_window!).Where(e => Ui.TypeOf(e) == ControlType.Button && Ui.NameOf(e).StartsWith("Close ", StringComparison.Ordinal)
+                        && !IsPanelTab(Ui.NameOf(e)) && e.Current.BoundingRectangle.Left > Composer(ui).Current.BoundingRectangle.Right).ToList();
+                    if (closes.Count == 0) return;
+                    closes[0].SetFocus();
+                    Ui.Keys("enter");
+                    Thread.Sleep(1500);
+                }
+            }
+
+            OpenSession(ui);
+            NewSideChat("side focus one");
+            CloseAll();
+            Focused("Message");
+            // With the panel empty of side chats: again, closed this time from the tab strip.
+            NewSideChat("side focus two");
+            Ui.Click(ui.Find("Close Side Chat", ControlType.Button, timeout: TimeSpan.FromSeconds(10)));
+            Focused("Message");
+        });
+
+        Do("44-global-shortcut", "in Settings > Integrations the shortcut is recorded and shown, keys without Ctrl, Alt or Win are refused, Esc keeps it, Backspace and Clear remove it, and the switch goes off", () =>
+        {
+            OpenSettings();
+            var settings = ui.Window(w => Ui.NameOf(w).Contains("Settings", StringComparison.Ordinal), what: "Settings window");
+            var main = _window!;
+            _window = settings;
+            try
+            {
+                Ui.BringToFront(settings);
+                Ui.Click(ui.Find("Integrations", ControlType.ListItem, exact: true, timeout: TimeSpan.FromSeconds(10)));
+                ui.FindScrolled("Global shortcut keys, ", settings, TimeSpan.FromSeconds(20));
+                AutomationElement Recorder() => ui.Find("Global shortcut keys, ", ControlType.Button, timeout: TimeSpan.FromSeconds(10));
+                AutomationElement Switch() => Ui.Wait(() => Ui.All(settings).FirstOrDefault(e => Ui.NameOf(e) == "Use the global shortcut" && e.TryGetCurrentPattern(TogglePattern.Pattern, out _)),
+                    TimeSpan.FromSeconds(10), "the shortcut switch");
+                bool On() => ((TogglePattern)Switch().GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState == ToggleState.On;
+                void Shows(string text) => Ui.WaitUntil(() => Ui.NameOf(Recorder()) == "Global shortcut keys, " + text, TimeSpan.FromSeconds(5),
+                    $"the recorder to show '{text}' (it reads '{Ui.NameOf(Recorder())}')");
+                void Stored(string gesture, bool enabled) => Ui.WaitUntil(() => ReadHotkey(appData) == (gesture, enabled), TimeSpan.FromSeconds(10),
+                    $"settings.json to hold '{gesture}', {enabled} (it holds {ReadHotkey(appData)})");
+                void Record()
+                {
+                    Ui.Click(Recorder());
+                    Recorder().SetFocus();
+                    Shows("Press a shortcut…");
+                }
+
+                Shows("Ctrl+Alt+D");
+                Record();
+                foreach (var invalid in new[] { "k", "shift+k", "f9" })
+                {
+                    Ui.Keys(invalid);
+                    ui.Find("Use Ctrl, Alt or Win with a key", timeout: TimeSpan.FromSeconds(5));
+                    Shows("Press a shortcut…");
+                }
+                Shot("44a-invalid");
+                Ui.Keys("ctrl+alt+k");
+                Shows("Ctrl+Alt+K");
+                Switch();
+                if (!On()) ((TogglePattern)Switch().GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+                Stored("Ctrl+Alt+K", true);
+                Shot("44b-recorded");
+                Record();
+                Ui.Keys("escape");
+                Shows("Ctrl+Alt+K");
+                Stored("Ctrl+Alt+K", true);
+                Record();
+                Ui.Keys("back");
+                Shows("Not set");
+                Stored("", false);
+                if (On() || Switch().Current.IsEnabled) throw new InvalidOperationException("the switch stayed on or usable with no shortcut");
+                Record();
+                Ui.Keys("ctrl+shift+f9");
+                Shows("Ctrl+Shift+F9");
+                if (!Switch().Current.IsEnabled || On()) throw new InvalidOperationException("a new shortcut should leave the switch off and usable");
+                Ui.Click(ui.Find("Clear shortcut", ControlType.Button, exact: true));
+                Shows("Not set");
+                Stored("", false);
+                Shot("44c-cleared");
+            }
+            finally
+            {
+                if (settings.TryGetCurrentPattern(WindowPattern.Pattern, out var w)) ((WindowPattern)w).Close();
+                _window = main;
+                Ui.BringToFront(main);
+            }
+        });
+    }
+
+    private static bool IsPanelTab(string closeName) =>
+        new[] { "Close Side Chat", "Close Changes", "Close Files", "Close Android Emulator", "Close Terminal" }.Any(t => closeName.StartsWith(t, StringComparison.Ordinal));
+
+    private static (string Gesture, bool Enabled) ReadHotkey(string appData)
+    {
+        try
+        {
+            var file = Path.Combine(appData, "settings.json");
+            using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
+            var all = json.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value, StringComparer.OrdinalIgnoreCase);
+            return (all.TryGetValue("GlobalHotkey", out var g) ? g.GetString() ?? "" : "(unset)",
+                all.TryGetValue("GlobalHotkeyEnabled", out var e) && e.GetBoolean());
+        }
+        catch (Exception e) when (e is IOException or System.Text.Json.JsonException or UnauthorizedAccessException) { return ("(unread)", false); }
+    }
+
+    /// <summary>Google's two catalogs as small as the installer accepts them; their archives do not exist.</summary>
+    private static void WriteAndroidCatalogs(string folder)
+    {
+        static string Package(string path, string file) => $"""
+            <remotePackage path="{path}">
+              <revision><major>35</major></revision><display-name>{path}</display-name>
+              <uses-license ref="android-sdk-license"/><channelRef ref="channel-0"/>
+              <archives><archive><complete><size>1000000</size><checksum type="sha1">{new string('a', 40)}</checksum><url>{file}</url></complete><host-os>windows</host-os></archive></archives>
+            </remotePackage>
+            """;
+        static string Catalog(params string[] packages) => "<sdk:sdk-repository xmlns:sdk=\"http://schemas.android.com/sdk/android/repo/repository2/03\">"
+            + "<license id=\"android-sdk-license\" type=\"text\">E2E license text: not Google's terms, nothing to accept.</license>" + string.Concat(packages) + "</sdk:sdk-repository>";
+        File.WriteAllText(Path.Combine(folder, "repository2-3.xml"), Catalog(Package("platform-tools", "platform-tools.zip"), Package("emulator", "emulator.zip")));
+        File.WriteAllText(Path.Combine(folder, "sys-img2-3.xml"), Catalog(Package("system-images;android-35;google_apis;x86_64", "x86_64.zip")));
     }
 
     private static void Additions(Ui ui, string project, string modelUrl)
@@ -1109,6 +1314,10 @@ public static class Program
         start.Environment["D1V_TRACE_EXCEPTIONS"] = "1";
         start.Environment["D1V_API_BASE_URL"] = backend.BaseUrl;
         start.Environment["D1V_RELAY_URL"] = backend.BaseUrl;
+        // Test seam: while this file exists the app has no network path (Windows itself is not touched).
+        var offline = Path.Combine(root, "offline.flag");
+        File.Delete(offline);
+        start.Environment["D1V_TEST_OFFLINE_FILE"] = offline;
         start.Environment.Remove("D1V_DAEMON_ENDPOINT");
         guard.Apply(start);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("D1V did not start");
@@ -1147,6 +1356,32 @@ public static class Program
                 Ui.WaitUntil(() => backend.RelayConnections == 0, TimeSpan.FromSeconds(10), "the relay connection to close");
                 if (settings.TryGetCurrentPattern(WindowPattern.Pattern, out var w)) ((WindowPattern)w).Close();
                 Ui.BringToFront(_window!);
+            });
+            Do("43b-cloud-computer-offline", "with the relay out of reach Cloud Computer says it is retrying, and is ready again once the relay is back", () =>
+            {
+                OpenSettings();
+                var settings = ui.Window(w => Ui.NameOf(w).Contains("Settings", StringComparison.Ordinal), what: "Settings window");
+                AutomationElement Switch() => ui.Find("Cloud Computer", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(10));
+                try
+                {
+                    Ui.Click(ui.Find("Cloud Computer", ControlType.ListItem, exact: true, timeout: TimeSpan.FromSeconds(10)));
+                    Ui.Click(Switch());
+                    ui.Find("Ready for your phone", timeout: TimeSpan.FromSeconds(60));
+                    backend.RelayDown = true;
+                    ui.Find("This PC cannot reach the relay service", timeout: TimeSpan.FromSeconds(60));
+                    ui.Find("No connection, retrying", timeout: TimeSpan.FromSeconds(10));
+                    Shot("43b-relay-down");
+                    backend.RelayDown = false;
+                    ui.Find("Ready for your phone", timeout: TimeSpan.FromSeconds(120));
+                    Ui.Click(Switch());
+                    ui.Find("Use this PC from your phone too", timeout: TimeSpan.FromSeconds(30));
+                }
+                finally
+                {
+                    backend.RelayDown = false;
+                    if (settings.TryGetCurrentPattern(WindowPattern.Pattern, out var w)) ((WindowPattern)w).Close();
+                    Ui.BringToFront(_window!);
+                }
             });
             Do("38-cloud-terminal", "a cloud shell opens against the fake workspace, takes typing, reconnects after the connection drops, and ends", () =>
             {
@@ -1196,6 +1431,39 @@ public static class Program
                 Heard(backend, "chat stream 2", 1);
                 ui.Find("Cloud answer to drop once cloud-done", timeout: TimeSpan.FromSeconds(30));
                 Shot("39-cloud-chat");
+            });
+            Do("43-offline", "offline, the title bar says so, the account menu's cloud rows are disabled and say why on hover, an open cloud page is marked as out of date; all of it recovers when the connection returns", () =>
+            {
+                string[] rows = ["Projects", "Terminal", "Community", "Plan & Usage", "Account"];
+                AutomationElement Row(string name) => ui.Find(name, ControlType.MenuItem, exact: true, timeout: TimeSpan.FromSeconds(10));
+                Ui.BringToFront(_window!);
+                Ui.Click(ui.Find("Avery", ControlType.Button, exact: true));
+                Ui.Click(Row("Projects"));
+                var project = backend.Backend.Projects.Select(p => p.Name).First();
+                ui.Find(project, timeout: TimeSpan.FromSeconds(20));
+                try
+                {
+                    File.WriteAllText(offline, "");
+                    ui.Find("Offline", ControlType.Text, timeout: TimeSpan.FromSeconds(10), exact: true);
+                    ui.Find("This may be out of date", timeout: TimeSpan.FromSeconds(10));
+                    Ui.Click(ui.Find("Avery", ControlType.Button, exact: true));
+                    foreach (var name in rows)
+                        if (Row(name).Current.IsEnabled) throw new InvalidOperationException($"'{name}' is enabled offline");
+                    // A disabled row still says why when the pointer rests on it.
+                    var r = Row("Terminal").Current.BoundingRectangle;
+                    Ui.MoveTo((int)(r.Left + r.Width / 2), (int)(r.Top + r.Height / 2));
+                    ui.Find("Unavailable while offline", timeout: TimeSpan.FromSeconds(6));
+                    Ui.CaptureScreenArea(_window!, Path.Combine(_shots, "43a-offline-menu.png"));
+                    Ui.Keys("escape");
+                    Shot("43c-offline-page");
+                }
+                finally { File.Delete(offline); }
+                Ui.WaitUntil(() => ui.TryFind("Offline", ControlType.Text, exact: true) is null && ui.TryFind("This may be out of date") is null,
+                    TimeSpan.FromSeconds(10), "the offline marks to go");
+                Ui.Click(ui.Find("Avery", ControlType.Button, exact: true));
+                foreach (var name in rows)
+                    if (!Row(name).Current.IsEnabled) throw new InvalidOperationException($"'{name}' stayed disabled");
+                Ui.Keys("escape");
             });
             Do("23-session-expired", "when the backend revokes the session, the app asks to sign in again", () =>
             {

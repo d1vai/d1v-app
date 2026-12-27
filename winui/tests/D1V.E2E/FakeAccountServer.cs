@@ -40,6 +40,18 @@ public sealed class FakeAccountServer : IDisposable
     public int RelayConnections => _relayConnections;
     private int _relayConnections;
 
+    /// <summary>The relay out of reach: it drops the connections it holds and answers 503 to new ones.</summary>
+    public bool RelayDown
+    {
+        get => _relayDown.IsCancellationRequested;
+        set
+        {
+            if (value) _relayDown.Cancel();
+            else if (_relayDown.IsCancellationRequested) _relayDown = new CancellationTokenSource();
+        }
+    }
+    private CancellationTokenSource _relayDown = new();
+
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
     public string BaseUrl => $"http://127.0.0.1:{Port}";
 
@@ -91,6 +103,11 @@ public sealed class FakeAccountServer : IDisposable
                 "DELETE" => AccountHttpMethod.Delete,
                 _ => AccountHttpMethod.Get,
             };
+            if (RelayDown && target is "/v1/hosts" or "/v1/host")
+            {
+                await WriteAsync(stream, 503, "application/json", "{\"error\":\"down\"}"u8.ToArray());
+                return;
+            }
             if (target == "/v1/hosts" && method == AccountHttpMethod.Post)
             {
                 // The relay takes the account from the user token, as the backend names it.
@@ -156,12 +173,13 @@ public sealed class FakeAccountServer : IDisposable
         Interlocked.Increment(ref _relayConnections);
         Console.WriteLine("relay: computer connected");
         using var socket = System.Net.WebSockets.WebSocket.CreateFromStream(stream, new System.Net.WebSockets.WebSocketCreationOptions { IsServer = true });
+        using var held = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token, _relayDown.Token);
         try
         {
             var buffer = new byte[64 * 1024];
             while (true)
             {
-                var got = await socket.ReceiveAsync(buffer.AsMemory(), _stop.Token);
+                var got = await socket.ReceiveAsync(buffer.AsMemory(), held.Token);
                 if (got.MessageType == System.Net.WebSockets.WebSocketMessageType.Close) break;
                 if (Encoding.UTF8.GetString(buffer, 0, got.Count) == "ping")
                     await socket.SendAsync("pong"u8.ToArray(), System.Net.WebSockets.WebSocketMessageType.Text, true, _stop.Token);

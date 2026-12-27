@@ -118,6 +118,8 @@ public sealed partial class ShellWindow : Window, IShellContext
         SessionTitleBox.GotFocus += (_, _) => UpdateTitleEllipsis();
         SessionTitleBox.LostFocus += (_, _) => UpdateTitleEllipsis();
         Root.KeyDown += OnPanelKeyDown;
+        AccountMenu.Opened += ExplainDisabledRows;
+        AccountMenu.Closed += (_, _) => ShowReason(null);
         TitleBar.SizeChanged += (_, _) => RequestTitleBarUpdate();
         // What the title bar shows changed width (a chip appeared, the title grew): fit it again.
         TitleSessionArea.SizeChanged += (_, _) => RequestTitleBarUpdate();
@@ -1423,8 +1425,39 @@ public sealed partial class ShellWindow : Window, IShellContext
         var online = AppServices.Get<D1V.Platform.SystemServices.ConnectivityMonitor>().IsOnline;
         var item = D1V.Workbench.Common.Ui.MenuItem(text, online ? glyph : "\uEB5E", open);
         item.IsEnabled = online;
-        if (!online) ToolTipService.SetToolTip(item, Loc.Get("Cloud_Offline"));
+        if (!online) ToolTipService.SetToolTip(item, new ToolTip { Content = Loc.Get("Cloud_Offline") });
         return item;
+    }
+
+    private UIElement? _explainedMenu;
+
+    /// <summary>
+    /// A disabled row gets no pointer, so its tooltip would never open: the menu around the rows
+    /// watches the pointer and opens the tooltip of the disabled row it rests on.
+    /// </summary>
+    private void ExplainDisabledRows(object? sender, object e)
+    {
+        DependencyObject? node = AccountMenu.Items.FirstOrDefault(i => !i.IsEnabled && ToolTipService.GetToolTip(i) is ToolTip);
+        while (node is not null and not MenuFlyoutPresenter) node = VisualTreeHelper.GetParent(node);
+        if (node is not UIElement menu || menu == _explainedMenu) return;
+        _explainedMenu = menu;
+        menu.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler((_, args) => ShowReason(args)), handledEventsToo: true);
+        menu.PointerExited += (_, _) => ShowReason(null);
+    }
+
+    private void ShowReason(PointerRoutedEventArgs? pointer)
+    {
+        foreach (var item in AccountMenu.Items.OfType<MenuFlyoutItem>())
+        {
+            if (ToolTipService.GetToolTip(item) is not ToolTip tip) continue;
+            var over = false;
+            if (pointer is not null && !item.IsEnabled)
+            {
+                var at = pointer.GetCurrentPoint(item).Position;
+                over = at.X >= 0 && at.Y >= 0 && at.X < item.ActualWidth && at.Y < item.ActualHeight;
+            }
+            if (tip.IsOpen != over) tip.IsOpen = over;
+        }
     }
 
     private void ShowDaemonLog() => Guarded("show log", () =>

@@ -79,7 +79,9 @@ public static partial class AppServices
         services.AddSingleton<IUserConsentService, WindowsHelloConsentService>();
         services.AddSingleton<ISecretStore>(_ => new DpapiSecretStore(Path.Combine(AppPaths.AppDataRoot(), "secrets")));
         services.AddSingleton<IPowerService, PowerRequestService>();
-        services.AddSingleton(_ => new ConnectivityMonitor(new SystemNetworkPath()));
+        services.AddSingleton(_ => new ConnectivityMonitor(options.TestPath("D1V_TEST_OFFLINE_FILE") is { } offline
+            ? new OfflineFileNetworkPath(new SystemNetworkPath(), offline)
+            : new SystemNetworkPath()));
         services.AddSingleton(_ => new SystemTheme());
         services.AddSingleton<IUpdateService>(_ => identity.IsPackaged ? new AppInstallerUpdateService() : Updates);
 

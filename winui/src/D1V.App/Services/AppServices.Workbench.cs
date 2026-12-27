@@ -78,6 +78,8 @@ public static partial class AppServices
             Drops = sp.GetRequiredService<IDropService>(),
             Account = account,
             OpenSignInPage = openSignInPage,
+            AndroidFixture = options.TestPath("D1V_TEST_ANDROID") is { } android
+                ? new D1V.Core.Android.AndroidFixture(android) : null,
         };
         LinkAccount(workbench, acceptsDefaultEnvironment: true);
         if (workbench.Entry.Phase == EntryPhase.Workbench) store.Connect(launchDaemon: true);

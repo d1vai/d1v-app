@@ -71,6 +71,15 @@ public sealed record LaunchOptions
     /// <summary><c>D1V_TEST_MODE=1</c> in the environment: <c>--screenshot</c>, <c>--keep-open</c> and <c>--data-root</c> are accepted.</summary>
     public bool TestMode { get; init; }
 
+    /// <summary>
+    /// A test seam's local folder or file, from the environment: only for an isolated instance in test
+    /// mode, never for one started by a link. Null otherwise.
+    /// </summary>
+    public string? TestPath(string variable, Func<string, string?>? environment = null) =>
+        TestMode && Isolated && !FromLink
+        && (environment ?? Environment.GetEnvironmentVariable)(variable) is { Length: > 0 } path
+        && ActivationParser.IsLocalDrivePath(path) ? path : null;
+
     /// <summary>False for screenshot runs and isolated instances: they leave the system as they found it.</summary>
     public bool TouchesSystem => ScreenshotPath is null && !Isolated;
 }

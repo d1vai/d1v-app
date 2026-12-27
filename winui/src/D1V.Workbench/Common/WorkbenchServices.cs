@@ -44,6 +44,9 @@ public sealed class WorkbenchServices
     /// <summary>Opens a web sign-in page in the system browser (D1V.Platform.Auth); false when nothing opened.</summary>
     public Func<Uri, bool>? OpenSignInPage { get; init; }
 
+    /// <summary>Test seam for the Android pane (isolated test instances only); null in every other run.</summary>
+    public D1V.Core.Android.AndroidFixture? AndroidFixture { get; init; }
+
     private EntryModel? _entry;
     private InspectorModel? _inspector;
     private FilesBrowserCache? _filesCache;
