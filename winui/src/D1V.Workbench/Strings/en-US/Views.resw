@@ -423,4 +423,64 @@ This file runs a program or follows a link when it is opened. It was written in 
   <data name="ComposerRemoveNamed" xml:space="preserve"><value>Remove {0}</value></data>
   <data name="ComposerPreviousImage" xml:space="preserve"><value>Previous Image</value></data>
   <data name="ComposerNextImage" xml:space="preserve"><value>Next Image</value></data>
+  <data name="Android_Title" xml:space="preserve"><value>Android Emulator</value></data>
+  <data name="Android_Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Android_Home" xml:space="preserve"><value>Home</value></data>
+  <data name="Android_Recents" xml:space="preserve"><value>Recent apps</value></data>
+  <data name="Android_Rotate" xml:space="preserve"><value>Rotate</value></data>
+  <data name="Android_AddScreenshot" xml:space="preserve"><value>Add screenshot to message</value></data>
+  <data name="Android_CopyScreenshot" xml:space="preserve"><value>Copy screenshot</value></data>
+  <data name="Android_ScreenshotAdded" xml:space="preserve"><value>Screenshot added to your message.</value></data>
+  <data name="Android_ScreenshotNotAdded" xml:space="preserve"><value>The screenshot could not be added to the message.</value></data>
+  <data name="Android_ScreenshotCopied" xml:space="preserve"><value>Screenshot copied.</value></data>
+  <data name="Android_PickDevice" xml:space="preserve"><value>Device</value></data>
+  <data name="Android_Running" xml:space="preserve"><value>{0} (running)</value></data>
+  <data name="Android_NewDevice" xml:space="preserve"><value>New device</value></data>
+  <data name="Android_ZoomOut" xml:space="preserve"><value>Zoom out</value></data>
+  <data name="Android_ZoomIn" xml:space="preserve"><value>Zoom in</value></data>
+  <data name="Android_Fit" xml:space="preserve"><value>Fit</value></data>
+  <data name="Android_ShutDown" xml:space="preserve"><value>Shut down</value></data>
+  <data name="Android_ShutDownTitle" xml:space="preserve"><value>Shut down this device?</value></data>
+  <data name="Android_ShutDownDetail" xml:space="preserve"><value>Apps running on it will close.</value></data>
+  <data name="Android_StartDevice" xml:space="preserve"><value>Start device</value></data>
+  <data name="Android_Starting" xml:space="preserve"><value>Android is starting…</value></data>
+  <data name="Android_StartingDetail" xml:space="preserve"><value>The first start can take a few minutes.</value></data>
+  <data name="Android_StartFailed" xml:space="preserve"><value>The device did not start. Close other apps to free memory, then try again.</value></data>
+  <data name="Android_NoAcceleration" xml:space="preserve"><value>The emulator cannot use hardware virtualization. Turn on “Windows Hypervisor Platform” in “Turn Windows features on or off”, check that virtualization is enabled in the BIOS, then restart the PC.</value></data>
+  <data name="Android_SetupTitle" xml:space="preserve"><value>Set up the Android Emulator</value></data>
+  <data name="Android_SetupDetail" xml:space="preserve"><value>Run and try Android apps right here. You do not need Android Studio.</value></data>
+  <data name="Android_Unsupported" xml:space="preserve"><value>Google does not offer the Android Emulator for Windows on ARM.</value></data>
+  <data name="Android_PlatformTools" xml:space="preserve"><value>Device tools</value></data>
+  <data name="Android_PlatformToolsDetail" xml:space="preserve"><value>Installs apps on the device</value></data>
+  <data name="Android_Emulator" xml:space="preserve"><value>Android Emulator</value></data>
+  <data name="Android_EmulatorDetail" xml:space="preserve"><value>Runs Android on this PC</value></data>
+  <data name="Android_SystemImage" xml:space="preserve"><value>Android system image</value></data>
+  <data name="Android_SystemImageDetail" xml:space="preserve"><value>The Android version that runs</value></data>
+  <data name="Android_Device" xml:space="preserve"><value>Virtual device</value></data>
+  <data name="Android_DeviceDetail" xml:space="preserve"><value>A phone with its own apps and data</value></data>
+  <data name="Android_Installed" xml:space="preserve"><value>Installed</value></data>
+  <data name="Android_NotInstalled" xml:space="preserve"><value>Not installed</value></data>
+  <data name="Android_Install" xml:space="preserve"><value>Install</value></data>
+  <data name="Android_CreateDevice" xml:space="preserve"><value>Create device</value></data>
+  <data name="Android_DownloadNote" xml:space="preserve"><value>Downloads about 2.3 GB from Google and needs about 12 GB of free space.</value></data>
+  <data name="Android_Checking" xml:space="preserve"><value>Checking what to download…</value></data>
+  <data name="Android_ReadLicense" xml:space="preserve"><value>Read the license</value></data>
+  <data name="Android_Downloading" xml:space="preserve"><value>Downloading {0} of {1}</value></data>
+  <data name="Android_Background" xml:space="preserve"><value>You can close this tab. The download goes on while D1V is open.</value></data>
+  <data name="Android_Installing" xml:space="preserve"><value>Installing…</value></data>
+  <data name="Android_TryAgain" xml:space="preserve"><value>Try again</value></data>
+  <data name="Android_Studio" xml:space="preserve"><value>Install with Android Studio instead</value></data>
+  <data name="Android_ErrorOffline" xml:space="preserve"><value>Could not reach Google’s download server. Check your connection or proxy. The download continues where it stopped.</value></data>
+  <data name="Android_ErrorCatalog" xml:space="preserve"><value>Google’s list of downloads could not be read. Try again later.</value></data>
+  <data name="Android_ErrorSpace" xml:space="preserve"><value>Not enough disk space: {0} needed, {1} free.</value></data>
+  <data name="Android_ErrorChecksum" xml:space="preserve"><value>A download was damaged and has been removed. Try again.</value></data>
+  <data name="Android_ErrorUnpack" xml:space="preserve"><value>A download could not be unpacked. Try again.</value></data>
+  <data name="Android_ErrorWriting" xml:space="preserve"><value>D1V could not write to the Android SDK folder. Check its permissions.</value></data>
+  <data name="Android_HaveSdk" xml:space="preserve"><value>Already have the Android SDK?</value></data>
+  <data name="Android_HaveSdkDetail" xml:space="preserve"><value>D1V uses it instead of downloading another one.</value></data>
+  <data name="Android_ChooseFolder" xml:space="preserve"><value>Choose SDK folder…</value></data>
+  <data name="Android_WrongFolder" xml:space="preserve"><value>There is no Android SDK in that folder. Choose the one that contains “platform-tools” or “emulator”.</value></data>
+  <data name="Android_LicenseTitle" xml:space="preserve"><value>Android SDK License</value></data>
+  <data name="Android_LicenseIntro" xml:space="preserve"><value>Google asks you to accept these terms. D1V then downloads {0} into {1}.</value></data>
+  <data name="Android_Agree" xml:space="preserve"><value>Agree and install</value></data>
 </root>

@@ -423,4 +423,64 @@
   <data name="ComposerRemoveNamed" xml:space="preserve"><value>移除 {0}</value></data>
   <data name="ComposerPreviousImage" xml:space="preserve"><value>上一张图片</value></data>
   <data name="ComposerNextImage" xml:space="preserve"><value>下一张图片</value></data>
+  <data name="Android_Title" xml:space="preserve"><value>安卓模拟器</value></data>
+  <data name="Android_Back" xml:space="preserve"><value>返回</value></data>
+  <data name="Android_Home" xml:space="preserve"><value>主屏幕</value></data>
+  <data name="Android_Recents" xml:space="preserve"><value>最近任务</value></data>
+  <data name="Android_Rotate" xml:space="preserve"><value>旋转</value></data>
+  <data name="Android_AddScreenshot" xml:space="preserve"><value>把截图添加到消息</value></data>
+  <data name="Android_CopyScreenshot" xml:space="preserve"><value>复制截图</value></data>
+  <data name="Android_ScreenshotAdded" xml:space="preserve"><value>截图已添加到消息。</value></data>
+  <data name="Android_ScreenshotNotAdded" xml:space="preserve"><value>无法把截图添加到消息。</value></data>
+  <data name="Android_ScreenshotCopied" xml:space="preserve"><value>截图已复制。</value></data>
+  <data name="Android_PickDevice" xml:space="preserve"><value>设备</value></data>
+  <data name="Android_Running" xml:space="preserve"><value>{0}（运行中）</value></data>
+  <data name="Android_NewDevice" xml:space="preserve"><value>新建设备</value></data>
+  <data name="Android_ZoomOut" xml:space="preserve"><value>缩小</value></data>
+  <data name="Android_ZoomIn" xml:space="preserve"><value>放大</value></data>
+  <data name="Android_Fit" xml:space="preserve"><value>适应窗口</value></data>
+  <data name="Android_ShutDown" xml:space="preserve"><value>关机</value></data>
+  <data name="Android_ShutDownTitle" xml:space="preserve"><value>要关闭这台设备吗？</value></data>
+  <data name="Android_ShutDownDetail" xml:space="preserve"><value>设备上正在运行的应用会关闭。</value></data>
+  <data name="Android_StartDevice" xml:space="preserve"><value>启动设备</value></data>
+  <data name="Android_Starting" xml:space="preserve"><value>Android 正在启动…</value></data>
+  <data name="Android_StartingDetail" xml:space="preserve"><value>首次启动可能需要几分钟。</value></data>
+  <data name="Android_StartFailed" xml:space="preserve"><value>设备没有启动。关闭其他应用释放内存后再试一次。</value></data>
+  <data name="Android_NoAcceleration" xml:space="preserve"><value>模拟器无法使用硬件虚拟化。请在“启用或关闭 Windows 功能”中打开“Windows 虚拟机监控程序平台”，确认 BIOS 中已启用虚拟化，然后重启电脑。</value></data>
+  <data name="Android_SetupTitle" xml:space="preserve"><value>设置安卓模拟器</value></data>
+  <data name="Android_SetupDetail" xml:space="preserve"><value>直接在这里运行和试用 Android 应用，不需要 Android Studio。</value></data>
+  <data name="Android_Unsupported" xml:space="preserve"><value>Google 没有为 ARM 版 Windows 提供安卓模拟器。</value></data>
+  <data name="Android_PlatformTools" xml:space="preserve"><value>设备工具</value></data>
+  <data name="Android_PlatformToolsDetail" xml:space="preserve"><value>在设备上安装应用</value></data>
+  <data name="Android_Emulator" xml:space="preserve"><value>安卓模拟器</value></data>
+  <data name="Android_EmulatorDetail" xml:space="preserve"><value>在这台电脑上运行 Android</value></data>
+  <data name="Android_SystemImage" xml:space="preserve"><value>Android 系统映像</value></data>
+  <data name="Android_SystemImageDetail" xml:space="preserve"><value>实际运行的 Android 版本</value></data>
+  <data name="Android_Device" xml:space="preserve"><value>虚拟设备</value></data>
+  <data name="Android_DeviceDetail" xml:space="preserve"><value>一台拥有独立应用和数据的手机</value></data>
+  <data name="Android_Installed" xml:space="preserve"><value>已安装</value></data>
+  <data name="Android_NotInstalled" xml:space="preserve"><value>未安装</value></data>
+  <data name="Android_Install" xml:space="preserve"><value>安装</value></data>
+  <data name="Android_CreateDevice" xml:space="preserve"><value>创建设备</value></data>
+  <data name="Android_DownloadNote" xml:space="preserve"><value>将从 Google 下载约 2.3 GB，需要约 12 GB 可用空间。</value></data>
+  <data name="Android_Checking" xml:space="preserve"><value>正在检查需要下载的内容…</value></data>
+  <data name="Android_ReadLicense" xml:space="preserve"><value>查看许可协议</value></data>
+  <data name="Android_Downloading" xml:space="preserve"><value>正在下载 {0} / {1}</value></data>
+  <data name="Android_Background" xml:space="preserve"><value>可以关闭此标签页，只要 D1V 开着，下载就会继续。</value></data>
+  <data name="Android_Installing" xml:space="preserve"><value>正在安装…</value></data>
+  <data name="Android_TryAgain" xml:space="preserve"><value>重试</value></data>
+  <data name="Android_Studio" xml:space="preserve"><value>改用 Android Studio 安装</value></data>
+  <data name="Android_ErrorOffline" xml:space="preserve"><value>无法连接 Google 的下载服务器。请检查网络或代理，下载会从中断处继续。</value></data>
+  <data name="Android_ErrorCatalog" xml:space="preserve"><value>无法读取 Google 的下载清单，请稍后再试。</value></data>
+  <data name="Android_ErrorSpace" xml:space="preserve"><value>磁盘空间不足：需要 {0}，可用 {1}。</value></data>
+  <data name="Android_ErrorChecksum" xml:space="preserve"><value>某个下载文件已损坏并已删除，请重试。</value></data>
+  <data name="Android_ErrorUnpack" xml:space="preserve"><value>某个下载文件无法解压，请重试。</value></data>
+  <data name="Android_ErrorWriting" xml:space="preserve"><value>D1V 无法写入 Android SDK 文件夹，请检查权限。</value></data>
+  <data name="Android_HaveSdk" xml:space="preserve"><value>已经有 Android SDK？</value></data>
+  <data name="Android_HaveSdkDetail" xml:space="preserve"><value>D1V 会直接使用它，不再重复下载。</value></data>
+  <data name="Android_ChooseFolder" xml:space="preserve"><value>选择 SDK 文件夹…</value></data>
+  <data name="Android_WrongFolder" xml:space="preserve"><value>该文件夹中没有 Android SDK。请选择包含“platform-tools”或“emulator”的文件夹。</value></data>
+  <data name="Android_LicenseTitle" xml:space="preserve"><value>Android SDK 许可协议</value></data>
+  <data name="Android_LicenseIntro" xml:space="preserve"><value>Google 要求你接受以下条款。接受后 D1V 会下载 {0} 到 {1}。</value></data>
+  <data name="Android_Agree" xml:space="preserve"><value>同意并安装</value></data>
 </root>

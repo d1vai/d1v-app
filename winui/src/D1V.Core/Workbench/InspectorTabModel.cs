@@ -5,12 +5,12 @@ using D1V.Core.Localization;
 namespace D1V.Core.Workbench;
 
 /// <summary>The panes of a session's side panel. Stored by their raw names ("changes", "sideChat").</summary>
-public enum InspectorPane { Changes, Files, Terminal, Tasks, SideChat }
+public enum InspectorPane { Changes, Files, Terminal, Tasks, SideChat, Android }
 
 public static class InspectorPanes
 {
     public static readonly ValueList<InspectorPane> All =
-        [InspectorPane.Changes, InspectorPane.Files, InspectorPane.Terminal, InspectorPane.Tasks, InspectorPane.SideChat];
+        [InspectorPane.Changes, InspectorPane.Files, InspectorPane.Terminal, InspectorPane.Tasks, InspectorPane.SideChat, InspectorPane.Android];
 
     /// <summary>The name a pane is stored under (the Swift raw value).</summary>
     public static string RawValue(this InspectorPane pane) => pane switch
@@ -19,6 +19,7 @@ public static class InspectorPanes
         InspectorPane.Files => "files",
         InspectorPane.Terminal => "terminal",
         InspectorPane.Tasks => "tasks",
+        InspectorPane.Android => "android",
         _ => "sideChat",
     };
 
@@ -30,6 +31,7 @@ public static class InspectorPanes
         "terminal" => InspectorPane.Terminal,
         "tasks" => InspectorPane.Tasks,
         "sideChat" => InspectorPane.SideChat,
+        "android" => InspectorPane.Android,
         _ => null,
     };
 
@@ -40,6 +42,7 @@ public static class InspectorPanes
         InspectorPane.Files => L.T("Files"),
         InspectorPane.Terminal => L.T("Terminal"),
         InspectorPane.Tasks => L.T("Background Tasks"),
+        InspectorPane.Android => L.T("Android Emulator"),
         _ => L.T("Side Chat"),
     };
 
@@ -50,6 +53,7 @@ public static class InspectorPanes
         InspectorPane.Files => "folder",
         InspectorPane.Terminal => "apple.terminal",
         InspectorPane.Tasks => "list.bullet.rectangle",
+        InspectorPane.Android => "smartphone",
         _ => "bubble.left.and.text.bubble.right",
     };
 

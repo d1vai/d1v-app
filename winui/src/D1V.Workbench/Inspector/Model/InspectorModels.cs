@@ -78,7 +78,7 @@ public sealed class InspectorModel
     {
         var tabs = TabsFor(sessionId);
         var items = new List<InspectorAddItem>();
-        foreach (var pane in new[] { InspectorPane.Changes, InspectorPane.Files, InspectorPane.Terminal })
+        foreach (var pane in new[] { InspectorPane.Changes, InspectorPane.Files, InspectorPane.Terminal, InspectorPane.Android })
             if (!tabs.Tabs.Contains(pane)) items.Add(new InspectorAddItem(pane, pane.Title()));
         if (_store.Supports(LocalMethod.SessionsSide))
             items.Add(new InspectorAddItem(InspectorPane.SideChat, ViewStrings.T("Inspector_NewSideChat"), IsNewSideChat: true));
