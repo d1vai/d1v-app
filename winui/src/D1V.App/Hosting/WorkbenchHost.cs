@@ -167,12 +167,20 @@ public sealed class WorkbenchHost : IWorkbenchHost
 
     public UIElement CreateCloudPage(CloudPage page) => D1V.Workbench.Cloud.CloudAreas.NativeRoute(page) is { } route
         ? new D1V.Workbench.Cloud.CloudHostView(_services, route,
-            new D1V.Workbench.Cloud.CloudShell(OpenOnWeb, ShowEntry, key => App.Current?.ShowSettings(key)))
+            new D1V.Workbench.Cloud.CloudShell(OpenOnWeb, ShowEntry, key => App.Current?.ShowSettings(key)) { CreateTerminal = CreateCloudTerminalView })
         : new CloudPlaceholderPage(page, _services.Entry, OpenOnWeb);
 
     /// <summary>A cloud page the sidebar has no row for (plan, account).</summary>
     public UIElement CreateCloudRoute(D1V.Workbench.Cloud.CloudRoute route) => new D1V.Workbench.Cloud.CloudHostView(_services, route,
-        new D1V.Workbench.Cloud.CloudShell(OpenOnWeb, ShowEntry, key => App.Current?.ShowSettings(key)));
+        new D1V.Workbench.Cloud.CloudShell(OpenOnWeb, ShowEntry, key => App.Current?.ShowSettings(key)) { CreateTerminal = CreateCloudTerminalView });
+
+    private static UIElement CreateCloudTerminalView(TerminalSession screen)
+    {
+        var view = new TerminalView(AppServices.Get<IAppSettingsStore>());
+        view.Attach(screen);
+        view.Loaded += (_, _) => view.FocusTerminal();
+        return view;
+    }
 
     private void OpenOnWeb(Uri url)
     {

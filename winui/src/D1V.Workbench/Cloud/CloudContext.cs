@@ -24,7 +24,11 @@ public sealed class CloudServices
 }
 
 /// <summary>What the shell does for the cloud pages.</summary>
-public sealed record CloudShell(Action<Uri> OpenWeb, Action ShowSignIn, Action<string> ShowSettings);
+public sealed record CloudShell(Action<Uri> OpenWeb, Action ShowSignIn, Action<string> ShowSettings)
+{
+    /// <summary>The app's terminal control attached to a screen; disposable. Null where there is none.</summary>
+    public Func<D1V.Platform.Terminal.TerminalSession, UIElement>? CreateTerminal { get; init; }
+}
 
 /// <summary>What an area gets to build a page. Views are only built while signed in.</summary>
 public sealed record CloudContext(WorkbenchServices Services, CloudServices Cloud, CloudNavigator Navigator, CloudShell Shell)

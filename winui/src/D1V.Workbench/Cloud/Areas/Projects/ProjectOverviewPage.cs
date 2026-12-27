@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using D1V.Core.Cloud;
 using D1V.Workbench.Common;
+using D1V.Controls;
 using D1V.Controls.Theme;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -13,6 +14,8 @@ public sealed partial class ProjectOverviewPage : UserControl
     private readonly CloudContext _context;
     private readonly ProjectDetailModel _model;
     private readonly ScrollViewer _scroller;
+    private string? _notice;
+    private InfoBarSeverity _noticeSeverity;
 
     public ProjectOverviewPage(CloudContext context)
     {
@@ -55,7 +58,8 @@ public sealed partial class ProjectOverviewPage : UserControl
             CloudUi.Section(CloudStrings.T("Overview_Details"), p,
                 project.CreatedDate is { } created ? Fact(CloudStrings.T("Overview_Created"), ProjectText.Date(created), p) : null,
                 Fact(CloudStrings.T("Overview_ProjectId"), project.Id, p),
-                Ui.Button(CloudStrings.T("Overview_CopyId"), (_, _) => Ui.CopyText(project.Id), glyph: Glyph.Copy)));
+                Ui.Button(CloudStrings.T("Overview_CopyId"), (_, _) => Ui.CopyText(project.Id), glyph: Glyph.Copy)),
+            Manage(project, p));
         page.MaxWidth = CloudUi.ContentWidth;
         page.Padding = new Thickness(24, 16, 24, 24);
         var offset = _scroller.VerticalOffset;
@@ -71,8 +75,8 @@ public sealed partial class ProjectOverviewPage : UserControl
             ? Ui.Button(CloudStrings.T("Overview_OpenPreview"), (_, _) => _context.Shell.OpenWeb(url), glyph: Glyph.Globe)
             : null;
         var web = Ui.Button(CloudStrings.T("Cloud_OpenOnWeb"), (_, _) => _context.Shell.OpenWeb(CloudLinks.ProjectPage(project.Id)));
-        var refresh = Ui.Button(CloudStrings.T("Cloud_Refresh"), (_, _) => D1V.Controls.AsyncHandler.Run(_model.LoadAsync));
-        var row = new D1V.Controls.WrapPanel();
+        var refresh = Ui.Button(CloudStrings.T("Cloud_Refresh"), (_, _) => AsyncHandler.Run(_model.LoadAsync));
+        var row = new WrapPanel();
         foreach (var button in new[] { chat, preview, web, refresh })
         {
             if (button is null) continue;
@@ -80,6 +84,43 @@ public sealed partial class ProjectOverviewPage : UserControl
             row.Children.Add(button);
         }
         return row;
+    }
+
+    private UIElement Manage(CloudProject project, D1VPalette p)
+    {
+        var actions = new ProjectActions(_context.Cloud.Projects);
+        var notice = new InfoBar { IsOpen = _notice is not null, Severity = _noticeSeverity, Message = _notice ?? "" };
+        var row = new WrapPanel();
+        foreach (var button in new[]
+                 {
+                     Ui.Button(CloudStrings.T("Projects_Edit_Title"), (_, _) => AsyncHandler.Run(async () =>
+                     {
+                         if (await ProjectActionDialogs.EditAsync(this, actions, project)) await _model.LoadAsync();
+                     })),
+                     Ui.Button(CloudStrings.T("Projects_Transfer_Title"), (_, _) => AsyncHandler.Run(async () =>
+                     {
+                         if (await ProjectActionDialogs.TransferAsync(this, actions, project) is { } result)
+                             Say(result, CloudStrings.T("Projects_Transfer_Sent"));
+                     })),
+                     Ui.Button(CloudStrings.T("Projects_Delete_Button"), (_, _) => AsyncHandler.Run(async () =>
+                     {
+                         if (await ProjectActionDialogs.DeleteAsync(this, actions, project) is not { } result) return;
+                         if (result.Ok) _context.Navigator.PopToRoot();
+                         else Say(result, "");
+                     })),
+                 })
+        {
+            button.Margin = new Thickness(0, 0, 8, 8);
+            row.Children.Add(button);
+        }
+        return CloudUi.Section(CloudStrings.T("Projects_Manage"), p, notice, row);
+    }
+
+    private void Say(ActionResult result, string success)
+    {
+        _notice = result.Ok ? success : result.Error;
+        _noticeSeverity = result.Ok ? InfoBarSeverity.Success : InfoBarSeverity.Error;
+        Update();
     }
 
     private UIElement LatestDeployment(D1VPalette p)

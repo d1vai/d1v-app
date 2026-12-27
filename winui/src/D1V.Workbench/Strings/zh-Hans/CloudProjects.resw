@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Projects_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Projects_Save" xml:space="preserve"><value>保存</value></data>
+  <data name="Projects_Delete" xml:space="preserve"><value>删除</value></data>
+  <data name="Projects_Edit" xml:space="preserve"><value>编辑</value></data>
+  <data name="Projects_Add" xml:space="preserve"><value>添加</value></data>
+  <data name="Projects_Open" xml:space="preserve"><value>打开</value></data>
+  <data name="Projects_Dismiss" xml:space="preserve"><value>关闭提示</value></data>
+  <data name="Projects_More" xml:space="preserve"><value>更多</value></data>
+  <data name="Projects_Copied" xml:space="preserve"><value>已复制。</value></data>
+  <data name="Projects_Saved" xml:space="preserve"><value>已保存。</value></data>
+  <data name="Projects_Deleted" xml:space="preserve"><value>已删除。</value></data>
+  <data name="Projects_Manage" xml:space="preserve"><value>管理项目</value></data>
+  <data name="Projects_ViewPlans" xml:space="preserve"><value>查看套餐</value></data>
+  <data name="Projects_LimitTitle" xml:space="preserve"><value>已达套餐上限</value></data>
+  <data name="Projects_LimitMessage" xml:space="preserve"><value>已达到当前套餐的上限。升级套餐或购买更多工作区时长后即可继续。</value></data>
+  <data name="Projects_Edit_Title" xml:space="preserve"><value>编辑项目</value></data>
+  <data name="Projects_Edit_Name" xml:space="preserve"><value>名称</value></data>
+  <data name="Projects_Edit_Description" xml:space="preserve"><value>描述</value></data>
+  <data name="Projects_Edit_Icon" xml:space="preserve"><value>图标（表情符号）</value></data>
+  <data name="Projects_Edit_NameRequired" xml:space="preserve"><value>请输入名称。</value></data>
+  <data name="Projects_Transfer_Title" xml:space="preserve"><value>转移项目</value></data>
+  <data name="Projects_Transfer_Email" xml:space="preserve"><value>新所有者邮箱</value></data>
+  <data name="Projects_Transfer_Hint" xml:space="preserve"><value>对方会收到一个请求，接受后才会转移。在此之前项目仍归您所有。</value></data>
+  <data name="Projects_Transfer_Continue" xml:space="preserve"><value>继续</value></data>
+  <data name="Projects_Transfer_BadEmail" xml:space="preserve"><value>请输入有效的邮箱地址。</value></data>
+  <data name="Projects_Transfer_Confirm" xml:space="preserve"><value>将“{0}”转移给 {1}？</value></data>
+  <data name="Projects_Transfer_ConfirmDetail" xml:space="preserve"><value>对方接受后，您将无法再访问此项目。</value></data>
+  <data name="Projects_Transfer_Send" xml:space="preserve"><value>发送转移请求</value></data>
+  <data name="Projects_Transfer_Sent" xml:space="preserve"><value>转移请求已发送。</value></data>
+  <data name="Projects_Delete_Button" xml:space="preserve"><value>删除项目</value></data>
+  <data name="Projects_Delete_Confirm" xml:space="preserve"><value>删除“{0}”？</value></data>
+  <data name="Projects_Delete_Detail" xml:space="preserve"><value>这会永久删除项目及其云端工作区，且无法撤销。</value></data>
+  <data name="Projects_Delete_DeviceDefault" xml:space="preserve"><value>这是本设备的默认项目。删除后，项目及其云端工作区将被永久移除，且无法撤销。</value></data>
+  <data name="Projects_Deployments_All" xml:space="preserve"><value>全部部署</value></data>
+  <data name="Projects_Deployments_Preview" xml:space="preserve"><value>预览</value></data>
+  <data name="Projects_Deployments_Production" xml:space="preserve"><value>生产</value></data>
+  <data name="Projects_Deployments_DeployPreview" xml:space="preserve"><value>部署预览</value></data>
+  <data name="Projects_Deployments_Release" xml:space="preserve"><value>发布到生产</value></data>
+  <data name="Projects_Deployments_Deploying" xml:space="preserve"><value>正在部署预览…</value></data>
+  <data name="Projects_Deployments_Ready" xml:space="preserve"><value>预览已就绪。</value></data>
+  <data name="Projects_Deployments_Failed" xml:space="preserve"><value>预览部署失败。</value></data>
+  <data name="Projects_Deployments_Log" xml:space="preserve"><value>构建日志</value></data>
+  <data name="Projects_Deployments_CopyLink" xml:space="preserve"><value>复制链接</value></data>
+  <data name="Projects_Deployments_CopyLog" xml:space="preserve"><value>复制日志</value></data>
+  <data name="Projects_Deployments_NoLog" xml:space="preserve"><value>此部署暂无日志。</value></data>
+  <data name="Projects_Deployments_EmptyTitle" xml:space="preserve"><value>暂无部署</value></data>
+  <data name="Projects_Deployments_EmptyDetail" xml:space="preserve"><value>部署一次预览后会显示在这里。</value></data>
+  <data name="Projects_Deployments_NoMatch" xml:space="preserve"><value>没有符合筛选条件的部署。</value></data>
+  <data name="Projects_Release_Title" xml:space="preserve"><value>发布到生产</value></data>
+  <data name="Projects_Release_Starting" xml:space="preserve"><value>正在开始发布…</value></data>
+  <data name="Projects_Release_Running" xml:space="preserve"><value>正在发布到生产环境</value></data>
+  <data name="Projects_Release_Done" xml:space="preserve"><value>发布完成</value></data>
+  <data name="Projects_Release_Unfinished" xml:space="preserve"><value>发布未完成</value></data>
+  <data name="Projects_Release_Button" xml:space="preserve"><value>发布</value></data>
+  <data name="Projects_Release_Continue" xml:space="preserve"><value>继续</value></data>
+  <data name="Projects_Release_Incomplete" xml:space="preserve"><value>请完成上面的选项和确认。</value></data>
+  <data name="Projects_Release_Confirm" xml:space="preserve"><value>将“{0}”发布到生产环境？</value></data>
+  <data name="Projects_Release_ConfirmDetail" xml:space="preserve"><value>线上站点将更新为当前的开发版代码。</value></data>
+  <data name="Projects_Release_First" xml:space="preserve"><value>这是此项目的首次生产发布。</value></data>
+  <data name="Projects_Release_Update" xml:space="preserve"><value>这将更新现有的生产版本。</value></data>
+  <data name="Projects_Release_DevDatabase" xml:space="preserve"><value>开发数据库</value></data>
+  <data name="Projects_Release_ProdDatabase" xml:space="preserve"><value>生产数据库</value></data>
+  <data name="Projects_Release_Db_ready" xml:space="preserve"><value>就绪</value></data>
+  <data name="Projects_Release_Db_provisioning" xml:space="preserve"><value>创建中</value></data>
+  <data name="Projects_Release_Db_failed" xml:space="preserve"><value>失败</value></data>
+  <data name="Projects_Release_Db_not_created" xml:space="preserve"><value>尚未创建</value></data>
+  <data name="Projects_Release_Db_not_configured" xml:space="preserve"><value>未配置</value></data>
+  <data name="Projects_Release_Db_legacy_shared" xml:space="preserve"><value>与开发环境共用</value></data>
+  <data name="Projects_Release_Shared" xml:space="preserve"><value>开发与生产环境共用一个数据库，数据改动会影响线上站点。</value></data>
+  <data name="Projects_Release_CopyData" xml:space="preserve"><value>将开发数据复制到生产环境</value></data>
+  <data name="Projects_Release_ConfirmReuse" xml:space="preserve"><value>我了解开发环境的值将用于生产环境。</value></data>
+  <data name="Projects_Release_ProductionValue" xml:space="preserve"><value>生产环境的值</value></data>
+  <data name="Projects_Release_Action_ReuseDev" xml:space="preserve"><value>使用开发环境的值</value></data>
+  <data name="Projects_Release_Action_UseProdExisting" xml:space="preserve"><value>保留生产环境现有值</value></data>
+  <data name="Projects_Release_Action_SetProd" xml:space="preserve"><value>设置生产环境的值</value></data>
+  <data name="Projects_Release_Action_Omit" xml:space="preserve"><value>不带入生产环境</value></data>
+  <data name="Projects_Release_Step_Preflight" xml:space="preserve"><value>检查项目</value></data>
+  <data name="Projects_Release_Step_ProvisioningDatabase" xml:space="preserve"><value>创建生产数据库</value></data>
+  <data name="Projects_Release_Step_ValidatingSchema" xml:space="preserve"><value>检查数据库结构</value></data>
+  <data name="Projects_Release_Step_CopyingDevelopmentData" xml:space="preserve"><value>复制开发数据</value></data>
+  <data name="Projects_Release_Step_MergingCode" xml:space="preserve"><value>合并代码</value></data>
+  <data name="Projects_Release_Step_SyncingEnvironment" xml:space="preserve"><value>同步环境变量</value></data>
+  <data name="Projects_Release_Step_Deploying" xml:space="preserve"><value>部署</value></data>
+  <data name="Projects_Release_Step_Verifying" xml:space="preserve"><value>验证站点</value></data>
+  <data name="Projects_Release_Step_Completed" xml:space="preserve"><value>已完成</value></data>
+  <data name="Projects_Release_State_Pending" xml:space="preserve"><value>等待中</value></data>
+  <data name="Projects_Release_State_Active" xml:space="preserve"><value>进行中</value></data>
+  <data name="Projects_Release_State_Done" xml:space="preserve"><value>完成</value></data>
+  <data name="Projects_Release_State_Failed" xml:space="preserve"><value>失败</value></data>
+  <data name="Projects_Release_ReviewDatabase" xml:space="preserve"><value>查看数据库变更</value></data>
+  <data name="Projects_Release_Error_Schema" xml:space="preserve"><value>发布前需要先应用数据库结构变更。</value></data>
+  <data name="Projects_Release_Error_CodeChanged" xml:space="preserve"><value>发布过程中开发代码发生了变化，请重试。</value></data>
+  <data name="Projects_Release_Error_Timeout" xml:space="preserve"><value>部署超时。</value></data>
+  <data name="Projects_Release_Error_Build" xml:space="preserve"><value>生产构建失败，请查看构建日志。</value></data>
+  <data name="Projects_Release_Error_Env" xml:space="preserve"><value>无法将环境变量同步到托管服务。</value></data>
+  <data name="Projects_Release_Error_Other" xml:space="preserve"><value>发布失败。</value></data>
+  <data name="Projects_Env_Add" xml:space="preserve"><value>添加变量</value></data>
+  <data name="Projects_Env_EditTitle" xml:space="preserve"><value>编辑变量</value></data>
+  <data name="Projects_Env_Import" xml:space="preserve"><value>导入 .env</value></data>
+  <data name="Projects_Env_ImportButton" xml:space="preserve"><value>导入</value></data>
+  <data name="Projects_Env_Export" xml:space="preserve"><value>导出 .env</value></data>
+  <data name="Projects_Env_Sync" xml:space="preserve"><value>同步到托管</value></data>
+  <data name="Projects_Env_Search" xml:space="preserve"><value>搜索变量</value></data>
+  <data name="Projects_Env_Development" xml:space="preserve"><value>开发环境</value></data>
+  <data name="Projects_Env_Production" xml:space="preserve"><value>生产环境</value></data>
+  <data name="Projects_Env_Environment" xml:space="preserve"><value>环境</value></data>
+  <data name="Projects_Env_NoneDev" xml:space="preserve"><value>暂无开发环境变量。</value></data>
+  <data name="Projects_Env_NoneProd" xml:space="preserve"><value>暂无生产环境变量。</value></data>
+  <data name="Projects_Env_NoMatch" xml:space="preserve"><value>没有匹配的变量。</value></data>
+  <data name="Projects_Env_Show" xml:space="preserve"><value>显示值</value></data>
+  <data name="Projects_Env_Hide" xml:space="preserve"><value>隐藏值</value></data>
+  <data name="Projects_Env_CopyName" xml:space="preserve"><value>复制名称</value></data>
+  <data name="Projects_Env_CopyValue" xml:space="preserve"><value>复制值</value></data>
+  <data name="Projects_Env_NoValue" xml:space="preserve"><value>无法读取此值。</value></data>
+  <data name="Projects_Env_Managed" xml:space="preserve"><value>由 D1V 管理</value></data>
+  <data name="Projects_Env_DeleteConfirm" xml:space="preserve"><value>删除 {0}？</value></data>
+  <data name="Projects_Env_DeleteDev" xml:space="preserve"><value>下次开发环境构建将不再包含此变量。</value></data>
+  <data name="Projects_Env_DeleteProd" xml:space="preserve"><value>这会删除一个生产环境变量，下次部署后线上站点可能无法正常工作。</value></data>
+  <data name="Projects_Env_Name" xml:space="preserve"><value>名称</value></data>
+  <data name="Projects_Env_Value" xml:space="preserve"><value>值</value></data>
+  <data name="Projects_Env_KeepValue" xml:space="preserve"><value>留空则保留当前值</value></data>
+  <data name="Projects_Env_ShowValue" xml:space="preserve"><value>显示值</value></data>
+  <data name="Projects_Env_ShowValues" xml:space="preserve"><value>显示值</value></data>
+  <data name="Projects_Env_Description" xml:space="preserve"><value>描述</value></data>
+  <data name="Projects_Env_Sensitive" xml:space="preserve"><value>敏感信息</value></data>
+  <data name="Projects_Env_Invalid" xml:space="preserve"><value>名称只能包含字母、数字和下划线且不能以数字开头，并需填写值。</value></data>
+  <data name="Projects_Env_Paste" xml:space="preserve"><value>粘贴 .env 内容</value></data>
+  <data name="Projects_Env_Found" xml:space="preserve"><value>发现 {0} 个变量</value></data>
+  <data name="Projects_Env_Overwrite" xml:space="preserve"><value>覆盖已有变量</value></data>
+  <data name="Projects_Env_NothingFound" xml:space="preserve"><value>文本中没有找到变量。</value></data>
+  <data name="Projects_Env_Imported" xml:space="preserve"><value>导入完成：新增 {0}，更新 {1}，跳过 {2}。</value></data>
+  <data name="Projects_Env_ExportWarning" xml:space="preserve"><value>此文件包含机密信息，请勿分享或提交到代码库。</value></data>
+  <data name="Projects_Env_Copy" xml:space="preserve"><value>复制</value></data>
+  <data name="Projects_Env_UpToDate" xml:space="preserve"><value>托管环境已是最新。</value></data>
+  <data name="Projects_Env_SyncStarted" xml:space="preserve"><value>已开始同步。</value></data>
+  <data name="Projects_Db_OffTitle" xml:space="preserve"><value>尚无数据库</value></data>
+  <data name="Projects_Db_OffDetail" xml:space="preserve"><value>为此项目创建数据库。</value></data>
+  <data name="Projects_Db_Activate" xml:space="preserve"><value>创建数据库</value></data>
+  <data name="Projects_Db_Tables" xml:space="preserve"><value>数据表</value></data>
+  <data name="Projects_Db_Columns" xml:space="preserve"><value>{0} 列</value></data>
+  <data name="Projects_Db_RowCount" xml:space="preserve"><value>{0} 行</value></data>
+  <data name="Projects_Db_View" xml:space="preserve"><value>视图</value></data>
+  <data name="Projects_Db_NoTables" xml:space="preserve"><value>暂无数据表。</value></data>
+  <data name="Projects_Db_Branches" xml:space="preserve"><value>分支</value></data>
+  <data name="Projects_Db_Primary" xml:space="preserve"><value>主分支</value></data>
+  <data name="Projects_Db_Usage" xml:space="preserve"><value>用量</value></data>
+  <data name="Projects_Db_Compute" xml:space="preserve"><value>计算时长</value></data>
+  <data name="Projects_Db_Transfer" xml:space="preserve"><value>数据传输量</value></data>
+  <data name="Projects_Db_Migrations" xml:space="preserve"><value>迁移</value></data>
+  <data name="Projects_Db_MigrationsDetail" xml:space="preserve"><value>请在 d1v.ai 上查看并应用结构变更。</value></data>
+  <data name="Projects_Db_AddRow" xml:space="preserve"><value>新增行</value></data>
+  <data name="Projects_Db_EditRow" xml:space="preserve"><value>编辑行</value></data>
+  <data name="Projects_Db_ShowSecrets" xml:space="preserve"><value>显示敏感值</value></data>
+  <data name="Projects_Db_NoRows" xml:space="preserve"><value>此表为空。</value></data>
+  <data name="Projects_Db_NoMoreRows" xml:space="preserve"><value>没有更多行了。</value></data>
+  <data name="Projects_Db_Previous" xml:space="preserve"><value>上一页</value></data>
+  <data name="Projects_Db_Next" xml:space="preserve"><value>下一页</value></data>
+  <data name="Projects_Db_Range" xml:space="preserve"><value>第 {0}–{1} 行</value></data>
+  <data name="Projects_Db_CopyJson" xml:space="preserve"><value>复制为 JSON</value></data>
+  <data name="Projects_Db_DeleteConfirm" xml:space="preserve"><value>删除此行？</value></data>
+  <data name="Projects_Db_DeleteDev" xml:space="preserve"><value>该行将从开发数据库中删除，且无法撤销。</value></data>
+  <data name="Projects_Db_DeleteProd" xml:space="preserve"><value>该行将从生产数据库中删除，且无法撤销。</value></data>
+  <data name="Projects_Db_ProdWarning" xml:space="preserve"><value>您正在修改生产数据。</value></data>
+  <data name="Projects_Db_Automatic" xml:space="preserve"><value>由数据库自动填写</value></data>
+  <data name="Projects_Db_Invalid" xml:space="preserve"><value>{0} 不是有效的 {1}。</value></data>
+  <data name="Projects_Db_NoIdentity" xml:space="preserve"><value>无法唯一识别此行，因此不能在这里修改。</value></data>
+  <data name="Projects_Domains_Add" xml:space="preserve"><value>添加域名</value></data>
+  <data name="Projects_Domains_AddHint" xml:space="preserve"><value>输入要用于此项目的域名。</value></data>
+  <data name="Projects_Domains_Invalid" xml:space="preserve"><value>请输入类似 www.example.com 的域名。</value></data>
+  <data name="Projects_Domains_BuiltIn" xml:space="preserve"><value>D1V 网址</value></data>
+  <data name="Projects_Domains_EmptyTitle" xml:space="preserve"><value>暂无自定义域名</value></data>
+  <data name="Projects_Domains_EmptyDetail" xml:space="preserve"><value>为项目添加您自己的域名。</value></data>
+  <data name="Projects_Domains_Verified" xml:space="preserve"><value>已验证</value></data>
+  <data name="Projects_Domains_Waiting" xml:space="preserve"><value>等待 DNS 生效</value></data>
+  <data name="Projects_Domains_Primary" xml:space="preserve"><value>主域名</value></data>
+  <data name="Projects_Domains_Verify" xml:space="preserve"><value>验证</value></data>
+  <data name="Projects_Domains_Remove" xml:space="preserve"><value>移除</value></data>
+  <data name="Projects_Domains_NoRecords" xml:space="preserve"><value>暂时没有验证记录。</value></data>
+  <data name="Projects_Domains_AddRecords" xml:space="preserve"><value>请在您的 DNS 服务商处添加以下记录，然后进行验证。</value></data>
+  <data name="Projects_Domains_CopyValue" xml:space="preserve"><value>复制记录值</value></data>
+  <data name="Projects_Domains_DidVerify" xml:space="preserve"><value>域名已验证。</value></data>
+  <data name="Projects_Domains_NotYet" xml:space="preserve"><value>尚未验证通过，DNS 生效可能需要一些时间。</value></data>
+  <data name="Projects_Domains_RemoveConfirm" xml:space="preserve"><value>移除 {0}？</value></data>
+  <data name="Projects_Domains_RemoveDetail" xml:space="preserve"><value>之后将无法通过此域名访问项目。</value></data>
+  <data name="Projects_Analytics_OffTitle" xml:space="preserve"><value>尚未开启数据分析</value></data>
+  <data name="Projects_Analytics_OffDetail" xml:space="preserve"><value>开启后即可查看访客情况。</value></data>
+  <data name="Projects_Analytics_Activate" xml:space="preserve"><value>开启数据分析</value></data>
+  <data name="Projects_Analytics_Day" xml:space="preserve"><value>24 小时</value></data>
+  <data name="Projects_Analytics_Week" xml:space="preserve"><value>7 天</value></data>
+  <data name="Projects_Analytics_Month" xml:space="preserve"><value>30 天</value></data>
+  <data name="Projects_Analytics_Quarter" xml:space="preserve"><value>90 天</value></data>
+  <data name="Projects_Analytics_Online" xml:space="preserve"><value>当前在线</value></data>
+  <data name="Projects_Analytics_Views" xml:space="preserve"><value>浏览量</value></data>
+  <data name="Projects_Analytics_Visits" xml:space="preserve"><value>访问次数</value></data>
+  <data name="Projects_Analytics_Pages" xml:space="preserve"><value>热门页面</value></data>
+  <data name="Projects_Analytics_Referrers" xml:space="preserve"><value>来源</value></data>
+  <data name="Projects_Analytics_Countries" xml:space="preserve"><value>国家和地区</value></data>
+  <data name="Projects_Analytics_Direct" xml:space="preserve"><value>直接访问</value></data>
+  <data name="Projects_Analytics_Unknown" xml:space="preserve"><value>未知</value></data>
+  <data name="Projects_Analytics_NoVisits" xml:space="preserve"><value>此期间暂无访问。</value></data>
+  <data name="Projects_Analytics_NoData" xml:space="preserve"><value>暂无数据。</value></data>
+  <data name="Projects_Storage_OffTitle" xml:space="preserve"><value>尚未开启存储</value></data>
+  <data name="Projects_Storage_OffDetail" xml:space="preserve"><value>为此项目开启文件存储。</value></data>
+  <data name="Projects_Storage_Activate" xml:space="preserve"><value>开启存储</value></data>
+  <data name="Projects_Storage_Files" xml:space="preserve"><value>文件</value></data>
+  <data name="Projects_Storage_Empty" xml:space="preserve"><value>暂无文件。</value></data>
+  <data name="Projects_Storage_ReadOnly" xml:space="preserve"><value>存储当前为只读。</value></data>
+  <data name="Projects_Storage_Used" xml:space="preserve"><value>已使用 {0}</value></data>
+  <data name="Projects_Storage_DeleteConfirm" xml:space="preserve"><value>删除 {0}？</value></data>
+  <data name="Projects_Storage_DeleteDetail" xml:space="preserve"><value>应用的用户也将无法访问此文件，且无法撤销。</value></data>
+  <data name="Projects_Pay_OffTitle" xml:space="preserve"><value>尚未开启支付</value></data>
+  <data name="Projects_Pay_OffDetail" xml:space="preserve"><value>开启支付后即可在应用中收款。</value></data>
+  <data name="Projects_Pay_Activate" xml:space="preserve"><value>开启支付</value></data>
+  <data name="Projects_Pay_Manage" xml:space="preserve"><value>在 d1v.ai 上管理</value></data>
+  <data name="Projects_Pay_Revenue" xml:space="preserve"><value>收入</value></data>
+  <data name="Projects_Pay_ActiveUsers" xml:space="preserve"><value>{0} 位活跃用户</value></data>
+  <data name="Projects_Pay_Products" xml:space="preserve"><value>商品</value></data>
+  <data name="Projects_Pay_Inactive" xml:space="preserve"><value>已停用</value></data>
+  <data name="Projects_Pay_NoProducts" xml:space="preserve"><value>暂无商品。</value></data>
+  <data name="Projects_Pay_Transactions" xml:space="preserve"><value>交易记录</value></data>
+  <data name="Projects_Pay_NoTransactions" xml:space="preserve"><value>暂无交易。</value></data>
+  <data name="Projects_Repo_Branch" xml:space="preserve"><value>分支</value></data>
+  <data name="Projects_Repo_Empty" xml:space="preserve"><value>尚无代码仓库</value></data>
+  <data name="Projects_Repo_NoCommits" xml:space="preserve"><value>此分支暂无提交。</value></data>
+  <data name="Projects_Repo_Changes" xml:space="preserve"><value>查看改动</value></data>
+  <data name="Projects_Repo_CopySha" xml:space="preserve"><value>复制提交哈希</value></data>
+  <data name="Projects_Repo_NoPatch" xml:space="preserve"><value>没有可显示的文本改动。</value></data>
+</root>

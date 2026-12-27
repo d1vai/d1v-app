@@ -106,6 +106,12 @@ public sealed class ProjectsModel : INotifyPropertyChanged
         Raise();
     }
 
+    /// <summary>Takes a deleted project out of the list.</summary>
+    public void Remove(string id)
+    {
+        if (_projects.RemoveAll(p => p.Id == id) > 0) Raise();
+    }
+
     public async Task<IReadOnlyList<ProjectTemplate>> TemplatesAsync()
     {
         try

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Terminal_Workspace" xml:space="preserve"><value>工作区</value></data>
+  <data name="Terminal_New" xml:space="preserve"><value>新建终端</value></data>
+  <data name="Terminal_OpenWorkspace" xml:space="preserve"><value>在工作区打开终端</value></data>
+  <data name="Terminal_OpenIn" xml:space="preserve"><value>在 {0} 中打开终端</value></data>
+  <data name="Terminal_StartDetail" xml:space="preserve"><value>云端终端运行在您的工作区中，打开期间会消耗工作区时长。</value></data>
+  <data name="Terminal_Interrupt" xml:space="preserve"><value>Ctrl+C</value></data>
+  <data name="Terminal_End" xml:space="preserve"><value>结束会话</value></data>
+  <data name="Terminal_EndConfirm" xml:space="preserve"><value>结束此会话？</value></data>
+  <data name="Terminal_EndDetail" xml:space="preserve"><value>此终端中仍在运行的程序将被停止。</value></data>
+  <data name="Terminal_Close" xml:space="preserve"><value>关闭</value></data>
+  <data name="Terminal_Reconnect" xml:space="preserve"><value>重新连接</value></data>
+  <data name="Terminal_Starting" xml:space="preserve"><value>正在启动终端…</value></data>
+  <data name="Terminal_Connecting" xml:space="preserve"><value>正在连接…</value></data>
+  <data name="Terminal_Reconnecting" xml:space="preserve"><value>正在重新连接（第 {0} 次）…</value></data>
+  <data name="Terminal_Detached" xml:space="preserve"><value>已断开连接，终端仍在服务器上运行。</value></data>
+  <data name="Terminal_Exited" xml:space="preserve"><value>终端已退出。</value></data>
+  <data name="Terminal_ExitCode" xml:space="preserve"><value>终端已退出，退出码 {0}。</value></data>
+  <data name="Terminal_StoppedBy" xml:space="preserve"><value>终端被信号 {0} 终止。</value></data>
+  <data name="Terminal_QuotaTitle" xml:space="preserve"><value>工作区时长已用完</value></data>
+  <data name="Terminal_QuotaDetail" xml:space="preserve"><value>升级套餐或购买时长后即可打开云端终端。</value></data>
+  <data name="Terminal_Error_Lost" xml:space="preserve"><value>连接已断开。</value></data>
+  <data name="Terminal_Error_Unresponsive" xml:space="preserve"><value>服务器无响应。</value></data>
+  <data name="Terminal_Error_Insecure" xml:space="preserve"><value>服务器提供的连接不安全，已拒绝。</value></data>
+  <data name="Terminal_Error_Request" xml:space="preserve"><value>无法打开终端。</value></data>
+  <data name="Terminal_Error_Unexpected" xml:space="preserve"><value>出现错误。{0}</value></data>
+  <data name="Terminal_Phase_Starting" xml:space="preserve"><value>启动中</value></data>
+  <data name="Terminal_Phase_Connecting" xml:space="preserve"><value>连接中</value></data>
+  <data name="Terminal_Phase_Ready" xml:space="preserve"><value>已连接</value></data>
+  <data name="Terminal_Phase_Reconnecting" xml:space="preserve"><value>重连中</value></data>
+  <data name="Terminal_Phase_Detached" xml:space="preserve"><value>已断开</value></data>
+  <data name="Terminal_Phase_Exited" xml:space="preserve"><value>已退出</value></data>
+  <data name="Terminal_Phase_Failed" xml:space="preserve"><value>出错</value></data>
+  <data name="Terminal_Phase_QuotaExhausted" xml:space="preserve"><value>时长用完</value></data>
+  <data name="Terminal_Phase_Ended" xml:space="preserve"><value>已结束</value></data>
+</root>
