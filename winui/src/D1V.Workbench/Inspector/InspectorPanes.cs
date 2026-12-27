@@ -28,6 +28,7 @@ public static class InspectorPaneFactory
         InspectorPane.Files => services.Store.Session(sessionId) is { } session ? new FilesPane(services, sessionId, session.Cwd) : null,
         InspectorPane.Tasks => new SessionTasksPane(services, navigator, sessionId),
         InspectorPane.SideChat => new SideChatPane(services, sessionId, onEmpty),
+        InspectorPane.Android => new AndroidEmulatorPane(services, navigator, sessionId),
         _ => null,
     };
 
@@ -37,6 +38,7 @@ public static class InspectorPaneFactory
         InspectorPane.Files => Glyph.Folder,
         InspectorPane.Terminal => Glyph.Terminal,
         InspectorPane.Tasks => Glyph.Tasks,
+        InspectorPane.Android => "\uE8EA",
         _ => Glyph.Chat,
     };
 }

@@ -191,6 +191,7 @@ public partial class App : Application
         "files" => D1V.Core.Workbench.InspectorPane.Files,
         "terminal" => D1V.Core.Workbench.InspectorPane.Terminal,
         "tasks" => D1V.Core.Workbench.InspectorPane.Tasks,
+        "android" => D1V.Core.Workbench.InspectorPane.Android,
         "sidechat" or "side-chat" => D1V.Core.Workbench.InspectorPane.SideChat,
         _ => null,
     };
