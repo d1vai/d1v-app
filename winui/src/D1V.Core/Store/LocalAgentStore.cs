@@ -24,6 +24,9 @@ public sealed record LocalAgentStoreTiming
     /// <summary>How long a message sent to an idle session may stay pending before it shows as such.</summary>
     public TimeSpan PendingRevealDelay { get; init; } = TimeSpan.FromMilliseconds(600);
 
+    /// <summary>How long a stop may show as under way before the button works again.</summary>
+    public TimeSpan StopTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
     /// <summary>How long a transcript gap may last before <c>events.list</c> fills it.</summary>
     public TimeSpan BackfillDelay { get; init; } = TimeSpan.FromMilliseconds(300);
     /// <summary>Before a failed first read of a session is tried again.</summary>
@@ -862,7 +865,56 @@ public sealed partial class LocalAgentStore : INotifyPropertyChanged
         Perform(client => client.SendAsync(new LocalSessionsSendParams(sessionId, trimmed, delivery)));
     }
 
-    public void Interrupt(string sessionId) => Perform(client => client.InterruptAsync(sessionId));
+    /// <summary>Sessions whose running turn was asked to stop, with the turn's id when known.</summary>
+    private readonly Dictionary<string, (string? TurnId, int Request)> _stopping = new(StringComparer.Ordinal);
+    private int _stopRequest;
+
+    /// <summary>A session's turn was asked to stop and has not ended yet (raised as <c>StoppingSessions</c>).</summary>
+    public bool IsStopping(string sessionId) => _stopping.ContainsKey(sessionId);
+
+    private const string StoppingSessions = nameof(StoppingSessions);
+
+    /// <summary>Stopping a turn can take a while (the agent has to wind down): the button says so until the session leaves the turn.</summary>
+    public void Interrupt(string sessionId)
+    {
+        if (_stopping.ContainsKey(sessionId)) return;
+        if (!IsWorking(sessionId))
+        {
+            Perform(client => client.InterruptAsync(sessionId));
+            return;
+        }
+        var request = ++_stopRequest;
+        _stopping[sessionId] = (RunningTurnIdOf(sessionId), request);
+        Raise(StoppingSessions);
+        _ = InterruptAsync(sessionId, request);
+    }
+
+    private async Task InterruptAsync(string sessionId, int request)
+    {
+        try
+        {
+            await OnUi(_client.InterruptAsync(sessionId));
+            // A turn that did not end must leave the button usable again.
+            await DelayOnUi(_timing.StopTimeout);
+        }
+        catch (Exception e)
+        {
+            Report(e);
+        }
+        if (_stopping.TryGetValue(sessionId, out var current) && current.Request == request && _stopping.Remove(sessionId))
+            Raise(StoppingSessions);
+    }
+
+    /// <summary>Ends "stopping" once the session left the turn: it is idle, or a queued turn already runs.</summary>
+    private void PublishStopped()
+    {
+        if (_stopping.Count == 0) return;
+        var ended = _stopping.Where(s => !IsWorking(s.Key) || (s.Value.TurnId is { } turn && RunningTurnIdOf(s.Key) is { } now && now != turn))
+            .Select(s => s.Key).ToList();
+        if (ended.Count == 0) return;
+        foreach (var id in ended) _stopping.Remove(id);
+        Raise(StoppingSessions);
+    }
 
     /// <summary>Archives a session. When the daemon kept the session's worktree because it has changes, raises <see cref="WorktreeKept"/>.</summary>
     public void Archive(string sessionId) => _ = ArchiveAsync(sessionId);
@@ -1068,6 +1120,7 @@ public sealed partial class LocalAgentStore : INotifyPropertyChanged
 
     private void PublishWorking()
     {
+        PublishStopped();
         List<string>? changed = null;
         foreach (var id in _states.Keys)
             if (IsWorking(id) ? _working.Add(id) : _working.Remove(id)) (changed ??= []).Add(id);

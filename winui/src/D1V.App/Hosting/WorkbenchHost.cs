@@ -45,15 +45,16 @@ public sealed class WorkbenchHost : IWorkbenchHost
         ComposerCommandWiring.Attach(D1V.Core.Composer.ComposerCenter.Shared);
         // Each handler is attached once: the entry phase decides which screen shows; any entry
         // change may change the account; the store's selection follows the sidebar.
-        _phase = services.Entry.Phase;
+        _entry = EntryShown();
         services.Entry.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(EntryModel.Phase) or null && services.Entry.Phase != _phase)
+            if (e.PropertyName is nameof(EntryModel.Phase) or null && EntryShown() != _entry)
             {
-                _phase = services.Entry.Phase;
+                _entry = EntryShown();
                 EntryChanged?.Invoke();
             }
         };
+        if (services.Account is { } accounts) accounts.SessionEnded += _ => AccountLeft?.Invoke();
         services.Entry.PropertyChanged += (_, _) => AccountChanged?.Invoke();
         services.Store.PropertyChanged += (_, e) =>
         {
@@ -63,7 +64,9 @@ public sealed class WorkbenchHost : IWorkbenchHost
         AppServices.StartComputerUse(services);
     }
 
-    private EntryPhase _phase;
+    private (EntryPhase Phase, bool Switching) _entry;
+
+    private (EntryPhase, bool) EntryShown() => (_services.Entry.Phase, _services.Entry.State.IsSwitching);
 
     /// <summary>
     /// Windows Hello over the window in front (opening one for a toast's button). Anything but
@@ -231,7 +234,12 @@ public sealed class WorkbenchHost : IWorkbenchHost
         _ => null,
     };
 
-    public UIElement? CreateEntryView() => _services.Entry.Phase == EntryPhase.SignIn ? new EntryView(_services.Entry) : null;
+    public UIElement? CreateEntryView() => _services.Entry.State switch
+    {
+        { IsSwitching: true } => D1V.Workbench.Common.Ui.EmptyState("", D1V.Workbench.Onboarding.AccountStrings.T("Acct_Switching"), null, D1V.Workbench.Common.Ui.Palette, spinner: true),
+        { Phase: EntryPhase.SignIn } => new EntryView(_services.Entry),
+        _ => null,
+    };
 
     public void ShowEntry() => _services.Entry.LeaveLocalOnly();
 
@@ -240,6 +248,33 @@ public sealed class WorkbenchHost : IWorkbenchHost
     public event Action? AccountChanged;
 
     public void SignOut() => _services.Entry.SignOut();
+
+    public IReadOnlyList<D1V.Core.Account.SavedAccount> OtherAccounts => _services.Entry.OtherAccounts;
+
+    public bool IsSwitchingAccount => _services.Account?.IsSwitching == true;
+
+    public void AddAccount() => _services.Entry.AddAccount();
+
+    public void SwitchAccount(long id) => _ = _services.Entry.SwitchAccountAsync(id);
+
+    public void RemoveAccount(long id) => _ = _services.Entry.RemoveAccountAsync(id);
+
+    public event Action? AccountLeft;
+
+    public (string Title, string Message)? TakeAccountNotice()
+    {
+        // While switching, or behind the entry screen, there is nothing to say here.
+        if (_services.Account is not { IsSwitching: false } account || _services.Entry.Phase != EntryPhase.Workbench) return null;
+        // Signed out, an expired session is the entry screen's and the model picker's to say.
+        if (account is { IsSignedIn: true, SessionExpired: true })
+        {
+            account.SessionExpired = false;
+            return (Loc.Get("Account_SwitchFailed"), D1V.Workbench.Onboarding.AccountStrings.T("Acct_Expired"));
+        }
+        if (account.SwitchError is not { } error) return null;
+        account.SwitchError = null;
+        return (Loc.Get("Account_SwitchFailed"), D1V.Workbench.Onboarding.AccountStrings.Message(error));
+    }
 
     public D1V.Core.Store.LocalRemoteControl Remote => _services.Store.Remote;
 

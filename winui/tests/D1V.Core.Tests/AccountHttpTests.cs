@@ -120,7 +120,7 @@ public sealed class AccountHttpTests
         using var http = new HttpClientAccountHttp();
         var api = new AccountApiClient(http, new Uri($"http://127.0.0.1:{port}/")) { Token = new DemoAccountBackend().MintToken() };
         var invalid = 0;
-        api.SessionInvalid += () => invalid++;
+        api.SessionInvalid += _ => invalid++;
         bool? reachable = null;
         api.Reachability += r => reachable = r;
         var error = await Assert.ThrowsAsync<AccountApiException>(() => api.UserInfoAsync());

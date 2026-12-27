@@ -77,7 +77,8 @@ public sealed class EntryModel : INotifyPropertyChanged, IDisposable
     public Task<bool> HandleSignInCallbackAsync(Uri url) => SignIn?.HandleCallbackAsync(url) ?? Task.FromResult(false);
 
     /// <summary>Everything the window gates on, for the current account, choice and connection.</summary>
-    public EntryState State => AccountGates.Evaluate(_account?.Phase ?? AccountPhase.SignedOut, _account?.SessionExpired == true, _localOnly, _online.IsOnline);
+    public EntryState State => AccountGates.Evaluate(_account?.Phase ?? AccountPhase.SignedOut, _account?.SessionExpired == true, _localOnly, _online.IsOnline,
+        _account?.IsAddingAccount == true);
 
     public EntryPhase Phase => State.Phase;
 
@@ -87,6 +88,11 @@ public sealed class EntryModel : INotifyPropertyChanged, IDisposable
     public bool IsOnline => _online.IsOnline;
 
     public bool IsLocalOnly => Phase == EntryPhase.Workbench && !IsSignedIn;
+
+    // MARK: Saved accounts
+
+    /// <summary>The saved accounts other than the current one (all of them when signed out).</summary>
+    public IReadOnlyList<SavedAccount> OtherAccounts => _account?.OtherAccounts ?? [];
 
     public bool RememberedLocalOnly => _settings.GetBool(LocalOnlyKey);
 
@@ -127,8 +133,19 @@ public sealed class EntryModel : INotifyPropertyChanged, IDisposable
         Raise();
     }
 
-    /// <summary>"Sign Out": ends the session; the sign-in screen (with the local-only offer) comes back.</summary>
-    public void SignOut() => _account?.SignOut();
+    /// <summary>
+    /// "Sign Out": ends the current session. With other accounts saved, the next one takes over;
+    /// else the sign-in screen (with the local-only offer) comes back.
+    /// </summary>
+    public void SignOut() => _ = _account?.SignOutCurrentAsync();
+
+    public void AddAccount() => _account?.BeginAddingAccount();
+
+    public void CancelAddingAccount() => _account?.CancelAddingAccount();
+
+    public Task SwitchAccountAsync(long id) => _account?.SwitchAccountAsync(id) ?? Task.CompletedTask;
+
+    public Task RemoveAccountAsync(long id) => _account?.RemoveAccountAsync(id) ?? Task.CompletedTask;
 
     private void OnSignedIn()
     {

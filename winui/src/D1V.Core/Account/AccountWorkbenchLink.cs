@@ -8,7 +8,8 @@ namespace D1V.Core.Account;
 /// Connects the account to the local workbench, as AppEnvironment.swift and RootView.swift do on
 /// the Mac: the device's default D1V project is handed to the daemon on sign-in, at launch when
 /// already signed in, when the user becomes known, whenever the daemon (re)connects and when the
-/// connection comes back; sign-out and an expired session clear it on the daemon; a change makes
+/// connection comes back; sign-out, an expired session and an account switch clear it on the
+/// daemon (and the next account waits for that); a change makes
 /// the model catalogues load again so D1V's models appear or disappear. Call it on the UI thread.
 /// </summary>
 public sealed class AccountWorkbenchLink : IDisposable
@@ -81,6 +82,8 @@ public sealed class AccountWorkbenchLink : IDisposable
     private void OnDaemonConnected()
     {
         _previousOnConnected?.Invoke();
+        // Signed out while the daemon could not be reached: clear what it still has.
+        if (_acceptsDefaultEnvironment && !_account.IsSignedIn) _ = Bootstrap.ClearPendingAsync(_store.Client);
         EnsureDefaultEnvironment();
     }
 
@@ -98,9 +101,12 @@ public sealed class AccountWorkbenchLink : IDisposable
     private void OnSessionEnded(AccountSessionEnd end)
     {
         _userId = null;
-        if (_acceptsDefaultEnvironment) _ = _store.Remote.SignOutAsync();
+        var remote = _acceptsDefaultEnvironment ? _store.Remote.SignOutAsync() : Task.CompletedTask;
         // Clear the daemon's default environment; the project and the device tag stay, so signing in again reuses it.
-        _ = Bootstrap.SignOutAsync(_acceptsDefaultEnvironment && _store.Connection.IsConnected ? _store.Client : null);
+        var connected = _store.Connection.IsConnected;
+        if (_acceptsDefaultEnvironment && !connected) Bootstrap.MarkClearPending();
+        var clearing = Bootstrap.SignOutAsync(_acceptsDefaultEnvironment && connected ? _store.Client : null);
+        _account.DelayNextSession(Task.WhenAll(remote, clearing));
     }
 
     /// <summary>The PAI provider's availability may have changed: read the model catalogues again.</summary>
