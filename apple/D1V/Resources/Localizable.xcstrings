@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Resets %@": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"重置于 %@"}}}},
+    "No model usage available": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"暂无模型额度数据"}}}},
+    "Could not load model usage": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"无法读取模型额度"}}}},
     "Changed files will appear here.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"发生改动的文件会显示在这里。"}}}},
     "Git working tree": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"Git 工作区"}}}},
     "Couldn’t open file in the side panel": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"无法在侧边栏打开文件"}}}},

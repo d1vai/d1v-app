@@ -158,6 +158,7 @@ public sealed partial class UsageFooter : UserControl
             dot.VerticalAlignment = VerticalAlignment.Center;
             row.Children.Add(Ui.Row(4, dot, Caption(UsageText.Window(window), p),
                 Ui.Text(window.Percent, D1VTypography.Caption, p.Text, D1VTypography.Medium)));
+            if (UsageText.Reset(window) is { } reset) row.Children.Add(Caption(reset, p));
         }
         return row;
     }
@@ -170,6 +171,9 @@ public sealed partial class UsageFooter : UserControl
             : agent.IsSignedIn && agent.Week is { } week ? AgentText.Week(week)
             : AgentText.Detail(agent);
         var text = Ui.Column(1, Ui.Text(agent.Name, D1VTypography.RowTitle, p.Text, D1VTypography.Medium), Caption(detail, p));
+        foreach (var window in agent.Windows)
+            if (UsageText.Reset(window) is { } reset)
+                text.Children.Add(Caption($"{UsageText.Window(window)} · {reset}", p));
         FrameworkElement? trailing = agent.IsSignedIn ? Ui.Icon(Glyph.Check, 13, p.SecondaryText)
             : agent.Windows.Length == 0 ? SignInButton(agent)
             : agent.GroupLines.Length == 0 ? Ui.Text(string.Join(" \u00B7 ", agent.Windows.Select(w => w.Percent)), D1VTypography.RowTitle, p.Text, D1VTypography.Medium)

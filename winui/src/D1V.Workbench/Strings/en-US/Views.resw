@@ -497,4 +497,5 @@ This file runs a program or follows a link when it is opened. It was written in 
   <data name="ComputerUse_AllowOnceQuestion" xml:space="preserve"><value>Allow this action once?</value></data>
   <data name="ComputerUse_Working" xml:space="preserve"><value>D1V is using {0}</value></data>
   <data name="ComputerUse_Stop" xml:space="preserve"><value>Stop (Esc)</value></data>
+  <data name="Agent_ResetAt" xml:space="preserve"><value>Resets {0}</value></data>
 </root>

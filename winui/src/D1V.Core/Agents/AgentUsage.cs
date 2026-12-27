@@ -8,7 +8,7 @@ namespace D1V.Core.Protocol;
 /// <summary>How much of its plan each local agent has used, as the daemon's <c>usage.list</c> reports it (AgentUsage.swift).</summary>
 public sealed partial record LocalAgentUsage(JsonElement Data) : IWire<LocalAgentUsage>
 {
-    public sealed record Window(string Label, double Used, string? Group = null, double? Left = null, double? Total = null)
+    public sealed record Window(string Label, double Used, string? Group = null, double? Left = null, double? Total = null, DateTimeOffset? ResetAt = null)
     {
         /// <summary>The share used, 0 to 1; null when the provider sent something that is not a percentage.</summary>
         public double? Fraction => double.IsFinite(Used) && Used is >= 0 and <= 100 ? Used / 100 : null;
@@ -123,7 +123,7 @@ public sealed partial record LocalAgentUsage(JsonElement Data) : IWire<LocalAgen
         new Provider(p.Str("id"), p.Str("name"), p.Str("status"), p.Str("account"),
             p.GetProperty("accounts").EnumerateArray().Select(a => a.GetString()!).ToArray(),
             p.GetProperty("windows").EnumerateArray().Select(w => new Window(w.Str("label"), w.GetProperty("used").GetDouble(),
-                Text(w, "group"), Number(w, "left"), Number(w, "total"))).ToArray())
+                Text(w, "group"), Number(w, "left"), Number(w, "total"), ResetTime(w))).ToArray())
         {
             Connected = p.TryGetProperty("connected", out var c) && c.ValueKind == JsonValueKind.Array
                 ? c.EnumerateArray().Select(a => a.GetString()).OfType<string>().ToArray() : [],
@@ -131,6 +131,11 @@ public sealed partial record LocalAgentUsage(JsonElement Data) : IWire<LocalAgen
                 && Number(week, "tokens") is { } tokens ? new WeekUsage(tokens, Number(week, "cost") ?? 0) : null,
             CommandDir = Text(p, "command_dir"),
         });
+
+    private static DateTimeOffset? ResetTime(JsonElement window) =>
+        window.TryGetProperty("reset_at", out var value) && value.ValueKind == JsonValueKind.Number
+        && value.TryGetInt64(out var seconds) && seconds is > 0 and < 253402300800
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null;
 
     private static string? Text(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

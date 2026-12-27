@@ -37,6 +37,9 @@ public static class UsageText
         return window.Group is { } group ? $"{Group(group)} \u00B7 {period}" : period;
     }
 
+    public static string? Reset(LocalAgentUsage.Window window) => window.ResetAt is { } reset
+        ? ViewStrings.TF("Agent_ResetAt", reset.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)) : null;
+
     /// <summary>One line per group of models, when there is more than one.</summary>
     public static string[] GroupLines(LocalAgentUsage.Provider agent)
     {

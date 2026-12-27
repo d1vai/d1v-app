@@ -497,4 +497,5 @@
   <data name="ComputerUse_AllowOnceQuestion" xml:space="preserve"><value>允许执行一次此操作吗？</value></data>
   <data name="ComputerUse_Working" xml:space="preserve"><value>D1V 正在使用 {0}</value></data>
   <data name="ComputerUse_Stop" xml:space="preserve"><value>停止（Esc）</value></data>
+  <data name="Agent_ResetAt" xml:space="preserve"><value>重置于 {0}</value></data>
 </root>

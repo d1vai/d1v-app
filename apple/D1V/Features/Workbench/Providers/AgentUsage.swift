@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 
 /// How much of its plan a local agent has used, as the daemon's `usage.list` reports it.
@@ -11,6 +10,18 @@ struct AgentUsage: Decodable, Identifiable, Sendable {
         /// Credits, where the provider counts them.
         var left: Double?
         var total: Double?
+        var resetAt: Double?
+
+        private enum CodingKeys: String, CodingKey {
+            case label, used, group, left, total
+            case resetAt = "reset_at"
+        }
+
+        var resetText: Text? {
+            guard let resetAt, resetAt.isFinite, resetAt > 0, resetAt < 253_402_300_800 else { return nil }
+            let date = Date(timeIntervalSince1970: resetAt)
+            return Text("Resets \(date.formatted(date: .abbreviated, time: .shortened))")
+        }
 
         /// The share used, 0 to 1; nil when the provider sent something that is not a percentage.
         var fraction: Double? { used.isFinite && (0...100).contains(used) ? used / 100 : nil }
@@ -72,10 +83,13 @@ struct AgentUsage: Decodable, Identifiable, Sendable {
 
     /// The sign-in to offer wherever there is no usage to show. An agent that is not installed
     /// is installed first.
+    #if os(macOS)
     var login: ProviderLogin? {
         guard windows.isEmpty, !isSignedIn else { return nil }
         return ProviderLogin(rawValue: id)
     }
+
+    #endif
 
     /// It cannot answer until the user signs in. Usage that could not be read says nothing about
     /// that, so `unavailable` does not count; nor does `denied`, since the agents renew their own
@@ -161,6 +175,9 @@ struct AgentUsage: Decodable, Identifiable, Sendable {
     }
 }
 
+struct AgentUsageSnapshot: Decodable, Sendable { let providers: [AgentUsage] }
+
+#if os(macOS)
 /// The agents' usage and the sign-in in progress, shared by the sidebar and the settings page.
 /// The sign-in lives here, not in a view, so leaving the page or the app does not end it.
 @MainActor
@@ -182,7 +199,6 @@ final class AgentUsageCenter {
     /// Whether usage showing up means the sign-in worked: not when it was there before.
     private var endsWithUsage = false
 
-    private struct Snapshot: Decodable, Sendable { let providers: [AgentUsage] }
 
     /// Reads usage again, after switching an agent's account when one is given. Keeps the last
     /// numbers when it fails.
@@ -204,7 +220,7 @@ final class AgentUsageCenter {
             if let id, let account {
                 _ = try await store.client.call("account.switch", ["id": id, "account": account], as: LocalEmpty.self)
             }
-            providers = try await store.client.call("usage.list", LocalEmpty(), as: Snapshot.self, timeout: .seconds(15)).providers
+            providers = try await store.client.call("usage.list", LocalEmpty(), as: AgentUsageSnapshot.self, timeout: .seconds(15)).providers
             failed = false
         } catch {
             failed = true
@@ -252,6 +268,8 @@ final class AgentUsageCenter {
         NewSessionCenter.shared.invalidateCatalogs()
     }
 }
+
+#endif
 
 /// The mark of a local agent.
 struct AgentIcon: View {
@@ -328,7 +346,7 @@ extension UsageRings where Center == EmptyView {
 }
 
 /// An agent's mark inside its usage rings; an empty ring when it reports nothing.
-private struct AgentGauge: View {
+struct AgentGauge: View {
     let agent: AgentUsage
     let size: CGFloat
 
@@ -340,6 +358,7 @@ private struct AgentGauge: View {
     }
 }
 
+#if os(macOS)
 /// Settings > Model Providers: the usage of each agent, with its account or a way to sign in.
 struct AgentUsageSection: View {
     let store: LocalAgentStore
@@ -409,6 +428,9 @@ struct AgentUsageSection: View {
                             window.title.font(.caption).foregroundStyle(.secondary).fixedSize().gridColumnAlignment(.trailing)
                             UsageMeter(value: window.fraction, tint: AgentIcon.tint(agent.id)).frame(width: 90)
                             Text(verbatim: window.percent).monospacedDigit().fixedSize().gridColumnAlignment(.trailing)
+                        }
+                        if let reset = window.resetText {
+                            reset.font(.caption2).foregroundStyle(.secondary).gridCellColumns(3)
                         }
                     }
                 }
@@ -575,16 +597,17 @@ struct LocalUsageCard: View {
     }
 
     private func limits(_ agent: AgentUsage) -> some View {
-        HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 4) {
             ForEach(agent.windows.indices, id: \.self) { index in
                 let window = agent.windows[index]
-                HStack(spacing: 4) {
-                    // The outer ring is the lighter one.
-                    Circle().fill(AgentIcon.tint(agent.id).opacity(index == 0 ? 1 : 0.55)).frame(width: 6, height: 6)
-                    window.title.foregroundStyle(.secondary)
-                    Text(verbatim: window.percent).monospacedDigit().fontWeight(.medium)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 4) {
+                        Circle().fill(AgentIcon.tint(agent.id).opacity(index == 0 ? 1 : 0.55)).frame(width: 6, height: 6)
+                        window.title.foregroundStyle(.secondary)
+                        Text(verbatim: window.percent).monospacedDigit().fontWeight(.medium)
+                    }
+                    window.resetText?.font(.caption2).foregroundStyle(.secondary)
                 }
-                .fixedSize()
                 .accessibilityElement(children: .combine)
             }
         }
@@ -611,6 +634,13 @@ struct LocalUsageCard: View {
                     }
                 }
                 .font(.caption).foregroundStyle(.secondary)
+                ForEach(agent.windows.indices, id: \.self) { index in
+                    let window = agent.windows[index]
+                    if let reset = window.resetText {
+                        (window.title + Text(verbatim: " · ") + reset)
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
             }
             Spacer(minLength: 8)
             if agent.isSignedIn {

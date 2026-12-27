@@ -159,6 +159,7 @@ internal sealed partial class AgentUsageSection : UserControl
                 var percent = Ui.Text(window.Percent, D1VTypography.Caption, p.Text);
                 percent.HorizontalTextAlignment = TextAlignment.Right;
                 meters.Children.Add(Ui.Columns("148,*,40", 8, Note(name, p), bar, percent));
+                if (UsageText.Reset(window) is { } reset) meters.Children.Add(Note(reset, p));
             }
             value = meters;
         }

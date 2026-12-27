@@ -9,6 +9,7 @@ struct RemoteSessionsView: View {
     @State private var selected: LocalSessionID?
     @State private var search = ""
     @State private var creating = false
+    @State private var showingUsage = false
     @State private var wide = false
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -36,6 +37,9 @@ struct RemoteSessionsView: View {
         }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { showingUsage = true } label: { Image(systemName: "chart.donut") }
+                    .disabled(!session.isConnected)
+                    .accessibilityLabel(Text("Model usage"))
                 Menu {
                     if let access = session.access {
                         Section(RemoteComputerText.explanation(access, platform: platform)) {
@@ -53,6 +57,7 @@ struct RemoteSessionsView: View {
                     .keyboardShortcut("n", modifiers: [.command, .shift])
             }
         }
+        .sheet(isPresented: $showingUsage) { RemoteUsageView(session: session) }
         .sheet(isPresented: $creating) {
             RemoteNewSessionView(session: session) { id in
                 creating = false
