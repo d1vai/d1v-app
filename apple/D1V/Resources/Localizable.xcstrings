@@ -1,6 +1,12 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Changed files will appear here.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"发生改动的文件会显示在这里。"}}}},
+    "Git working tree": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"Git 工作区"}}}},
+    "Couldn’t open file in the side panel": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"无法在侧边栏打开文件"}}}},
+    "Install Chrome Extension": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"安装 Chrome 扩展"}}}},
+    "If D1V is missing, drag it into the list in System Settings or add it with the + button. Then turn on its switch.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"如果列表里没有 D1V，请把它拖到「系统设置」的列表中，或点击 + 添加，然后打开开关。"}}}},
+    "In Chrome, click Add to Chrome and confirm. Open the D1V extension if it asks you to finish connecting.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"在 Chrome 中点击「添加至 Chrome」并确认。如有提示，请打开 D1V 扩展以完成连接。"}}}},
     "Add Account…": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"添加账号…"}}}},
     "Back to %@": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"返回 %@"}}}},
     "Continue as %@": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"以 %@ 身份继续"}}}},

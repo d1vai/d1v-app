@@ -8,14 +8,29 @@ import SwiftUI
 struct MarkdownTextRun: NSViewRepresentable {
     let text: MarkdownRichText
     let style: MarkdownStyle
+    @Environment(\.openURL) private var openURL
+
+    func makeCoordinator() -> LinkDelegate { LinkDelegate() }
+
+    final class LinkDelegate: NSObject, NSTextViewDelegate {
+        var openURL: OpenURLAction?
+
+        func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
+            guard let url = link as? URL, let openURL else { return false }
+            openURL(url)
+            return true
+        }
+    }
 
     func makeNSView(context: Context) -> MarkdownTextNSView {
         let view = MarkdownTextNSView.make(style: style)
-        view.show(text, style: style)
+        view.delegate = context.coordinator
+        updateNSView(view, context: context)
         return view
     }
 
     func updateNSView(_ view: MarkdownTextNSView, context: Context) {
+        context.coordinator.openURL = openURL
         view.show(text, style: style)
     }
 

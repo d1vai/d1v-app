@@ -194,7 +194,7 @@ struct PermissionBanner: View {
                 .font(.system(size: 12))
                 .foregroundStyle(WorkbenchTheme.text)
             Spacer(minLength: 6)
-            Button("Open System Settings") { permission.request() }
+            Button("Open System Settings") { ComputerUsePermissionGuide.shared.show(permission) }
                 .controlSize(.small)
         }
         .padding(8)

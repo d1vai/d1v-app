@@ -410,21 +410,14 @@ private struct SystemAccessStep: View {
                     Button("Open Settings Again") { guide.request(permission) }
                 }
                 Divider()
-                HStack(spacing: 10) {
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath))
-                        .resizable()
-                        .frame(width: 34, height: 34)
-                        .onDrag { NSItemProvider(object: Bundle.main.bundleURL as NSURL) }
-                        .help(Text("Drag D1V into the list"))
-                        .accessibilityLabel(Text("Drag D1V into the list"))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("D1V is not in the list? Drag this icon into it.")
-                        if permission == .fullDiskAccess {
-                            HStack(spacing: 4) {
-                                Text("It is on, but nothing happens here?")
-                                Button("Reopen D1V") { AppLanguage.relaunch() }.buttonStyle(.link)
-                            }
-                        }
+                SystemAccessAppDrag()
+                Text("D1V is not in the list? Drag this icon into it.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if permission == .fullDiskAccess {
+                    HStack(spacing: 4) {
+                        Text("It is on, but nothing happens here?")
+                        Button("Reopen D1V") { AppLanguage.relaunch() }.buttonStyle(.link)
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)

@@ -40,7 +40,7 @@ struct ComputerUseSettingsSection: View {
                 Text("Allowed").foregroundStyle(.secondary)
             } else {
                 Button("Allow…") {
-                    permission.request()
+                    ComputerUsePermissionGuide.shared.show(permission)
                 }
             }
         }

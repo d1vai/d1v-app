@@ -128,6 +128,67 @@ final class FilesBrowserModelTests: XCTestCase {
         XCTAssertNil(model.preview)
     }
 
+    func testReplyLinkWithChineseFilenameAndSpacesOpensInFiles() async throws {
+        let filename = "会话 摘要.md"
+        let url = root.appendingPathComponent("Docs").appendingPathComponent(filename)
+        try "# 摘要".write(to: url, atomically: true, encoding: .utf8)
+        let markdown = try AttributedString(markdown: "[摘要](<Docs/会话 摘要.md#section>)")
+        let relative = try XCTUnwrap(markdown.runs.first?.link)
+        let resolved = try XCTUnwrap(WorkbenchFileLink.resolve(relative, cwd: root.path))
+        XCTAssertEqual(resolved.path, url.path)
+        XCTAssertEqual(WorkbenchFileLink.resolve(url, cwd: root.path)?.path, url.path)
+        XCTAssertNil(WorkbenchFileLink.resolve(URL(string: "https://example.com/Docs")!, cwd: root.path))
+
+        let model = FilesBrowserModel(root: root)
+        XCTAssertTrue(model.open(resolved))
+        XCTAssertEqual(model.selected?.relativePath, "Docs/" + filename)
+        await eventually { model.preview == .text("# 摘要") }
+        XCTAssertFalse(model.open(root.appendingPathComponent("missing.md")))
+    }
+
+    func testRichDocumentAndXMindPreviews() throws {
+        let pdf = root.appendingPathComponent("sample.pdf")
+        try Data("%PDF-1.4".utf8).write(to: pdf)
+        XCTAssertEqual(FilesBrowserModel.loadPreview(pdf), .quickLook)
+
+        let modern = #"[{"title":"工作表","rootTopic":{"title":"主题","children":{"attached":[{"title":"子主题"}]}}}]"#
+        let legacy = #"<xmap-content xmlns="urn:xmind:xmap:xmlns:content:2.0"><sheet><title>工作表</title><topic><title>主题</title><children><topics type="attached"><topic><title>子主题</title></topic></topics></children></topic></sheet></xmap-content>"#
+        for (entry, contents) in [("content.json", modern), ("content.xml", legacy)] {
+            var archive = ZipArchiveWriter()
+            archive.addFile(path: entry, contents: Data(contents.utf8))
+            let map = root.appendingPathComponent(entry + ".xmind")
+            try archive.finish().write(to: map)
+            XCTAssertEqual(FilesBrowserModel.loadPreview(map), .mindMap([
+                .init(title: "工作表", depth: 0, isSheet: true),
+                .init(title: "主题", depth: 0),
+                .init(title: "子主题", depth: 1),
+            ]))
+        }
+    }
+
+    func testGitChangesIncludeNewFilesInsideSessionFolder() throws {
+        let gitRoot = root.appendingPathComponent("repository", isDirectory: true)
+        let folder = gitRoot.appendingPathComponent("project", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        func git(_ args: [String]) throws {
+            _ = try XCTUnwrap(WorkbenchCommand.output("/usr/bin/git", args, cwd: gitRoot, limit: 8192))
+        }
+        try git(["init", "-q"])
+        try "*.ignored\n".write(to: gitRoot.appendingPathComponent(".gitignore"), atomically: true, encoding: .utf8)
+        let staged = folder.appendingPathComponent("在暂存区.txt")
+        let untracked = folder.appendingPathComponent("新 文件\n.md")
+        let ignored = folder.appendingPathComponent("file.ignored")
+        let outside = gitRoot.appendingPathComponent("outside.txt")
+        for file in [staged, untracked, ignored, outside] {
+            try "content".write(to: file, atomically: true, encoding: .utf8)
+        }
+        try git(["add", "--", "project/" + staged.lastPathComponent])
+        let changes = WorkbenchGitChange.read(cwd: folder.path)
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: changes.map { ($0.path, $0.status) }), [
+            staged.path: "A ", untracked.path: "??",
+        ])
+    }
+
     func testModelsArePerSessionAndFolder() {
         let a = FilesBrowserModel.model(for: "ses_files_a", cwd: root.path)
         XCTAssertTrue(a === FilesBrowserModel.model(for: "ses_files_a", cwd: root.path))

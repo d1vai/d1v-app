@@ -29,6 +29,11 @@ struct BrowserConnectCard: View {
                 .foregroundStyle(WorkbenchTheme.text)
                 Spacer(minLength: 8)
                 if connected.isEmpty {
+                    if browser.status?.browsers.contains(where: { $0.id == "chrome" && $0.installed }) == true {
+                        Button("Install Chrome Extension") { Task { await browser.installChromeExtension() } }
+                            .controlSize(.small)
+                            .disabled(browser.isConnecting)
+                    }
                     Button("Connect") { Task { await browser.connect() } }
                         .controlSize(.small)
                         .disabled(browser.isConnecting || !browser.isSupported)
@@ -57,6 +62,9 @@ struct BrowserSettingsSection: View {
                     LabeledContent {
                         if status.isConnected(item) {
                             Text("Connected").foregroundStyle(.secondary)
+                        } else if item.id == "chrome" {
+                            Button("Install Chrome Extension") { Task { await browser.installChromeExtension() } }
+                                .disabled(browser.isConnecting)
                         } else {
                             connectButton(item.id)
                         }
@@ -97,6 +105,11 @@ private struct BrowserConnectNotes: View {
     let browser: LocalBrowserConnection
 
     var body: some View {
+        if browser.showsChromeStoreSteps {
+            Text("In Chrome, click Add to Chrome and confirm. Open the D1V extension if it asks you to finish connecting.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
         if browser.showsManualSteps {
             VStack(alignment: .leading, spacing: 4) {
                 Text("1. Open your browser's extensions page.")

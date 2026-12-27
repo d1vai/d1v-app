@@ -1,26 +1,18 @@
 [
   {
-    "title": "Switch between accounts",
-    "zhTitle": "多账号切换",
-    "body": "Add accounts from the account menu, switch with one click, or sign out of one without touching the others.",
-    "zhBody": "在账号菜单里添加账号，一键切换，也可以只退出其中一个，其他账号不受影响。",
-    "symbol": "person.2",
-    "glyph": "E716"
+    "title": "Easier permissions and Chrome setup",
+    "zhTitle": "更方便的权限与 Chrome 设置",
+    "body": "Drag D1V into System Settings and install the Chrome extension from the browser connection guide.",
+    "zhBody": "将 D1V 拖入系统设置，并通过浏览器连接引导安装 Chrome 扩展。",
+    "symbol": "lock.shield",
+    "glyph": "E72E"
   },
   {
-    "title": "Stopping says so",
-    "zhTitle": "终止时有提示",
-    "body": "The stop button shows that the turn is stopping until it has.",
-    "zhBody": "点击终止后，按钮会显示“正在停止”，直到这一轮结束。",
-    "symbol": "stop.circle",
-    "glyph": "E71A"
-  },
-  {
-    "title": "Codex no longer hangs",
-    "zhTitle": "Codex 不再一直思考",
-    "body": "Codex now uses your system proxy, and says why when it cannot reach its model.",
-    "zhBody": "Codex 现在使用系统代理；连不上模型时会告诉你原因。",
-    "symbol": "network",
-    "glyph": "E774"
+    "title": "Files and changes in the side panel",
+    "zhTitle": "侧边栏文件与改动",
+    "body": "Open local links in the side panel, see Git working tree changes, and preview more file types including XMind outlines.",
+    "zhBody": "在侧边栏打开本地链接、查看 Git 工作区改动，并预览更多文件格式，包括 XMind 主题大纲。",
+    "symbol": "doc.text",
+    "glyph": "E8A5"
   }
 ]

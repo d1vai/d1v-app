@@ -68,6 +68,7 @@ public final class LocalBrowserConnection {
     public private(set) var isSupported = true
     /// The extension has to be loaded by hand; set after a Connect without a store listing.
     public private(set) var showsManualSteps = false
+    public private(set) var showsChromeStoreSteps = false
     public private(set) var isConnecting = false
     public private(set) var error: String?
     /// Counts Connect presses, so a view that stopped watching starts again.
@@ -77,10 +78,10 @@ public final class LocalBrowserConnection {
 
     @ObservationIgnored private let client: LocalClient
     /// Opens the store page in the browser with this bundle id (the default one when nil).
-    @ObservationIgnored private let open: (URL, String?) -> Void
+    @ObservationIgnored private let open: @MainActor (URL, String?) -> Void
     @ObservationIgnored private let reveal: (URL) -> Void
 
-    init(client: LocalClient, open: @escaping (URL, String?) -> Void = LocalBrowserConnection.openInBrowser,
+    init(client: LocalClient, open: @escaping @MainActor (URL, String?) -> Void = LocalBrowserConnection.openInBrowser,
          reveal: @escaping (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }) {
         self.client = client
         self.open = open
@@ -112,6 +113,14 @@ public final class LocalBrowserConnection {
     /// Registers a browser with the daemon, then opens the store page or shows the extension's
     /// folder. Nil picks the default browser, else the first installed one not connected.
     public func connect(_ browserId: String? = nil) async {
+        await connect(browserId, installFromChromeStore: false)
+    }
+
+    func installChromeExtension() async {
+        await connect("chrome", installFromChromeStore: true)
+    }
+
+    private func connect(_ browserId: String?, installFromChromeStore: Bool) async {
         guard !isConnecting else { return }
         isConnecting = true
         defer { isConnecting = false }
@@ -122,7 +131,12 @@ public final class LocalBrowserConnection {
             error = nil
             awaitingMoreThan = before
             apply(reply)
-            if let url = reply.storeURL.flatMap(URL.init(string:)) {
+            showsChromeStoreSteps = installFromChromeStore && awaitingMoreThan != nil
+            showsManualSteps = false
+            if installFromChromeStore {
+                let url = URL(string: "https://chromewebstore.google.com/detail/d1v-for-chrome-ai-%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8A%A9%E6%89%8B/hnjgaboolhoifmjdjdldidpnfhhocdbm?hl=zh-cn")!
+                open(url, LocalBrowserStatus.bundleIds["chrome"])
+            } else if let url = reply.storeURL.flatMap(URL.init(string:)) {
                 open(url, target.flatMap { LocalBrowserStatus.bundleIds[$0] })
             } else if let path = reply.extensionPath {
                 showsManualSteps = true
@@ -143,6 +157,7 @@ public final class LocalBrowserConnection {
         if let before = awaitingMoreThan, new.connected.count > before {
             awaitingMoreThan = nil
             showsManualSteps = false
+            showsChromeStoreSteps = false
         }
     }
 

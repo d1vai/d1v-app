@@ -421,25 +421,74 @@ struct InspectorTabShortcuts: View {
     }
 }
 
-/// Each row represents one tool edit, including repeated edits to the same path.
+/// Agent edits retain their patches and undo actions. Git fills in paths with no recorded edit.
 private struct ChangesPane: View {
     let store: LocalAgentStore
     let session: LocalSessionInfo
     let changes: [LocalFileChange]
 
+    @State private var gitChanges: [WorkbenchGitChange] = []
+
     var body: some View {
-        if changes.isEmpty {
-            PaneEmptyState(systemImage: "doc.badge.plus", text: Text("Files the agent edits show up here."))
-        } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 8) {
-                    ForEach(changes) { change in
-                        ChangeRow(store: store, session: session, change: change)
+        let root = URL(fileURLWithPath: session.cwd, isDirectory: true)
+        let edited = Set(changes.map { URL(fileURLWithPath: $0.path, relativeTo: root).standardizedFileURL.path })
+        let otherChanges = gitChanges.filter { !edited.contains($0.path) }
+        Group {
+            if changes.isEmpty && otherChanges.isEmpty {
+                PaneEmptyState(systemImage: "doc.badge.plus", text: Text("Changed files will appear here."))
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 8) {
+                        ForEach(changes) { change in
+                            ChangeRow(store: store, session: session, change: change)
+                        }
+                        if !otherChanges.isEmpty {
+                            Text("Git working tree")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.secondary)
+                            ForEach(otherChanges) { change in
+                                gitRow(change, root: root)
+                            }
+                        }
                     }
+                    .padding(DS.Spacing.s)
                 }
-                .padding(DS.Spacing.s)
             }
         }
+        .task(id: session.cwd) {
+            let cwd = session.cwd
+            while !Task.isCancelled {
+                let updated = await Task.detached(priority: .utility) { WorkbenchGitChange.read(cwd: cwd) }.value
+                guard !Task.isCancelled else { return }
+                if gitChanges != updated { gitChanges = updated }
+                try? await Task.sleep(for: .seconds(4))
+            }
+        }
+    }
+
+    private func gitRow(_ change: WorkbenchGitChange, root: URL) -> some View {
+        let url = URL(fileURLWithPath: change.path)
+        let path = FileNode.displayPath(url, relativeTo: root)
+        return Button {
+            if FilesBrowserModel.model(for: session.id, cwd: session.cwd).open(url) {
+                InspectorTabStore.shared.open(.files, in: session.id)
+            }
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: change.symbol).foregroundStyle(change.isNew ? Color.green : Color.secondary)
+                Text(verbatim: path).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 4)
+                Text(verbatim: change.status.trimmingCharacters(in: .whitespaces))
+                    .font(.caption.monospaced()).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 8)
+            .frame(minHeight: 32)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .hoverHighlight()
+        .disabled(change.status.last == "D")
+        .help(Text(verbatim: change.path))
     }
 }
 

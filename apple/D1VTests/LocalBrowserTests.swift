@@ -37,6 +37,21 @@ final class LocalBrowserTests: XCTestCase {
         XCTAssertEqual(status.browsers.map { status.isConnected($0) }, [false, true])
     }
 
+    func testInstallChromeExtensionOpensStoreAfterRegisteringBrowser() async throws {
+        let (store, browser) = try await connection(DemoLocalDaemon(tickInterval: nil))
+        defer { store.disconnect() }
+        await browser.installChromeExtension()
+        XCTAssertEqual(opened.first?.host, "chromewebstore.google.com")
+        XCTAssertEqual(opened.first?.lastPathComponent, "hnjgaboolhoifmjdjdldidpnfhhocdbm")
+        XCTAssertTrue(browser.showsChromeStoreSteps)
+        XCTAssertFalse(browser.showsManualSteps)
+        XCTAssertEqual(revealed, [])
+        await browser.watch(every: .milliseconds(10))
+        XCTAssertEqual(browser.connected, ["Google Chrome"])
+        XCTAssertEqual(browser.status?.browsers.first { $0.id == "chrome" }?.registered, true)
+        XCTAssertFalse(browser.showsChromeStoreSteps)
+    }
+
     func testAnOlderDaemonShowsNothingAndNoError() async throws {
         let (store, browser) = try await connection(DemoLocalDaemon(tickInterval: nil, supportsBrowser: false))
         defer { store.disconnect() }

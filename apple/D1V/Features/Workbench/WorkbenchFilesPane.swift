@@ -16,6 +16,12 @@ struct FileNode: Identifiable, Hashable, Sendable {
 
     var id: String { relativePath }
 
+    nonisolated static func displayPath(_ url: URL, relativeTo root: URL) -> String {
+        let path = url.path
+        let prefix = root.path.hasSuffix("/") ? root.path : root.path + "/"
+        return path.hasPrefix(prefix) ? String(path.dropFirst(prefix.count)) : path
+    }
+
     /// A folder of dependencies or build output: listed, but left out of searches.
     var isHeavy: Bool { isDirectory && FilesBrowserModel.heavyDirectories.contains(name) }
 }
@@ -25,6 +31,8 @@ enum FilePreview: Equatable {
     case loading
     case text(String)
     case image(Data)
+    case quickLook
+    case mindMap([XMindOutline.Row])
     case tooLarge(Int64)
     /// Not text and not an image.
     case binary(Int64)
@@ -239,6 +247,30 @@ final class FilesBrowserModel {
 
     // MARK: Preview
 
+    /// Reveal a linked local file in the sidebar, including absolute paths outside this tree.
+    func open(_ url: URL) -> Bool {
+        guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey, .fileSizeKey]),
+              values.isRegularFile == true || values.isDirectory == true else { return false }
+        let path = FileNode.displayPath(url, relativeTo: root)
+        let isDirectory = values.isDirectory == true
+        let node = FileNode(url: url, relativePath: path, name: url.lastPathComponent,
+                            isDirectory: isDirectory, size: values.fileSize.map(Int64.init))
+        let isInTree = !path.hasPrefix("/") || url.path == root.path
+        guard !isDirectory || isInTree else { return false }
+        query = ""
+        if isInTree, url.path != root.path {
+            let folder = isDirectory ? path : (path as NSString).deletingLastPathComponent
+            if children[folder] != nil { load(folder) }
+            if !folder.isEmpty {
+                let folderURL = root.appendingPathComponent(folder, isDirectory: true)
+                showInTree(FileNode(url: folderURL, relativePath: folder, name: folderURL.lastPathComponent,
+                                    isDirectory: true, size: nil))
+            }
+        }
+        select(node)
+        return true
+    }
+
     func select(_ node: FileNode) {
         selected = node
         previewTask?.cancel()
@@ -265,6 +297,12 @@ final class FilesBrowserModel {
         do {
             let values = try url.resourceValues(forKeys: [.fileSizeKey, .contentTypeKey])
             let size = Int64(values.fileSize ?? 0)
+            let ext = url.pathExtension.lowercased()
+            if ext == "xmind" {
+                let rows = XMindOutline.read(url)
+                return rows.isEmpty ? .binary(size) : .mindMap(rows)
+            }
+            if WorkbenchQuickLook.extensions.contains(ext) { return .quickLook }
             if let type = values.contentType ?? UTType(filenameExtension: url.pathExtension), type.conforms(to: .image) {
                 // Images are shown scaled; a very large one is still too much to decode here.
                 guard size <= limit * 40 else { return .tooLarge(size) }
@@ -567,6 +605,10 @@ private struct FilePreviewView: View {
             } else {
                 notice(node, Text("No preview available."))
             }
+        case .quickLook:
+            WorkbenchQuickLook(url: node.url).id(node.url)
+        case .mindMap(let rows):
+            XMindOutlineView(rows: rows)
         case .tooLarge(let size):
             notice(node, Text("Too large to preview (\(Self.format(size)))."))
         case .binary(let size):

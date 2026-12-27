@@ -124,6 +124,7 @@ struct WorkbenchSessionDetail: View {
     var closeSession: (() -> Void)? = nil
     private var tabStore: InspectorTabStore { .shared }
     @State private var capture = InspectorCapture()
+    @State private var unavailableLink: URL?
     @State private var simulatorFeed = SimulatorFeed()
     @SceneStorage("workbench.inspector.userWidth") private var requestedWidth: Double = 0
     private var panelWidth: CGFloat {
@@ -172,6 +173,14 @@ struct WorkbenchSessionDetail: View {
                 }
             }
         }
+        .alert("Couldn’t open file in the side panel", isPresented: Binding(
+            get: { unavailableLink != nil }, set: { if !$0 { unavailableLink = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            if let unavailableLink { Text(verbatim: unavailableLink.path) }
+        }
+        .environment(\.openURL, OpenURLAction(handler: openTranscriptLink))
         .environment(simulatorFeed)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { detailWidth = $0 }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -247,6 +256,18 @@ struct WorkbenchSessionDetail: View {
             Image(systemName: "sidebar.trailing").frame(width: 24, height: 26)
         }
         .help(label).accessibilityLabel(label)
+    }
+
+    private func openTranscriptLink(_ link: URL) -> OpenURLAction.Result {
+        guard let file = WorkbenchFileLink.resolve(link, cwd: session.cwd) else {
+            return link.scheme == nil || link.isFileURL ? .discarded : .systemAction
+        }
+        if FilesBrowserModel.model(for: session.id, cwd: session.cwd).open(file) {
+            tabStore.open(.files, in: session.id)
+        } else {
+            unavailableLink = file
+        }
+        return .handled
     }
 
     private func panelBar(_ tabs: InspectorTabs) -> some View {
