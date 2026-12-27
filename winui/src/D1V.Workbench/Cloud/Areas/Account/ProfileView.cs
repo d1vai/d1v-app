@@ -16,6 +16,7 @@ public sealed partial class ProfileView : CloudDataView
     private readonly TextBox _industry = new() { Header = CloudStrings.T("Account_Industry") };
     private readonly Button _save;
     private UserProfile? _filled;
+    private StackPanel? _fields;
 
     public ProfileView(CloudContext context, AccountPagesApi api) : base(context)
     {
@@ -46,9 +47,9 @@ public sealed partial class ProfileView : CloudDataView
 
     protected override void Render()
     {
-        // The fields live across redraws: taken out of the old tree first.
-        foreach (var element in new FrameworkElement[] { _company, _website, _industry, _save })
-            (element.Parent as Panel)?.Children.Remove(element);
+        // The fields live across redraws: emptied out of the last panel first. (FrameworkElement.Parent
+        // is not reliable for a panel that has not been loaded, and a second parent is a XAML crash.)
+        _fields?.Children.Clear();
         if (_model.Profile.Value is { } profile && profile != _filled)
         {
             _filled = profile;
@@ -74,7 +75,7 @@ public sealed partial class ProfileView : CloudDataView
                     Ui.Button(CloudStrings.T(_model.HasEmail ? "Account_ChangeEmail" : "Account_AddEmail"), (_, _) => Run(EmailAsync)),
                     new Button { Content = CloudStrings.T("Account_SetPassword"), IsEnabled = _model.HasEmail }.OnClick(() => Run(PasswordAsync))),
                 Ui.Text(CloudStrings.T(_model.HasEmail ? "Account_PasswordDetail" : "Account_PasswordNeedsEmail"), 12, P.SecondaryText, wrap: true)),
-            CloudUi.Section(CloudStrings.T("Account_CompanySection"), P, _company, _website, _industry, _save),
+            CloudUi.Section(CloudStrings.T("Account_CompanySection"), P, _fields = Ui.Column(8, _company, _website, _industry, _save)),
             CloudUi.Section(CloudStrings.T("Account_Delete"), P,
                 Ui.Text(CloudStrings.T("Account_DeleteSummary"), 12, P.SecondaryText, wrap: true),
                 Ui.Button(CloudStrings.T("Account_DeleteAsk"), (_, _) => Run(DeleteAsync))));

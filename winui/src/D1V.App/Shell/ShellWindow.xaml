@@ -199,8 +199,6 @@
                         </Grid.ColumnDefinitions>
                         <FontIcon Glyph="&#xE74C;" FontSize="14" />
                         <TextBlock x:Uid="ProjectsText" Grid.Column="1" FontSize="14" VerticalAlignment="Center" />
-                        <!-- Opens d1v.ai in the browser. -->
-                        <FontIcon Grid.Column="2" Glyph="&#xE8A7;" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                     </Grid>
                 </Button>
                 <Button x:Name="CommunityButton" Style="{StaticResource SubtleButtonStyle}" HorizontalAlignment="Stretch"
@@ -213,8 +211,6 @@
                         </Grid.ColumnDefinitions>
                         <FontIcon Glyph="&#xE774;" FontSize="14" />
                         <TextBlock x:Uid="CommunityText" Grid.Column="1" FontSize="14" VerticalAlignment="Center" />
-                        <!-- Opens d1v.ai in the browser. -->
-                        <FontIcon Grid.Column="2" Glyph="&#xE8A7;" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                     </Grid>
                 </Button>
             </StackPanel>
