@@ -61,6 +61,8 @@ public sealed class ConversationComposerView : UserControl
     private readonly Button _attach;
     private readonly Button _send;
     private readonly Button _stop;
+    /// <summary>Carries the tooltip while Stop is disabled.</summary>
+    private readonly Grid _stopHost = new();
     private readonly Grid _sendHost = new() { VerticalAlignment = VerticalAlignment.Bottom };
     private readonly Grid _status = new() { ColumnSpacing = 8, Margin = new Thickness(4, 0, 4, 4), Visibility = Visibility.Collapsed };
     private readonly TextBlock _notice;
@@ -151,6 +153,8 @@ public sealed class ConversationComposerView : UserControl
         _stop = IconButton(Glyph.Stop, ConversationStrings.Get("Stop"));
         _stop.Click += (_, _) => _state.Host.Interrupt(_state.SessionId);
         // A disabled button shows no tooltip: its wrapper does.
+        _stopHost.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        _stopHost.Children.Add(_stop);
         _sendHost.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         _sendHost.Children.Add(_send);
 
@@ -171,9 +175,9 @@ public sealed class ConversationComposerView : UserControl
         }
         Add(row, _attach, 0);
         Add(row, _box, _draft ? 0 : 1);
-        Add(row, _stop, 2);
+        Add(row, _stopHost, 2);
         Add(row, _sendHost, 3);
-        _attach.VerticalAlignment = _stop.VerticalAlignment = VerticalAlignment.Bottom;
+        _attach.VerticalAlignment = _stopHost.VerticalAlignment = VerticalAlignment.Bottom;
 
         _cards = new ComposerAttachmentCardViews(_state, this, FocusField);
         var inner = new StackPanel { Spacing = 0 };
@@ -730,6 +734,11 @@ public sealed class ConversationComposerView : UserControl
 
     private void OnStoreChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == "StoppingSessions")
+        {
+            ApplyButtons(D1VPalette.For(ActualTheme));
+            return;
+        }
         if (e.PropertyName is nameof(LocalAgentStore.Sessions) or nameof(LocalAgentStore.Connection) or nameof(LocalAgentStore.ModelCatalogs))
         {
             var p = D1VPalette.For(ActualTheme);
@@ -770,6 +779,7 @@ public sealed class ConversationComposerView : UserControl
         var hasContent = !_state.IsEmpty || _state.Attachments.Count > 0;
         var (showsStop, showsSend) = ComposerKeyRouter.TrailingButtons(running, hasContent);
         _stop.Visibility = showsStop ? Visibility.Visible : Visibility.Collapsed;
+        ApplyStopping(!_draft && _store.IsStopping(_state.SessionId));
         _sendHost.Visibility = showsSend || _state.IsSending ? Visibility.Visible : Visibility.Collapsed;
 
         var connected = _state.Host.Connection.IsConnected;
@@ -792,11 +802,27 @@ public sealed class ConversationComposerView : UserControl
         // One primary button: Send when there is something to send, else Stop.
         if (showsSend) UI.StyleButton(_stop, p.Transparent, p.Hover, p.Pressed, p.Text, border: p.Divider);
         else UI.StyleButton(_stop, p.Text, p.SecondaryText, p.SecondaryText, p.Page);
+        if (_stopping) UI.StyleButton(_stop, p.Fill, p.Fill, p.Fill, p.TertiaryText);
         _stop.BorderThickness = new Thickness(showsSend ? 1 : 0);
         ApplyHint(p);
         UI.StyleButton(_attach, p.Transparent, p.Hover, p.Pressed, p.SecondaryText, p.Text);
         _box.PlaceholderText = _draft ? ViewStrings.T("NewSession_Placeholder") : ComposerKeyRouter.Placeholder(running);
         _attach.IsEnabled = _state.CanAddAttachments;
+    }
+
+    private bool _stopping;
+
+    /// <summary>While the turn winds down the Stop button spins, is disabled and says so.</summary>
+    private void ApplyStopping(bool stopping)
+    {
+        _stop.IsEnabled = !stopping;
+        if (stopping == _stopping) return;
+        _stopping = stopping;
+        _stop.Content = stopping
+            ? new ProgressRing { IsActive = true, Width = 16, Height = 16, MinWidth = 16, MinHeight = 16 }
+            : new FontIcon { Glyph = Glyph.Stop, FontFamily = D1VTypography.Icons, FontSize = 14 };
+        ActionTooltip.Attach(_stop, ConversationStrings.Get(stopping ? "Stopping" : "Stop"));
+        ToolTipService.SetToolTip(_stopHost, stopping ? ConversationStrings.Get("Stopping") : null);
     }
 
     // MARK: Options

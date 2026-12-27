@@ -142,8 +142,18 @@ public sealed partial class ShellWindow : Window, IShellContext
         Action<ConnectionStatus> connection = _ => DispatcherQueue.TryEnqueue(UpdateDaemonStatus);
         _host.Catalog.ConnectionChanged += connection;
         // The account row: name and plan, or "Not signed in"; its menu follows.
-        Action account = () => DispatcherQueue.TryEnqueue(BuildAccountMenu);
+        Action account = () => DispatcherQueue.TryEnqueue(() =>
+        {
+            BuildAccountMenu();
+            ShowAccountNotice();
+        });
         _host.AccountChanged += account;
+        // Nothing of an account that was left stays on screen: its pages are built again.
+        Action left = () => Guarded("account left", () =>
+        {
+            if (_page is ShellPage.Cloud or ShellPage.NewSession) ShowNewSession(new NewSessionRequest(), bringToFront: false);
+        });
+        _host.AccountLeft += left;
         Action cloud = () => DispatcherQueue.TryEnqueue(OnCloudChanged);
         _host.Remote.Changed += cloud;
         Action turnedOn = () => DispatcherQueue.TryEnqueue(() => Guarded("cloud computer hint", ShowCloudHint));
@@ -157,6 +167,7 @@ public sealed partial class ShellWindow : Window, IShellContext
             _host.SessionSelected -= selected;
             _host.Catalog.ConnectionChanged -= connection;
             _host.AccountChanged -= account;
+            _host.AccountLeft -= left;
             _host.Remote.Changed -= cloud;
             _host.Remote.FirstTurnedOn -= turnedOn;
             _inspector.Model.Opened -= paneOpened;
@@ -1055,6 +1066,7 @@ public sealed partial class ShellWindow : Window, IShellContext
         help.KeyboardAcceleratorTextOverride = "F1";
         AccountMenu.Items.Add(help);
         AccountMenu.Items.Add(MenuItem("Menu_Feedback", "\uED15", () => Guarded("open mail", () => AppServices.Get<IShellLauncher>().Open(FeedbackMail))));
+        AddAccountItems(account.IsSignedIn);
         if (account.IsSignedIn)
         {
             AccountMenu.Items.Add(MenuItem("Menu_SignOut", "\uF3B1", () => _ = ConfirmSignOutAsync()));
@@ -1068,6 +1080,58 @@ public sealed partial class ShellWindow : Window, IShellContext
         AccountMenu.Items.Add(MenuItem("Menu_Quit", "", () => App.Current?.Exit()));
     }
 
+    /// <summary>The other saved accounts, each to switch to or to sign out of, and Add account.</summary>
+    private void AddAccountItems(bool signedIn)
+    {
+        var others = _host.OtherAccounts;
+        if (!signedIn && others.Count == 0) return;
+        AccountMenu.Items.Add(new MenuFlyoutSeparator());
+        foreach (var other in others)
+        {
+            var id = other.Id;
+            var name = other.Name;
+            var item = new MenuFlyoutItem { Text = name, Icon = new FontIcon { Glyph = "\uE77B" }, IsEnabled = !_host.IsSwitchingAccount };
+            if (other.Email is { Length: > 0 } email) ToolTipService.SetToolTip(item, email);
+            item.Click += (_, _) => _host.SwitchAccount(id);
+            AccountMenu.Items.Add(item);
+            var remove = new MenuFlyoutItem { Text = Loc.Format("Menu_SignOutOf", name), Icon = new FontIcon { Glyph = "\uF3B1" }, IsEnabled = !_host.IsSwitchingAccount };
+            remove.Click += (_, _) => _ = ConfirmRemoveAccountAsync(id, name);
+            AccountMenu.Items.Add(remove);
+        }
+        if (signedIn) AccountMenu.Items.Add(MenuItem("Menu_AddAccount", "\uE8FA", _host.AddAccount));
+        AccountMenu.Items.Add(new MenuFlyoutSeparator());
+    }
+
+    private async Task ConfirmRemoveAccountAsync(long id, string name)
+    {
+        if (Content?.XamlRoot is not { } root) return;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = root,
+            Title = Loc.Format("Menu_SignOutOf", name),
+            Content = Loc.Get("SignOut_OthersStay"),
+            PrimaryButtonText = Loc.Get("Menu_SignOut"),
+            CloseButtonText = Loc.Get("SignOut_Cancel"),
+            DefaultButton = ContentDialogButton.Close,
+        };
+        if (await D1V.Controls.UI.ShowDialogAsync(dialog) == ContentDialogResult.Primary) _host.RemoveAccount(id);
+    }
+
+    /// <summary>A switch that did not happen is said in the main window.</summary>
+    private async void ShowAccountNotice()
+    {
+        if (Kind != ShellWindowKind.Main || Content?.XamlRoot is not { } root || _host.TakeAccountNotice() is not { } notice) return;
+        try
+        {
+            await D1V.Controls.UI.ShowDialogAsync(new ContentDialog
+            {
+                XamlRoot = root, RequestedTheme = Root.ActualTheme, Title = notice.Title,
+                Content = new TextBlock { Text = notice.Message, TextWrapping = TextWrapping.Wrap }, CloseButtonText = Loc.Get("Common_OK"),
+            });
+        }
+        catch (Exception e) { Diagnostics.Log($"account notice: {e.Message}"); }
+    }
+
     /// <summary>Sign Out from the account menu, asked first (as on the Mac). Local sessions stay.</summary>
     private async Task ConfirmSignOutAsync()
     {
@@ -1076,7 +1140,7 @@ public sealed partial class ShellWindow : Window, IShellContext
         {
             XamlRoot = root,
             Title = Loc.Get("SignOut_Title"),
-            Content = Loc.Get("SignOut_Detail"),
+            Content = _host.OtherAccounts.Count > 0 ? Loc.Get("SignOut_Detail") + "\n" + Loc.Get("SignOut_OthersStay") : Loc.Get("SignOut_Detail"),
             PrimaryButtonText = Loc.Get("Menu_SignOut"),
             CloseButtonText = Loc.Get("SignOut_Cancel"),
             DefaultButton = ContentDialogButton.Close,

@@ -17,7 +17,7 @@ public static class CloudGate
 {
     public static CloudScreen Evaluate(AccountPhase phase, bool online, bool hasData) => phase switch
     {
-        AccountPhase.Restoring => CloudScreen.Restoring,
+        AccountPhase.Restoring or AccountPhase.Switching => CloudScreen.Restoring,
         AccountPhase.SignedOut => CloudScreen.SignedOut,
         _ => !online && !hasData ? CloudScreen.Offline : CloudScreen.Content,
     };

@@ -15,6 +15,7 @@
   <data name="PlaceholderRunning" xml:space="preserve"><value>随时补充指示，Ctrl+Enter 排到本轮之后</value></data>
   <data name="PlaceholderIdle" xml:space="preserve"><value>给智能体发消息，/ 调用命令，@ 引用文件…</value></data>
   <data name="Stop" xml:space="preserve"><value>停止 (Ctrl+.)</value></data>
+  <data name="Stopping" xml:space="preserve"><value>正在停止…</value></data>
   <data name="Send" xml:space="preserve"><value>发送</value></data>
   <data name="Queue" xml:space="preserve"><value>排队 (Ctrl+Enter)</value></data>
   <data name="Attach" xml:space="preserve"><value>添加附件</value></data>

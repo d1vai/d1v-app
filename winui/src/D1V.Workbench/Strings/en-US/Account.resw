@@ -75,4 +75,8 @@
   <data name="Acct_WorkspaceHours" xml:space="preserve"><value>Cloud workspace hours</value></data>
   <data name="Acct_BrowserConfirm" xml:space="preserve"><value>Choose Open D1V on the page that opened. You come back here automatically.</value></data>
   <data name="Acct_BrowserAgain" xml:space="preserve"><value>Open the Page Again</value></data>
+  <data name="Acct_ContinueAs" xml:space="preserve"><value>Continue as {0}</value></data>
+  <data name="Acct_BackTo" xml:space="preserve"><value>Back to {0}</value></data>
+  <data name="Acct_Switching" xml:space="preserve"><value>Switching accounts…</value></data>
+  <data name="Acct_OthersStay" xml:space="preserve"><value>Your other accounts stay signed in.</value></data>
 </root>

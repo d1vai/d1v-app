@@ -17,21 +17,24 @@ public enum HostedModels
 }
 
 /// <summary>What the window shows and allows for one combination of account, choice and connection.</summary>
-public sealed record EntryState(EntryPhase Phase, CloudAvailability Cloud, HostedModels Models, bool ShowsExpiredNotice, bool ShowsOfflineNotice, bool CanStartSignIn);
+public sealed record EntryState(EntryPhase Phase, CloudAvailability Cloud, HostedModels Models, bool ShowsExpiredNotice, bool ShowsOfflineNotice, bool CanStartSignIn, bool IsSwitching = false);
 
 /// <summary>
 /// The gating rules of RootView.swift and RequiresOnline.swift, as one pure function so the
 /// whole matrix is tested: signed in → workbench; signed out → the sign-in screen unless the
 /// local workbench without an account was chosen; restoring counts as signed out (the stored
 /// session is read synchronously at launch, so it never shows). Offline never closes the
-/// workbench: the local agent and LAN models work without the internet.
+/// workbench: the local agent and LAN models work without the internet. Adding an account shows
+/// the sign-in screen while still signed in; switching accounts covers the window too.
 /// </summary>
 public static class AccountGates
 {
-    public static EntryState Evaluate(AccountPhase phase, bool sessionExpired, bool localOnlyChosen, bool online)
+    public static EntryState Evaluate(AccountPhase phase, bool sessionExpired, bool localOnlyChosen, bool online, bool addingAccount = false)
     {
         var signedIn = phase == AccountPhase.SignedIn;
-        var entryPhase = signedIn || localOnlyChosen ? EntryPhase.Workbench : EntryPhase.SignIn;
+        var switching = phase == AccountPhase.Switching;
+        var adding = signedIn && addingAccount;
+        var entryPhase = !switching && !adding && (signedIn || localOnlyChosen) ? EntryPhase.Workbench : EntryPhase.SignIn;
         var models = !online ? HostedModels.Offline
             : signedIn ? HostedModels.Available
             : sessionExpired ? HostedModels.SessionExpired
@@ -40,9 +43,10 @@ public static class AccountGates
             entryPhase,
             OnlineGates.Availability(online, signedIn),
             models,
-            ShowsExpiredNotice: !signedIn && sessionExpired,
+            ShowsExpiredNotice: (!signedIn || adding) && sessionExpired,
             ShowsOfflineNotice: !online && !signedIn,
-            CanStartSignIn: online && !signedIn);
+            CanStartSignIn: online && !switching && (!signedIn || adding),
+            IsSwitching: switching);
     }
 
     /// <summary>The explanation under the model picker, or null when D1V models are there.</summary>

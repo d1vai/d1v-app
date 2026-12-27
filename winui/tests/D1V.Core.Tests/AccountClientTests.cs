@@ -124,7 +124,7 @@ public sealed class AccountClientTests
         var refreshed = 0;
         var invalid = 0;
         api.TokenRefreshed += _ => Interlocked.Increment(ref refreshed);
-        api.SessionInvalid += () => Interlocked.Increment(ref invalid);
+        api.SessionInvalid += _ => Interlocked.Increment(ref invalid);
         backend.Latency = TimeSpan.FromMilliseconds(60);
         backend.Failures["/api/user/info"] = new Queue<int>([401, 401]);
 
@@ -145,7 +145,7 @@ public sealed class AccountClientTests
         var token = backend.MintToken();
         api.Token = token;
         var invalid = 0;
-        api.SessionInvalid += () => Interlocked.Increment(ref invalid);
+        api.SessionInvalid += _ => Interlocked.Increment(ref invalid);
         backend.RevokeSessions(DemoAccountBackend.DemoEmail);
         backend.Latency = TimeSpan.FromMilliseconds(30);
 
@@ -165,7 +165,7 @@ public sealed class AccountClientTests
         var (api, backend, _, _) = Make();
         api.Token = backend.MintToken();
         var invalid = 0;
-        api.SessionInvalid += () => invalid++;
+        api.SessionInvalid += _ => invalid++;
         backend.Failures["/api/user/info"] = new Queue<int>([401]);
         backend.Failures["/api/user/token/refresh"] = new Queue<int>([503]);
 
