@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Chat_History_Failed" xml:space="preserve"><value>无法加载对话</value></data>
+  <data name="Chat_Loading" xml:space="preserve"><value>正在加载对话…</value></data>
+  <data name="Chat_Earlier" xml:space="preserve"><value>加载更早的消息</value></data>
+  <data name="Chat_Workspace" xml:space="preserve"><value>工作区</value></data>
+  <data name="Chat_Ready" xml:space="preserve"><value>就绪</value></data>
+  <data name="Chat_Paused" xml:space="preserve"><value>已暂停</value></data>
+  <data name="Chat_Offline" xml:space="preserve"><value>离线</value></data>
+  <data name="Chat_Starting" xml:space="preserve"><value>启动中…</value></data>
+  <data name="Chat_Sleeping" xml:space="preserve"><value>休眠中</value></data>
+  <data name="Chat_Working" xml:space="preserve"><value>智能体正在工作</value></data>
+  <data name="Chat_Stopping" xml:space="preserve"><value>正在停止…</value></data>
+  <data name="Chat_Reconnecting" xml:space="preserve"><value>正在重新连接…</value></data>
+  <data name="Chat_Lost" xml:space="preserve"><value>连接已断开，点击重连</value></data>
+  <data name="Chat_WorkspaceSlow" xml:space="preserve"><value>云端工作区启动时间过长，请稍后重试。</value></data>
+  <data name="Chat_LimitTitle" xml:space="preserve"><value>云端工作区时长已用完</value></data>
+  <data name="Chat_LimitDetail" xml:space="preserve"><value>智能体运行在你的云端工作区中，本月时长已用完。升级套餐即可继续开发。你仍可以查看这段对话。</value></data>
+  <data name="Chat_ViewPlans" xml:space="preserve"><value>查看套餐</value></data>
+  <data name="Chat_Carried" xml:space="preserve"><value>已带入之前的对话</value></data>
+  <data name="Chat_Condensed" xml:space="preserve"><value>已带入之前的对话，较早部分已压缩</value></data>
+  <data name="Chat_Dropped" xml:space="preserve"><value>之前的对话无法带入本条消息</value></data>
+  <data name="Chat_QueuedReady" xml:space="preserve"><value>工作区就绪后发送</value></data>
+  <data name="Chat_QueuedRun" xml:space="preserve"><value>智能体完成后发送</value></data>
+  <data name="Chat_QueuedNot" xml:space="preserve"><value>未发送</value></data>
+  <data name="Chat_QueuedEdit" xml:space="preserve"><value>编辑排队的消息</value></data>
+  <data name="Chat_QueuedRemove" xml:space="preserve"><value>移除排队的消息</value></data>
+  <data name="Chat_Message" xml:space="preserve"><value>消息</value></data>
+  <data name="Chat_Placeholder" xml:space="preserve"><value>描述你想构建或修改的内容…</value></data>
+  <data name="Chat_PlaceholderPaused" xml:space="preserve"><value>时长重置或升级套餐前无法发送。</value></data>
+  <data name="Chat_Attach" xml:space="preserve"><value>添加图片</value></data>
+  <data name="Chat_ChooseFiles" xml:space="preserve"><value>选择图片…</value></data>
+  <data name="Chat_Paste" xml:space="preserve"><value>粘贴图片</value></data>
+  <data name="Chat_RemoveImage" xml:space="preserve"><value>移除图片</value></data>
+  <data name="Chat_AttachedImage" xml:space="preserve"><value>已附图片</value></data>
+  <data name="Chat_BadImage" xml:space="preserve"><value>无法将该文件作为图片读取。</value></data>
+  <data name="Chat_ModelMode" xml:space="preserve"><value>模型与模式</value></data>
+  <data name="Chat_Fast" xml:space="preserve"><value>快速</value></data>
+  <data name="Chat_Deep" xml:space="preserve"><value>深度思考</value></data>
+  <data name="Chat_Free" xml:space="preserve"><value>{0}（免费）</value></data>
+  <data name="Chat_Send" xml:space="preserve"><value>发送</value></data>
+  <data name="Chat_SendTip" xml:space="preserve"><value>发送（Enter 或 Ctrl+Enter）</value></data>
+  <data name="Chat_Stop" xml:space="preserve"><value>停止生成</value></data>
+  <data name="Chat_Jump" xml:space="preserve"><value>跳到最新消息</value></data>
+  <data name="Chat_EmptyTitle" xml:space="preserve"><value>想做点什么？</value></data>
+  <data name="Chat_EmptyDetail" xml:space="preserve"><value>描述对 {0} 的修改，智能体会改代码、提交并部署预览。</value></data>
+  <data name="Chat_SuggestRestyle" xml:space="preserve"><value>焕新外观</value></data>
+  <data name="Chat_SuggestRestylePrompt" xml:space="preserve"><value>让首页更简洁、更现代，保留现有内容。</value></data>
+  <data name="Chat_SuggestSignIn" xml:space="preserve"><value>添加登录</value></data>
+  <data name="Chat_SuggestSignInPrompt" xml:space="preserve"><value>添加邮箱登录和一个简单的账户页面。</value></data>
+  <data name="Chat_SuggestFix" xml:space="preserve"><value>修复问题</value></data>
+  <data name="Chat_SuggestFixPrompt" xml:space="preserve"><value>预览页面报错了，请找出原因并修复。</value></data>
+  <data name="Chat_SuggestExplain" xml:space="preserve"><value>解释项目</value></data>
+  <data name="Chat_SuggestExplainPrompt" xml:space="preserve"><value>说明这个项目的结构，以及主要页面在哪里。</value></data>
+  <data name="Chat_Sending" xml:space="preserve"><value>发送中…</value></data>
+  <data name="Chat_NotSent" xml:space="preserve"><value>未发送，点击重试</value></data>
+  <data name="Chat_Thinking" xml:space="preserve"><value>思考过程</value></data>
+  <data name="Chat_Tools" xml:space="preserve"><value>{0} 个工具调用</value></data>
+  <data name="Chat_Failed" xml:space="preserve"><value>{0} 个失败</value></data>
+  <data name="Chat_Items" xml:space="preserve"><value>{0} 项</value></data>
+  <data name="Chat_Output" xml:space="preserve"><value>输出</value></data>
+  <data name="Chat_Input" xml:space="preserve"><value>输入</value></data>
+  <data name="Chat_Running" xml:space="preserve"><value>运行中</value></data>
+  <data name="Chat_Succeeded" xml:space="preserve"><value>成功</value></data>
+  <data name="Chat_ToolFailed" xml:space="preserve"><value>失败</value></data>
+  <data name="Chat_Stopped" xml:space="preserve"><value>已停止</value></data>
+  <data name="Chat_Committed" xml:space="preserve"><value>已提交</value></data>
+  <data name="Chat_Files" xml:space="preserve"><value>更改了 {0} 个文件</value></data>
+  <data name="Chat_Pushed" xml:space="preserve"><value>已推送到 {0}</value></data>
+  <data name="Chat_PushFailed" xml:space="preserve"><value>推送失败</value></data>
+  <data name="Chat_DeployStarted" xml:space="preserve"><value>正在部署预览…</value></data>
+  <data name="Chat_DeployChecking" xml:space="preserve"><value>正在检查部署…</value></data>
+  <data name="Chat_DeployFixing" xml:space="preserve"><value>正在修复构建错误…</value></data>
+  <data name="Chat_DeployDone" xml:space="preserve"><value>预览已部署</value></data>
+  <data name="Chat_DeployFailed" xml:space="preserve"><value>部署失败</value></data>
+  <data name="Chat_DeployGaveUp" xml:space="preserve"><value>多次失败后已停止部署</value></data>
+  <data name="Chat_Attempt" xml:space="preserve"><value>第 {0} 次尝试</value></data>
+  <data name="Chat_BuildLog" xml:space="preserve"><value>构建日志</value></data>
+  <data name="Chat_OpenPreview" xml:space="preserve"><value>打开预览</value></data>
+  <data name="Chat_Done" xml:space="preserve"><value>完成</value></data>
+  <data name="Chat_DoneErrors" xml:space="preserve"><value>已结束（有错误）</value></data>
+  <data name="Chat_AgentError" xml:space="preserve"><value>智能体因错误而停止。</value></data>
+  <data name="Chat_Details" xml:space="preserve"><value>详情</value></data>
+  <data name="Chat_Copy" xml:space="preserve"><value>复制</value></data>
+  <data name="Chat_Working2" xml:space="preserve"><value>处理中…</value></data>
+</root>
