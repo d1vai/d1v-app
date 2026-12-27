@@ -23,7 +23,7 @@ namespace D1V.App.Settings;
 /// </summary>
 public sealed partial class SettingsWindow : Window
 {
-    public static readonly string[] Pages = ["account", "cloud", "general", "appearance", "notifications", "providers", "integrations", "about"];
+    public static readonly string[] Pages = ["account", "cloud", "general", "appearance", "notifications", "providers", "integrations", "voice", "about"];
 
     private readonly IAppSettingsStore _settings = AppServices.Get<IAppSettingsStore>();
     private readonly NavigationView _nav;
@@ -56,6 +56,7 @@ public sealed partial class SettingsWindow : Window
         AddItem("notifications", "\uEA8F");
         AddItem("providers", "\uE8D7");
         AddItem("integrations", "\uE71B");
+        AddItem("voice", "\uE720");
         AddItem("about", "\uE946");
         _nav.SelectionChanged += (_, e) => { if (e.SelectedItem is NavigationViewItem { Tag: string page }) Show(page); };
 
@@ -146,6 +147,11 @@ public sealed partial class SettingsWindow : Window
 
     private void Show(string page)
     {
+        if (page == "voice" && D1V.Workbench.Voice.VoiceHost.Current is { } voice)
+        {
+            _nav.Content = voice.CreateSettingsPage();
+            return;
+        }
         // The workbench's own pages (Model Providers) bring their title and scrolling.
         if (AppServices.Get<IWorkbenchHost>().CreateSettingsPage(page) is { } workbenchPage)
         {

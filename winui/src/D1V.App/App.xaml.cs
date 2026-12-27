@@ -132,6 +132,7 @@ public partial class App : Application
         };
 
         WatchAppearance();
+        StartVoice(store);
         var coordinator = AppServices.Get<ShellCoordinator>();
         coordinator.Start();
 
@@ -334,9 +335,21 @@ public partial class App : Application
         _exiting = true;
         foreach (var window in _windows.ToList()) window.CloseForExit();
         _settingsWindow?.Close();
+        D1V.Workbench.Voice.VoiceHost.Current?.Dispose();
         AppServices.Get<ShellCoordinator>().Stop();
         AppServices.StopRelease();
         base.Exit();
+    }
+
+    /// <summary>Voice control: off until turned on in Settings; only then is the keyboard watched.</summary>
+    private void StartVoice(D1V.Core.Store.LocalAgentStore store)
+    {
+        var history = _options.TouchesSystem && !_options.Demo
+            ? Path.Combine(D1V.Platform.Settings.AppPaths.AppDataRoot(), "voice-history.tsv") : null;
+        _ = new D1V.Workbench.Voice.VoiceHost(store, AppServices.Get<D1V.Workbench.Common.WorkbenchServices>().Settings, _dispatcher!,
+            showSession: id => OpenMainWindow().ShowSession(id, bringToFront: true),
+            showSchedules: () => OpenMainWindow().ShowBackgroundTasks(bringToFront: true),
+            watchKeyboard: _options.TouchesSystem, historyPath: history);
     }
 
     private bool _systemDark;

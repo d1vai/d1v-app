@@ -104,5 +104,7 @@
     <rescap:Capability Name="runFullTrust" />
     <!-- Needed for the two *WriteVirtualization opt-outs above. -->
     <rescap:Capability Name="unvirtualizedResources" />
+    <!-- Voice control; the microphone is open only while the talk key is held or hands-free is on. -->
+    <DeviceCapability Name="microphone" />
   </Capabilities>
 </Package>

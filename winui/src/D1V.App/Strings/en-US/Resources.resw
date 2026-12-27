@@ -134,6 +134,7 @@
   <data name="SettingsButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Settings</value></data>
   <data name="SettingsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Settings (Ctrl+,)</value></data>
   <data name="SettingsPage_about" xml:space="preserve"><value>About</value></data>
+  <data name="SettingsPage_voice" xml:space="preserve"><value>Voice Control</value></data>
   <data name="SettingsPage_appearance" xml:space="preserve"><value>Appearance</value></data>
   <data name="SettingsPage_account" xml:space="preserve"><value>Account</value></data>
   <data name="SettingsPage_general" xml:space="preserve"><value>General</value></data>

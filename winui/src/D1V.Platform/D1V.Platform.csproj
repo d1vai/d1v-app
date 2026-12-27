@@ -26,6 +26,9 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />
     <!-- Build-time source generator for the UI Automation interfaces listed in NativeMethods.txt. -->
     <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.183" PrivateAssets="all" />
+    <!-- Voice control: on-device recognition (SAPI) and UI Automation for "click …". -->
+    <PackageReference Include="System.Speech" Version="9.0.0" />
+    <PackageReference Include="Interop.UIAutomationClient" Version="10.19041.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\D1V.Core\D1V.Core.csproj" />

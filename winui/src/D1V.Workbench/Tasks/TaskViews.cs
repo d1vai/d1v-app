@@ -477,6 +477,10 @@ public sealed partial class BackgroundTasksPage : UserControl, ITaskRowHost
             board.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
             if (schedules is not null) schedules.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         };
+        // "Every morning at nine …" said aloud opens the form here.
+        void ShowDraft() { if (ScheduleDraftRequest.IsPending) sections.SelectedItem = scheduled; }
+        sections.Loaded += (_, _) => { ScheduleDraftRequest.Posted += ShowDraft; ShowDraft(); };
+        sections.Unloaded += (_, _) => ScheduleDraftRequest.Posted -= ShowDraft;
         return Ui.Rows("Auto,*", sections, host);
     }
 

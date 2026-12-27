@@ -49,8 +49,14 @@ public sealed partial class SchedulesView : UserControl
             services.Store.Schedules.Changed += Render;
             Render();
             AsyncHandler.Run(ReloadAsync);
+            ScheduleDraftRequest.Posted += OpenDraft;
+            OpenDraft();
         };
-        Unloaded += (_, _) => services.Store.Schedules.Changed -= Render;
+        Unloaded += (_, _) =>
+        {
+            services.Store.Schedules.Changed -= Render;
+            ScheduleDraftRequest.Posted -= OpenDraft;
+        };
     }
 
     private async Task ReloadAsync()
@@ -196,6 +202,13 @@ public sealed partial class SchedulesView : UserControl
             Cwd = latest?.Cwd ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             Engine = latest?.Engine ?? LocalEngine.Native, Provider = latest?.Provider, Model = latest?.Model,
         };
+    }
+
+    /// <summary>A task dictated to voice control: the same form, permissions still to choose.</summary>
+    private void OpenDraft()
+    {
+        if (XamlRoot is null || ScheduleDraftRequest.Take() is not { } draft) return;
+        Edit(NewSpec() with { Prompt = draft.Prompt, Rule = draft.Rule });
     }
 
     private void Edit(LocalScheduleSpec spec) => AsyncHandler.Run(async () =>

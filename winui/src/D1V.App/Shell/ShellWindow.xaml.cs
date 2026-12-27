@@ -857,6 +857,7 @@ public sealed partial class ShellWindow : Window, IShellContext
             };
             SessionListHost.Content = _sessionList;
             ArchivedProjectsButton.Click += (_, _) => _sessionList.ArchiveMenu().ShowAt(ArchivedProjectsButton);
+            SetUpVoiceRow();
             UpdateBackgroundTaskCount();
             // Esc in the search box clears the filter (and returns to the list); with nothing to clear,
             // Esc closes the sidebar when it is open over a narrow window.

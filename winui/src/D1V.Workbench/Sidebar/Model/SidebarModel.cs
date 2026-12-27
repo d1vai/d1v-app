@@ -167,7 +167,9 @@ public sealed class SidebarModel : INotifyPropertyChanged, IDisposable
         var sessions = _store.Sessions;
         var query = _query.Trim();
         var searching = query.Length > 0;
-        _groups = SessionSidebarModel.Groups(sessions.Where(s => !_closed.Contains(s.Id)), query).Where(g => !_archived.Contains(g.Folder)).ToArray();
+        // The voice control session has its own row above the projects.
+        var listed = D1V.Core.Voice.VoiceSession.Listed(sessions, _settings.Get(D1V.Core.Voice.VoiceSession.StorageKey));
+        _groups = SessionSidebarModel.Groups(listed.Where(s => !_closed.Contains(s.Id)), query).Where(g => !_archived.Contains(g.Folder)).ToArray();
 
         // The selected session is revealed once when it changes (a click in a nested list, Ctrl+Tab, a toast).
         if (_store.SelectedSessionId is { } selected && selected != _revealedFor && !searching)
