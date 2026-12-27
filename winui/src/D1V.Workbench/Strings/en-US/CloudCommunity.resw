@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Community_ErrorTitle" xml:space="preserve"><value>Something Went Wrong</value></data>
+  <data name="Community_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Community_Sections" xml:space="preserve"><value>Section</value></data>
+  <data name="Community_Section_Posts" xml:space="preserve"><value>Posts</value></data>
+  <data name="Community_Section_Components" xml:space="preserve"><value>Components</value></data>
+  <data name="Community_Section_Skills" xml:space="preserve"><value>Skills</value></data>
+  <data name="Community_Section_Mine" xml:space="preserve"><value>My Posts</value></data>
+  <data name="Community_Search" xml:space="preserve"><value>Search</value></data>
+  <data name="Community_SortName" xml:space="preserve"><value>Sort</value></data>
+  <data name="Community_Sort_Latest" xml:space="preserve"><value>Newest</value></data>
+  <data name="Community_Sort_MostLiked" xml:space="preserve"><value>Most Liked</value></data>
+  <data name="Community_Category" xml:space="preserve"><value>Category</value></data>
+  <data name="Community_AllCategories" xml:space="preserve"><value>All Categories</value></data>
+  <data name="Community_Share" xml:space="preserve"><value>Share a Project</value></data>
+  <data name="Community_NoPosts" xml:space="preserve"><value>No Posts Yet</value></data>
+  <data name="Community_NoPostsDetail" xml:space="preserve"><value>Projects shared by the community appear here.</value></data>
+  <data name="Community_NothingShared" xml:space="preserve"><value>Nothing Shared Yet</value></data>
+  <data name="Community_NothingSharedDetail" xml:space="preserve"><value>Share one of your projects so others can try it and get inspired.</value></data>
+  <data name="Community_NoComponents" xml:space="preserve"><value>No Components</value></data>
+  <data name="Community_NoComponentsDetail" xml:space="preserve"><value>Reusable interface pieces shared by the community appear here.</value></data>
+  <data name="Community_NoSkills" xml:space="preserve"><value>No Skills</value></data>
+  <data name="Community_NoSkillsDetail" xml:space="preserve"><value>Skills teach the D1V agent new tricks. Published skills appear here.</value></data>
+  <data name="Community_NoMatch" xml:space="preserve"><value>No results for “{0}”</value></data>
+  <data name="Community_Likes" xml:space="preserve"><value>♡ {0}</value></data>
+  <data name="Community_Liked" xml:space="preserve"><value>♥ {0}</value></data>
+  <data name="Community_Draft" xml:space="preserve"><value>Draft</value></data>
+  <data name="Community_Like" xml:space="preserve"><value>Like</value></data>
+  <data name="Community_Unlike" xml:space="preserve"><value>Unlike</value></data>
+  <data name="Community_CopyLink" xml:space="preserve"><value>Copy Link</value></data>
+  <data name="Community_OpenLive" xml:space="preserve"><value>Open Live App</value></data>
+  <data name="Community_OpenPost" xml:space="preserve"><value>Open on d1v.ai</value></data>
+  <data name="Community_Publish" xml:space="preserve"><value>Publish</value></data>
+  <data name="Community_Unpublish" xml:space="preserve"><value>Unpublish</value></data>
+  <data name="Community_PublishTitle" xml:space="preserve"><value>Publish “{0}”?</value></data>
+  <data name="Community_PublishDetail" xml:space="preserve"><value>Everyone in the community will be able to see it, with your public name.</value></data>
+  <data name="Community_UnpublishTitle" xml:space="preserve"><value>Unpublish “{0}”?</value></data>
+  <data name="Community_UnpublishDetail" xml:space="preserve"><value>It will no longer be visible in the community.</value></data>
+  <data name="Community_Project" xml:space="preserve"><value>Project</value></data>
+  <data name="Community_ChooseProject" xml:space="preserve"><value>Choose a Project</value></data>
+  <data name="Community_PostTitle" xml:space="preserve"><value>Title</value></data>
+  <data name="Community_PostSummary" xml:space="preserve"><value>What does it do, and who is it for?</value></data>
+  <data name="Community_Visible" xml:space="preserve"><value>Visible to Everyone</value></data>
+  <data name="Community_VisibleDetail" xml:space="preserve"><value>Published posts appear in the community with your public name and a link to the project's live app.</value></data>
+  <data name="Community_SaveDraft" xml:space="preserve"><value>Save Draft</value></data>
+  <data name="Community_Checking" xml:space="preserve"><value>Checking whether this project is already shared…</value></data>
+  <data name="Community_AlreadyShared" xml:space="preserve"><value>This project is already shared. Saving updates its post.</value></data>
+  <data name="Community_HasDraft" xml:space="preserve"><value>This project has an unpublished draft.</value></data>
+  <data name="Community_Dependencies" xml:space="preserve"><value>Dependencies: {0}</value></data>
+  <data name="Community_OpenPreview" xml:space="preserve"><value>Open Preview</value></data>
+  <data name="Community_By" xml:space="preserve"><value>By {0}</value></data>
+  <data name="Community_CategoryIs" xml:space="preserve"><value>Category: {0}</value></data>
+  <data name="Community_Version" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="Community_Risk" xml:space="preserve"><value>Security review: {0}</value></data>
+  <data name="Community_CopySkillId" xml:space="preserve"><value>Copy Skill ID</value></data>
+  <data name="Community_SkillUse" xml:space="preserve"><value>To use a skill, ask the D1V agent in a project chat to install it by name.</value></data>
+  <data name="Community_ViewSource" xml:space="preserve"><value>View Source</value></data>
+  <data name="Community_Activity" xml:space="preserve"><value>Activity</value></data>
+  <data name="Community_ActivitySummary" xml:space="preserve"><value>{0} prompts on {1} active days in the last 6 months</value></data>
+  <data name="Community_SharedProjects" xml:space="preserve"><value>Shared Projects</value></data>
+</root>

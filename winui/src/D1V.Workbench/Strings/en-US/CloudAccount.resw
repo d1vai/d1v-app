@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Account_Title" xml:space="preserve"><value>Account</value></data>
+  <data name="Account_PlanTitle" xml:space="preserve"><value>Plan &amp; Usage</value></data>
+  <data name="Account_Tab_Profile" xml:space="preserve"><value>Profile</value></data>
+  <data name="Account_Tab_ApiKeys" xml:space="preserve"><value>API Keys</value></data>
+  <data name="Account_Tab_Connections" xml:space="preserve"><value>Connected Accounts</value></data>
+  <data name="Account_Tab_Invites" xml:space="preserve"><value>Invites</value></data>
+  <data name="Account_Company" xml:space="preserve"><value>Company name</value></data>
+  <data name="Account_Website" xml:space="preserve"><value>Website</value></data>
+  <data name="Account_Industry" xml:space="preserve"><value>Industry</value></data>
+  <data name="Account_Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Account_PhotoOnWeb" xml:space="preserve"><value>Change photo on d1v.ai</value></data>
+  <data name="Account_SignInSection" xml:space="preserve"><value>Sign-in</value></data>
+  <data name="Account_ChangeEmail" xml:space="preserve"><value>Change Email…</value></data>
+  <data name="Account_AddEmail" xml:space="preserve"><value>Add Email…</value></data>
+  <data name="Account_SetPassword" xml:space="preserve"><value>Set Password…</value></data>
+  <data name="Account_PasswordDetail" xml:space="preserve"><value>A password lets you sign in with your email on any device.</value></data>
+  <data name="Account_PasswordNeedsEmail" xml:space="preserve"><value>Add an email address to set a password.</value></data>
+  <data name="Account_CompanySection" xml:space="preserve"><value>Company</value></data>
+  <data name="Account_NewEmail" xml:space="preserve"><value>New email address</value></data>
+  <data name="Account_SendCode" xml:space="preserve"><value>Send Code</value></data>
+  <data name="Account_Code" xml:space="preserve"><value>Verification code</value></data>
+  <data name="Account_Confirm" xml:space="preserve"><value>Confirm</value></data>
+  <data name="Account_CodeSent" xml:space="preserve"><value>We sent a code to {0}.</value></data>
+  <data name="Account_NewPassword" xml:space="preserve"><value>New password</value></data>
+  <data name="Account_ConfirmPassword" xml:space="preserve"><value>Confirm password</value></data>
+  <data name="Account_PasswordLength" xml:space="preserve"><value>Use at least {0} characters.</value></data>
+  <data name="Account_PasswordMismatch" xml:space="preserve"><value>The passwords don't match.</value></data>
+  <data name="Account_Delete" xml:space="preserve"><value>Delete Account</value></data>
+  <data name="Account_DeleteAsk" xml:space="preserve"><value>Delete Account…</value></data>
+  <data name="Account_DeleteSummary" xml:space="preserve"><value>Permanently deletes your account, projects and data.</value></data>
+  <data name="Account_DeleteWarning" xml:space="preserve"><value>Deleting your account permanently removes your projects, their databases and deployments, your wallet credit and your profile. This can't be undone.</value></data>
+  <data name="Account_DeleteSubscription" xml:space="preserve"><value>Deleting your account doesn't cancel a subscription. Cancel it first so you aren't charged again.</value></data>
+  <data name="Account_DeleteNeedsEmail" xml:space="preserve"><value>Add an email address in Profile first. The confirmation code is sent there.</value></data>
+  <data name="Account_EmailCode" xml:space="preserve"><value>Email Me a Confirmation Code</value></data>
+  <data name="Account_TypeToConfirm" xml:space="preserve"><value>Type {0} to confirm.</value></data>
+  <data name="Account_DeletePermanently" xml:space="preserve"><value>Delete Account Permanently</value></data>
+  <data name="Account_DeleteFinalTitle" xml:space="preserve"><value>Delete your account?</value></data>
+  <data name="Account_DeleteFinal" xml:space="preserve"><value>Your account and everything in it will be deleted right away. This can't be undone.</value></data>
+  <data name="Account_CreateKey" xml:space="preserve"><value>Create API Key</value></data>
+  <data name="Account_NoKeys" xml:space="preserve"><value>No API Keys</value></data>
+  <data name="Account_NoKeysDetail" xml:space="preserve"><value>Create a key to use D1V from the CLI, scripts or other tools.</value></data>
+  <data name="Account_KeysWarning" xml:space="preserve"><value>Keys give full access to your account. Delete any key you no longer use.</value></data>
+  <data name="Account_DeleteKey" xml:space="preserve"><value>Delete Key</value></data>
+  <data name="Account_DeleteKeyTitle" xml:space="preserve"><value>Delete “{0}”?</value></data>
+  <data name="Account_DeleteKeyDetail" xml:space="preserve"><value>Anything using this key stops working right away. This can't be undone.</value></data>
+  <data name="Account_Revoked" xml:space="preserve"><value>Revoked</value></data>
+  <data name="Account_Created" xml:space="preserve"><value>Created {0}</value></data>
+  <data name="Account_LastUsed" xml:space="preserve"><value>Last used {0}</value></data>
+  <data name="Account_NeverUsed" xml:space="preserve"><value>Never used</value></data>
+  <data name="Account_KeyName" xml:space="preserve"><value>Name</value></data>
+  <data name="Account_KeyNameHint" xml:space="preserve"><value>Where it's used, e.g. laptop CLI</value></data>
+  <data name="Account_Reveal" xml:space="preserve"><value>Show key</value></data>
+  <data name="Account_CopyKey" xml:space="preserve"><value>Copy Key</value></data>
+  <data name="Account_Copied" xml:space="preserve"><value>Copied</value></data>
+  <data name="Account_KeyOnce" xml:space="preserve"><value>Copy this key now and keep it somewhere safe. You won't be able to see it again.</value></data>
+  <data name="Account_KeyCreated" xml:space="preserve"><value>API Key Created: {0}</value></data>
+  <data name="Account_Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Account_GitHub_Connected" xml:space="preserve"><value>Connected</value></data>
+  <data name="Account_GitHub_Reconnect" xml:space="preserve"><value>Reconnect needed</value></data>
+  <data name="Account_GitHub_NotConnected" xml:space="preserve"><value>Not connected</value></data>
+  <data name="Account_GitHub_Connect" xml:space="preserve"><value>Connect GitHub</value></data>
+  <data name="Account_GitHub_ReconnectAction" xml:space="preserve"><value>Reconnect GitHub</value></data>
+  <data name="Account_GitHub_Disconnect" xml:space="preserve"><value>Disconnect GitHub</value></data>
+  <data name="Account_GitHub_DisconnectTitle" xml:space="preserve"><value>Disconnect GitHub?</value></data>
+  <data name="Account_GitHub_DisconnectDetail" xml:space="preserve"><value>Projects keep their code, but D1V can no longer import from or push to your repositories.</value></data>
+  <data name="Account_GitHub_Detail" xml:space="preserve"><value>Connect GitHub to import repositories and push your projects' code.</value></data>
+  <data name="Account_GitHub_Unavailable" xml:space="preserve"><value>GitHub isn't available on this server.</value></data>
+  <data name="Account_GitHub_Finish" xml:space="preserve"><value>Finish connecting in your browser, then press Refresh.</value></data>
+  <data name="Account_InviteCode" xml:space="preserve"><value>Invite code</value></data>
+  <data name="Account_CopyCode" xml:space="preserve"><value>Copy Code</value></data>
+  <data name="Account_CopyInvite" xml:space="preserve"><value>Copy Invite Link</value></data>
+  <data name="Account_InviteDetail" xml:space="preserve"><value>People who sign up with your code or link are added to your invites.</value></data>
+  <data name="Account_NoInvites" xml:space="preserve"><value>No Invites Yet</value></data>
+  <data name="Account_NoInvitesDetail" xml:space="preserve"><value>Share your code to invite someone to D1V.</value></data>
+  <data name="Account_Joined" xml:space="preserve"><value>People joined: {0}</value></data>
+  <data name="Account_CurrentPlan" xml:space="preserve"><value>Current plan</value></data>
+  <data name="Account_Projects" xml:space="preserve"><value>Projects</value></data>
+  <data name="Account_WorkspaceHours" xml:space="preserve"><value>Cloud workspace hours</value></data>
+  <data name="Account_Hours" xml:space="preserve"><value>{0} of {1} h</value></data>
+  <data name="Account_Unlimited" xml:space="preserve"><value>Unlimited</value></data>
+  <data name="Account_Of" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="Account_Resets" xml:space="preserve"><value>Usage resets on {0}.</value></data>
+  <data name="Account_Performance" xml:space="preserve"><value>Container performance</value></data>
+  <data name="Account_Storage" xml:space="preserve"><value>Workspace storage</value></data>
+  <data name="Account_Gigabytes" xml:space="preserve"><value>{0} GB</value></data>
+  <data name="Account_Profile_Basic" xml:space="preserve"><value>Basic</value></data>
+  <data name="Account_Profile_Standard" xml:space="preserve"><value>Standard</value></data>
+  <data name="Account_Profile_Performance" xml:space="preserve"><value>Performance</value></data>
+  <data name="Account_Source_Free" xml:space="preserve"><value>AI usage is paid from your wallet as you go.</value></data>
+  <data name="Account_Source_GrantUntil" xml:space="preserve"><value>Granted by D1V · until {0}</value></data>
+  <data name="Account_Source_Grant" xml:space="preserve"><value>Granted by D1V · no end date</value></data>
+  <data name="Account_Source_Ends" xml:space="preserve"><value>Current period ends {0}</value></data>
+  <data name="Account_Source_Active" xml:space="preserve"><value>Active subscription</value></data>
+  <data name="Account_ManagePlan" xml:space="preserve"><value>Manage subscription on d1v.ai</value></data>
+  <data name="Account_Wallet" xml:space="preserve"><value>Wallet</value></data>
+  <data name="Account_TotalBalance" xml:space="preserve"><value>Total balance</value></data>
+  <data name="Account_PlanCredit" xml:space="preserve"><value>Plan credit</value></data>
+  <data name="Account_PermanentCredit" xml:space="preserve"><value>Permanent credit</value></data>
+  <data name="Account_Expires" xml:space="preserve"><value>expires {0}</value></data>
+  <data name="Account_WalletDetail" xml:space="preserve"><value>Wallet credit pays for AI usage. Plan credit is used first and expires at the end of each period.</value></data>
+  <data name="Account_AddCredit" xml:space="preserve"><value>Add credit on d1v.ai</value></data>
+  <data name="Account_Plans" xml:space="preserve"><value>Plans</value></data>
+  <data name="Account_Monthly" xml:space="preserve"><value>Monthly</value></data>
+  <data name="Account_Yearly" xml:space="preserve"><value>Yearly</value></data>
+  <data name="Account_IncludesCredit" xml:space="preserve"><value>includes {0} credit</value></data>
+  <data name="Account_BuyOnWeb" xml:space="preserve"><value>Plans are chosen and paid for on d1v.ai, in your browser.</value></data>
+  <data name="Account_SeePlans" xml:space="preserve"><value>See plans on d1v.ai</value></data>
+  <data name="Account_Usage" xml:space="preserve"><value>AI Usage</value></data>
+  <data name="Account_Credits" xml:space="preserve"><value>Credit History</value></data>
+  <data name="Account_Orders" xml:space="preserve"><value>Order History</value></data>
+  <data name="Account_Period" xml:space="preserve"><value>Period</value></data>
+  <data name="Account_Months" xml:space="preserve"><value>{0} months</value></data>
+  <data name="Account_NoUsage" xml:space="preserve"><value>Usage appears here once you start building with AI.</value></data>
+  <data name="Account_ByMonth" xml:space="preserve"><value>Cost by month</value></data>
+  <data name="Account_ByProject" xml:space="preserve"><value>By project</value></data>
+  <data name="Account_Tokens" xml:space="preserve"><value>{0} tokens in, {1} out</value></data>
+  <data name="Account_NoCredits" xml:space="preserve"><value>Credit included with a plan or added to your wallet appears here.</value></data>
+  <data name="Account_NoOrders" xml:space="preserve"><value>Your plan purchases appear here.</value></data>
+  <data name="Account_Credit_Subscription" xml:space="preserve"><value>Plan credit</value></data>
+  <data name="Account_Credit_TopUp" xml:space="preserve"><value>Wallet top-up</value></data>
+  <data name="Account_Credit_Gift" xml:space="preserve"><value>Credit from D1V</value></data>
+  <data name="Account_Credit_Refund" xml:space="preserve"><value>Refund</value></data>
+  <data name="Account_Credit_Other" xml:space="preserve"><value>Credit</value></data>
+  <data name="Account_Order_Paid" xml:space="preserve"><value>Paid</value></data>
+  <data name="Account_Order_Cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="Account_Order_Failed" xml:space="preserve"><value>Payment failed</value></data>
+  <data name="Account_GitHub_Name" xml:space="preserve"><value>GitHub</value></data>
+</root>

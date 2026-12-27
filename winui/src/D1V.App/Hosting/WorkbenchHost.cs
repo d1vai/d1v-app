@@ -170,6 +170,10 @@ public sealed class WorkbenchHost : IWorkbenchHost
             new D1V.Workbench.Cloud.CloudShell(OpenOnWeb, ShowEntry, key => App.Current?.ShowSettings(key)))
         : new CloudPlaceholderPage(page, _services.Entry, OpenOnWeb);
 
+    /// <summary>A cloud page the sidebar has no row for (plan, account).</summary>
+    public UIElement CreateCloudRoute(D1V.Workbench.Cloud.CloudRoute route) => new D1V.Workbench.Cloud.CloudHostView(_services, route,
+        new D1V.Workbench.Cloud.CloudShell(OpenOnWeb, ShowEntry, key => App.Current?.ShowSettings(key)));
+
     private void OpenOnWeb(Uri url)
     {
         try { _services.Launcher.Open(url.AbsoluteUri); } catch (Exception) { }
