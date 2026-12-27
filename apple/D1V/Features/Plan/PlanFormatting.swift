@@ -130,7 +130,7 @@ struct CommerceLifecycle: ViewModifier {
         content
             .preferredColorScheme(AppAppearance(rawValue: appearance)?.colorScheme)
             .task { environment.purchases.start() }
-            .task(id: environment.auth.phase) {
+            .task(id: environment.auth.sessionKey) {
                 guard environment.auth.phase == .signedIn else { return }
                 lastEntitlementSync = Date()
                 await environment.purchases.syncEntitlements()

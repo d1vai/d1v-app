@@ -116,19 +116,27 @@ struct WorkbenchComposer: View {
         HStack(spacing: 8) {
             if isRunning {
                 // Like Claude: while the agent works, the trailing button stops it.
+                let stopping = store.stoppingSessions.contains(session.id)
                 Button {
                     store.interrupt(session.id)
                 } label: {
-                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                        .fill(WorkbenchTheme.page)
-                        .frame(width: 9, height: 9)
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(WorkbenchTheme.text))
+                    Group {
+                        if stopping {
+                            ProgressView().controlSize(.mini)
+                        } else {
+                            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                                .fill(WorkbenchTheme.page)
+                                .frame(width: 9, height: 9)
+                        }
+                    }
+                    .frame(width: 24, height: 24)
+                    .background(Circle().fill(stopping ? WorkbenchTheme.text.opacity(0.15) : WorkbenchTheme.text))
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(".", modifiers: .command)
-                .help(Text("Stop (⌘.)"))
-                .accessibilityLabel(Text("Interrupt"))
+                .disabled(stopping)
+                .help(stopping ? Text("Stopping…") : Text("Stop (⌘.)"))
+                .accessibilityLabel(stopping ? Text("Stopping…") : Text("Interrupt"))
             }
             if !isRunning || state.canSend || state.isSending {
                 Button {

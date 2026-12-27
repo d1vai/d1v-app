@@ -10,7 +10,7 @@ struct RootView: View {
     var body: some View {
         Group {
             switch environment.auth.phase {
-            case .restoring:
+            case .restoring, .switching:
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .signedOut:
@@ -23,9 +23,15 @@ struct RootView: View {
                     LoginView()
                 }
             case .signedIn:
-                MainNavigationView()
-                    .modifier(ShellPresentation())
-                    .modifier(RouteRestoration())
+                if environment.auth.isAddingAccount {
+                    LoginView()
+                } else {
+                    MainNavigationView()
+                        .modifier(ShellPresentation())
+                        .modifier(RouteRestoration())
+                        // Another account starts from fresh views.
+                        .id(environment.auth.sessionNumber)
+                }
             }
         }
         #if DEBUG
@@ -55,7 +61,8 @@ struct RootView: View {
         #if os(macOS)
         .onChange(of: environment.isLocalOnly) { _, localOnly in rememberedLocalOnly = localOnly }
         #endif
-        .task(id: environment.auth.phase) {
+        .modifier(AccountSwitchAlerts())
+        .task(id: environment.auth.sessionKey) {
             if environment.auth.phase == .signedIn {
                 environment.isLocalOnly = false
                 ShellActionCenter.shared.attach(environment)
@@ -132,6 +139,24 @@ extension RootView {
 }
 #endif
 
+/// Why a switch from the main window did not happen. The sign-in screen says an expired session
+/// itself.
+private struct AccountSwitchAlerts: ViewModifier {
+    @Environment(AuthStore.self) private var auth
+
+    func body(content: Content) -> some View {
+        @Bindable var auth = auth
+        content
+            .errorAlert("Couldn't Switch Accounts", message: $auth.switchError)
+            .alert("Your session has expired. Please sign in again.", isPresented: Binding(
+                get: { auth.sessionExpired && auth.isSignedIn && !auth.isAddingAccount },
+                set: { if !$0 { auth.sessionExpired = false } }
+            )) {
+                Button("OK", role: .cancel) {}
+            }
+    }
+}
+
 /// Tab bar in compact width, sidebar otherwise. macOS always uses the sidebar.
 struct MainNavigationView: View {
     #if os(iOS)
@@ -185,6 +210,8 @@ struct SidebarRootView: View {
     @Environment(\.cloudAvailability) private var cloudAvailability
     @State private var footerHovering = false
     @State private var showsAccountMenu = false
+    /// The account the user is being asked to sign out of.
+    @State private var leaving: SavedAccount?
     #if os(macOS)
     @State private var localSidebar = LocalSidebarState()
     #endif
@@ -330,11 +357,19 @@ struct SidebarRootView: View {
         }
         .buttonStyle(.plain)
         .contextMenu { accountMenuItems }
+        .confirmationDialog("Sign out of \(leaving?.name ?? "")?",
+                            isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
+                            titleVisibility: .visible, presenting: leaving) { account in
+            Button("Sign Out", role: .destructive) { Task { await auth.removeAccount(account.id) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            if auth.accounts.count > 1 { Text("Your other accounts stay signed in.") }
+        }
         .onHover { footerHovering = $0 }
         .help(cloudComputerState.dotSummary.map { Text(verbatim: $0) }
               ?? (SidebarRootView.routesLiveInAccountMenu ? Text("Account") : Text("Plan & Usage")))
         .popover(isPresented: $showsAccountMenu, arrowEdge: .top) {
-            AccountMenuPopover(remote: environment.localAgent.remote, isPresented: $showsAccountMenu)
+            AccountMenuPopover(remote: environment.localAgent.remote, isPresented: $showsAccountMenu) { leaving = $0 }
         }
         .padding(DS.Spacing.s)
         .accessibilityLabel(Text("Account"))
@@ -414,13 +449,36 @@ struct SidebarRootView: View {
         } label: {
             Label("Help & Docs", systemImage: "questionmark.circle")
         }
+        #if os(macOS)
+        Divider()
+        ForEach(auth.otherAccounts) { account in
+            Button {
+                Task { await auth.switchAccount(to: account.id) }
+            } label: {
+                Label(account.name, systemImage: "person.crop.circle")
+            }
+        }
+        Button {
+            auth.beginAddingAccount()
+        } label: {
+            Label("Add Account…", systemImage: "person.badge.plus")
+        }
+        Button {
+            leaving = currentAccount
+        } label: {
+            Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
+        }
+        #endif
     }
 
+    private var currentAccount: SavedAccount? { auth.accounts.first { $0.id == auth.user?.id } }
     private var accountNickname: String { auth.user?.profileName ?? "" }
 
     private var accountRow: some View {
         HStack(spacing: DS.Spacing.s) {
             UserAvatar(url: auth.user?.picture ?? "", name: accountNickname, size: 24)
+                .opacity(auth.isSwitching ? 0.3 : 1)
+                .overlay { if auth.isSwitching { ProgressView().controlSize(.small) } }
                 #if os(macOS)
                 .overlay(alignment: .bottomTrailing) { CloudComputerDot(state: cloudComputerState) }
                 #endif
@@ -450,6 +508,7 @@ struct AccountMenuPopover: View {
     @Environment(MembershipStore.self) private var membership
     let remote: LocalRemoteControl
     @Binding var isPresented: Bool
+    var onSignOut: (SavedAccount) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -464,6 +523,11 @@ struct AccountMenuPopover: View {
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
+            ForEach(auth.otherAccounts) { account in
+                accountRow(account)
+            }
+            row("Add Account…", systemImage: "person.badge.plus", selected: false) { auth.beginAddingAccount() }
+            Divider().padding(.vertical, 2)
             CloudComputerMenuRow(remote: remote) { isPresented = false }
             Divider().padding(.vertical, 2)
             ForEach([AppRoute.projects, .terminal, .community]) { route in
@@ -476,9 +540,51 @@ struct AccountMenuPopover: View {
                     .requiresOnline(route.requiresCloud)
             }
             row("Help & Docs", systemImage: "questionmark.circle", selected: false) { HelpLinks.openDocs(router: router) }
+            Divider().padding(.vertical, 2)
+            row("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", selected: false) {
+                if let current = auth.accounts.first(where: { $0.id == auth.user?.id }) { onSignOut(current) }
+            }
         }
         .padding(6)
         .frame(width: AccountMenuPopover.width)
+    }
+
+    /// Another saved account: a click switches to it, the button at its end signs out of it.
+    private func accountRow(_ account: SavedAccount) -> some View {
+        HStack(spacing: 2) {
+            Button {
+                isPresented = false
+                Task { await auth.switchAccount(to: account.id) }
+            } label: {
+                HStack(spacing: DS.Spacing.s) {
+                    UserAvatar(url: account.avatarURL, name: account.name, size: 20)
+                    Text(verbatim: account.name)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 8)
+                .frame(height: 28)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .hoverHighlight()
+            .disabled(auth.isSwitching)
+            .help(Text(verbatim: account.email ?? account.name))
+            Button {
+                isPresented = false
+                onSignOut(account)
+            } label: {
+                Image(systemName: "rectangle.portrait.and.arrow.right")
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .hoverHighlight()
+            .help(Text("Sign out of \(account.name)"))
+            .accessibilityLabel(Text("Sign out of \(account.name)"))
+        }
     }
 
     private func row(_ title: LocalizedStringKey, systemImage: String, selected: Bool, action: @escaping () -> Void) -> some View {

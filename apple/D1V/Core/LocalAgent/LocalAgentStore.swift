@@ -191,6 +191,8 @@ public final class LocalAgentStore {
     public private(set) var activeTaskCount = 0
     /// Active background tasks per session (the count on a sidebar row); changes only when a count does.
     public private(set) var activeTaskCountBySession: [LocalSessionID: Int] = [:]
+    /// Sessions whose running turn was asked to stop and has not ended yet.
+    public private(set) var stoppingSessions: Set<LocalSessionID> = []
     /// Session shown in the workbench.
     public var selectedSessionId: LocalSessionID? {
         didSet {
@@ -489,6 +491,7 @@ public final class LocalAgentStore {
             case .streamDelta(let delta):
                 transcriptState(for: delta.sessionId).apply(delta)
             case .sessionChanged(let session):
+                if session.state != .running, session.state != .waiting { stoppingSessions.remove(session.id) }
                 receive(session)
             case .taskChanged(let task):
                 board.upsert(task)
@@ -751,8 +754,23 @@ public final class LocalAgentStore {
         perform { try await $0.send(LocalSessionsSendParams(sessionId: sessionId, text: trimmed, delivery: delivery)) }
     }
 
+    /// Stopping a turn can take a while (the agent has to wind down): the button says so
+    /// until the session leaves the turn.
     public func interrupt(_ sessionId: LocalSessionID) {
-        perform { try await $0.interrupt(sessionId) }
+        guard stoppingSessions.insert(sessionId).inserted else { return }
+        Task { [client] in
+            do {
+                try await client.interrupt(sessionId)
+            } catch {
+                self.stoppingSessions.remove(sessionId)
+                self.report(error)
+                return
+            }
+            // A turn that did not end, or that was followed at once by a queued one, must
+            // leave the button usable again.
+            try? await Task.sleep(for: .seconds(30))
+            self.stoppingSessions.remove(sessionId)
+        }
     }
 
     public func archive(_ sessionId: LocalSessionID) {

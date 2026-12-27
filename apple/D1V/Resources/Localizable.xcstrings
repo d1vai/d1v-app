@@ -1,6 +1,10 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Add Account…": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"添加账号…"}}}},
+    "Back to %@": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"返回 %@"}}}},
+    "Continue as %@": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"以 %@ 身份继续"}}}},
+    "Couldn't Switch Accounts": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"无法切换账号"}}}},
     "You can view this PC’s sessions.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"你可以查看这台电脑的会话。"}}}},
     "You can control this PC.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"你可以操作这台电脑。"}}}},
     "You have full control of this PC.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"你可以完全控制这台电脑。"}}}},
@@ -20158,6 +20162,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已达步数上限而停止"
+          }
+        }
+      }
+    },
+    "Sign out of %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出 %@"
+          }
+        }
+      }
+    },
+    "Sign out of %@?" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出 %@？"
+          }
+        }
+      }
+    },
+    "Your other accounts stay signed in." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他账号保持登录。"
           }
         }
       }

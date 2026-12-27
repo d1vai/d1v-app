@@ -12,6 +12,17 @@ final class LocalAgentStoreTests: XCTestCase {
         return (store, daemon)
     }
 
+    /// The stop button says "Stopping…" from the click until the turn has ended.
+    func testInterruptIsStoppingUntilTheSessionLeavesItsTurn() async {
+        let (store, _) = makeStore()
+        await eventually { !store.sessions.isEmpty }
+        guard let running = store.sessions.first(where: { $0.state == .running }) else { return XCTFail("no running session") }
+        store.interrupt(running.id)
+        XCTAssertTrue(store.stoppingSessions.contains(running.id))
+        await eventually { !store.stoppingSessions.contains(running.id) }
+        XCTAssertNotEqual(store.session(running.id)?.state, .running)
+    }
+
     func testHoverPageOpensSynchronouslyWithoutSpeculativeSubscription() async {
         let (store, _) = makeStore()
         await eventually { store.isLoaded("ses_checkout") }

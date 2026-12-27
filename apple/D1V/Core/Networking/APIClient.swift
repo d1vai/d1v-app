@@ -58,7 +58,7 @@ public final class APIClient: @unchecked Sendable {
     private let transport: HTTPTransport
     private let encoder = JSONEncoder()
     private let lock = NSLock()
-    private var unauthorizedHandler: (@Sendable () -> Void)?
+    private var unauthorizedHandler: (@Sendable (String) -> Void)?
     private var reachabilityObserver: (@Sendable (ConnectivityMonitor.RequestOutcome) -> Void)?
 
     public init(baseURL: URL = APIClient.resolvedBaseURL(), transport: HTTPTransport = URLSessionTransport(), tokenBox: TokenBox = TokenBox()) {
@@ -67,8 +67,16 @@ public final class APIClient: @unchecked Sendable {
         self.tokenBox = tokenBox
     }
 
+    /// The same server, with a token of its own: for checking an account without making it the
+    /// current one. A 401 here signs nobody out.
+    public func scoped(token: String) -> APIClient {
+        let client = APIClient(baseURL: baseURL, transport: transport, tokenBox: TokenBox(token))
+        lock.lock(); client.reachabilityObserver = reachabilityObserver; lock.unlock()
+        return client
+    }
+
     /// Called (on an arbitrary thread) when an authenticated request is rejected with 401.
-    public func setUnauthorizedHandler(_ handler: (@Sendable () -> Void)?) {
+    public func setUnauthorizedHandler(_ handler: (@Sendable (_ token: String) -> Void)?) {
         lock.lock(); unauthorizedHandler = handler; lock.unlock()
     }
 
@@ -162,11 +170,10 @@ public final class APIClient: @unchecked Sendable {
     /// Fetches a binary resource with the usual headers (for example an authenticated image).
     public func data(_ path: String, query: [String: String?] = [:], timeout: TimeInterval? = nil) async throws -> Data {
         let request = try makeRequest(.get, path, query: query, timeout: timeout)
-        let hadToken = request.value(forHTTPHeaderField: "Authorization") != nil
         let (data, response) = try await transportSend(request)
         guard (200..<300).contains(response.statusCode) else {
             if response.statusCode == 401 {
-                noteUnauthorized(path: path, hadToken: hadToken)
+                noteUnauthorized(path: path, request: request)
                 throw APIError.unauthorized(message: nil)
             }
             throw APIError.http(status: response.statusCode, message: "")
@@ -276,19 +283,20 @@ public final class APIClient: @unchecked Sendable {
     }
 
     private func perform<T: Decodable>(_ request: URLRequest, path: String) async throws -> T {
-        let hadToken = request.value(forHTTPHeaderField: "Authorization") != nil
         let (data, response) = try await transportSend(request)
         do {
             return try Envelope.decode(T.self, from: data, status: response.statusCode)
         } catch let error as APIError {
-            if error.isUnauthorized { noteUnauthorized(path: path, hadToken: hadToken) }
+            if error.isUnauthorized { noteUnauthorized(path: path, request: request) }
             throw error
         }
     }
 
-    private func noteUnauthorized(path: String, hadToken: Bool) {
-        guard hadToken, !APIClient.isPublicEndpoint(path) else { return }
+    /// Reports the token the rejected request carried, which may no longer be the current one.
+    private func noteUnauthorized(path: String, request: URLRequest) {
+        guard let header = request.value(forHTTPHeaderField: "Authorization"),
+              let token = APIClient.normalizedToken(header), !APIClient.isPublicEndpoint(path) else { return }
         lock.lock(); let handler = unauthorizedHandler; lock.unlock()
-        handler?()
+        handler?(token)
     }
 }

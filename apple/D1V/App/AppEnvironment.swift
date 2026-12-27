@@ -39,6 +39,8 @@ public final class AppEnvironment {
     /// Community lists shared by the grid and its detail screens.
     let communityStore: CommunityStore
     @ObservationIgnored private var lastForegroundRefresh = Date()
+    /// The unfinished part of the last `resetUserState`.
+    @ObservationIgnored private var accountCleanup: Task<Void, Never>?
     #if os(iOS)
     @ObservationIgnored private var remoteComputersStore: RemoteComputers?
 
@@ -201,12 +203,9 @@ public final class AppEnvironment {
         #if DEBUG
         if isDemo { DemoCommerce.install() }
         #endif
-        #if os(iOS)
-        auth.onSignOut = { [weak self] token in
-            guard let computers = self?.remoteComputers else { return }
-            Task { await computers.signOut(token: token) }
+        auth.onLeaveAccount = { [weak self] token in
+            self?.resetUserState(signingOut: token) ?? Task {}
         }
-        #endif
         connectivity.onChange = { [weak self] online in self?.connectivityChanged(online) }
         connectivity.start()
     }
@@ -263,33 +262,52 @@ public final class AppEnvironment {
         }
     }
 
-    /// Clears per-user state after sign-out or session expiry.
-    public func resetUserState() {
+    /// Clears per-user state: sign-out, session expiry and account switch. What can be cleared at
+    /// once is gone on return; the task ends when the daemon and the relay are done too.
+    ///
+    /// - Parameter token: the token the user is leaving, to withdraw this device elsewhere.
+    @discardableResult
+    public func resetUserState(signingOut token: String? = nil) -> Task<Void, Never> {
         membership.reset()
         projectList.reset()
         router.reset()
+        router.shellSheet = nil
         terminal.closeAll()
         communityStore.reset()
+        purchases.reset()
         #if os(iOS)
-        remoteComputersStore?.close()
+        let computers = token == nil ? remoteComputersStore : remoteComputers
+        computers?.close()
         remoteComputersStore = nil
         #endif
         #if os(macOS)
+        NewSessionCenter.shared.forgetAccount()
+        var client: LocalClient?
+        var clearing: Task<Void, Never>?
+        var remote: LocalRemoteControl?
         if let store = localAgentStore {
             // Clear the daemon's default environment before closing the connection. The project
             // itself and the device tag stay, so signing in again reuses the project.
-            let client = store.client
-            let clearing = localAgentAcceptsDefaultEnvironment ? defaultEnvironment.signOut(client: client) : nil
-            // Signing out turns Cloud Computer off and forgets its devices.
-            let remote = localAgentAcceptsDefaultEnvironment && LocalWorkbench.isAvailable ? store.remote : nil
-            Task {
-                await clearing?.value
-                await remote?.signOut()
-                await client.stop()
-            }
+            client = store.client
+            clearing = localAgentAcceptsDefaultEnvironment ? defaultEnvironment.signOut(client: store.client) : nil
+            // Leaving the account turns Cloud Computer off and forgets its devices.
+            remote = localAgentAcceptsDefaultEnvironment && LocalWorkbench.isAvailable ? store.remote : nil
         }
         localAgentStore = nil
         #endif
+        let previous = accountCleanup
+        let cleanup = Task {
+            await previous?.value
+            #if os(macOS)
+            await clearing?.value
+            await remote?.signOut()
+            await client?.stop()
+            #elseif os(iOS)
+            if let token { await computers?.signOut(token: token) }
+            #endif
+        }
+        accountCleanup = cleanup
+        return cleanup
     }
 
     /// After a project was deleted here: when it was a device's default project (possibly this

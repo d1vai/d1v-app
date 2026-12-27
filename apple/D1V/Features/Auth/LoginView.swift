@@ -37,17 +37,24 @@ struct LoginView: View {
                 if !isOnline {
                     InlineBanner("You're offline. Sign-in needs an internet connection.", systemImage: "wifi.slash", tone: .warning)
                 }
+                if !auth.otherAccounts.isEmpty { savedAccounts }
                 actions
                     .requiresOnline(true)
                     .environment(\.cloudAvailability, isOnline ? .available : .offline)
                 #if os(macOS)
-                if LocalWorkbench.isAvailable {
+                if LocalWorkbench.isAvailable, !auth.isAddingAccount {
                     LocalOnlyOffer(isOnline: isOnline) {
                         environment.isLocalOnly = true
                         environment.router.selection = .workbench
                     }
                 }
                 #endif
+                if auth.isAddingAccount, let user = auth.user {
+                    Button("Back to \(user.profileName)") { auth.cancelAddingAccount() }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Color.accentColor)
+                        .keyboardShortcut(.cancelAction)
+                }
                 Text("By continuing you agree to the D1V Terms of Service and Privacy Policy.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -132,6 +139,28 @@ struct LoginView: View {
                     .multilineTextAlignment(.center)
             }
         }
+    }
+
+    /// One click for each account already saved on this device.
+    private var savedAccounts: some View {
+        VStack(spacing: DS.Spacing.s) {
+            ForEach(auth.otherAccounts) { account in
+                Button {
+                    run { await auth.switchAccount(to: account.id) }
+                } label: {
+                    HStack(spacing: DS.Spacing.s) {
+                        UserAvatar(url: account.avatarURL, name: account.name, size: 22)
+                        Text("Continue as \(account.name)")
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .padding(.horizontal, DS.Spacing.l)
+                }
+                .buttonStyle(LoginButtonStyle(kind: .secondary))
+            }
+        }
+        .requiresOnline(true)
+        .environment(\.cloudAvailability, isOnline ? .available : .offline)
     }
 
     private var actions: some View {

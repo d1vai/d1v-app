@@ -220,6 +220,7 @@ struct SettingsWindowContent: View {
                 // No NavigationStack: the Mac settings never push, and a stack lets the content
                 // run up under the window's title bar.
                 SettingsView()
+                    .id(auth.sessionNumber)
             } else {
                 ContentUnavailableView("Sign In to Change Settings", systemImage: "gearshape")
             }

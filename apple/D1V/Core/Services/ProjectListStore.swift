@@ -11,6 +11,7 @@ public final class ProjectListStore {
 
     @ObservationIgnored private let cache: OfflineCache?
     static let cacheKey = "projects"
+    @ObservationIgnored private var generation = 0
 
     /// - Parameter cache: keeps the last list so an offline launch still shows it.
     public init(api: APIClient, cache: OfflineCache? = nil) {
@@ -28,14 +29,18 @@ public final class ProjectListStore {
 
     /// Loads the list. Keeps showing existing data while a refresh is in flight.
     public func load(force: Bool = false) async {
+        let generation = self.generation
         // A cached list is shown at once but still replaced by the server's on first load.
         if !force, state.value != nil, isFresh || cache == nil { return }
         if state.value == nil { state = .loading }
         do {
             let list = try await service.list()
+            // Signed out (or switched account) while the request was in flight.
+            guard generation == self.generation else { return }
             setLoaded(ProjectListStore.sorted(list))
             isFresh = true
         } catch {
+            guard generation == self.generation else { return }
             let apiError = error.asAPIError
             if apiError.isCancelled {
                 if state.value == nil { state = .idle }
@@ -58,6 +63,7 @@ public final class ProjectListStore {
     }
 
     public func reset() {
+        generation += 1
         state = .idle
         isFresh = false
         cache?.remove(key: Self.cacheKey)

@@ -90,6 +90,12 @@ final class NewSessionCenter {
     // MARK: Catalogues
 
     /// Forgets every catalogue, so they are read again (the account's default environment changed).
+    /// The user left the account: its cloud project and models are no longer offered.
+    func forgetAccount() {
+        draft.forgetAccount()
+        invalidateCatalogs()
+    }
+
     func invalidateCatalogs() {
         catalogs = [:]
         catalogRevision += 1

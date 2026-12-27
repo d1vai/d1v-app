@@ -155,6 +155,22 @@ final class NewSessionModel {
     // MARK: Folder
 
     /// Asks the page to switch to `path` the next time it appears (or now, if it is up).
+    /// Drops what was read or picked with the account being left. The folder and the typed
+    /// text belong to this Mac and stay.
+    func forgetAccount() {
+        loadGeneration += 1
+        env = nil
+        environmentChoice = nil
+        choiceBeforeOffline = nil
+        catalog = nil
+        choice = nil
+        pendingMerge = nil
+        startAfterEnvironment = false
+        envProgress = nil
+        error = nil
+        notice = nil
+    }
+
     func request(folder path: String) {
         requestedFolder = path
     }

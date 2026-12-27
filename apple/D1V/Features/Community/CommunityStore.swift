@@ -25,11 +25,14 @@ final class CommunityStore {
     @ObservationIgnored private let service: CommunityService
     @ObservationIgnored private var loadedQuery: [Section: String] = [:]
 
+    @ObservationIgnored private var generation = 0
+
     init(api: APIClient) {
         service = CommunityService(api: api)
     }
 
     func reset() {
+        generation += 1
         posts = .idle
         components = .idle
         skills = .idle
@@ -42,22 +45,30 @@ final class CommunityStore {
         let needle = section == .mine ? "" : query.trimmingCharacters(in: .whitespacesAndNewlines)
         let signature = key == .components ? needle + "\u{1}" + category : needle
         if !force, loadedQuery[key] == signature, hasValue(key) { return }
+        // A result that arrives after `reset()` belongs to the previous account.
+        let generation = self.generation
         do {
             switch key {
             case .posts, .mine:
                 if posts.value == nil { posts = .loading }
-                posts = .loaded(try await service.posts(limit: 60, query: needle))
+                let loaded = try await service.posts(limit: 60, query: needle)
+                guard generation == self.generation else { return }
+                posts = .loaded(loaded)
             case .components:
                 if components.value == nil { components = .loading }
-                components = .loaded(try await service.components(query: needle, category: category))
+                let loaded = try await service.components(query: needle, category: category)
+                guard generation == self.generation else { return }
+                components = .loaded(loaded)
             case .skills:
                 if skills.value == nil { skills = .loading }
-                skills = .loaded(try await service.skills(query: needle))
+                let loaded = try await service.skills(query: needle)
+                guard generation == self.generation else { return }
+                skills = .loaded(loaded)
             }
             loadedQuery[key] = signature
         } catch {
             let apiError = error.asAPIError
-            guard !apiError.isCancelled else { return }
+            guard !apiError.isCancelled, generation == self.generation else { return }
             switch key {
             case .posts, .mine: if posts.value == nil { posts = .failed(apiError) }
             case .components: if components.value == nil { components = .failed(apiError) }

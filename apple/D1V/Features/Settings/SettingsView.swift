@@ -217,7 +217,7 @@ private struct GeneralSettingsView: View {
         }
         .formStyle(.grouped)
         .confirmationDialog("Sign out of D1V?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-            Button("Sign Out", role: .destructive) { auth.signOut() }
+            Button("Sign Out", role: .destructive) { Task { if let id = auth.user?.id { await auth.removeAccount(id) } } }
             Button("Cancel", role: .cancel) {}
         }
     }

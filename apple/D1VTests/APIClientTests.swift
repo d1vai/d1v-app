@@ -77,7 +77,7 @@ final class APIClientTests: XCTestCase {
         let (client, transport) = makeClient()
         let fired = expectation(description: "unauthorized")
         fired.assertForOverFulfill = true
-        client.setUnauthorizedHandler { fired.fulfill() }
+        client.setUnauthorizedHandler { _ in fired.fulfill() }
         transport.status = 401
         transport.body = #"{"detail":"Not authenticated"}"#
 
@@ -100,7 +100,7 @@ final class APIClientTests: XCTestCase {
     func testBusinessCode401AlsoEndsSession() async {
         let (client, transport) = makeClient()
         let fired = expectation(description: "unauthorized")
-        client.setUnauthorizedHandler { fired.fulfill() }
+        client.setUnauthorizedHandler { _ in fired.fulfill() }
         transport.body = #"{"code":401,"msg":"Token expired","data":null}"#
         do {
             let _: [Project] = try await client.get("/api/projects")

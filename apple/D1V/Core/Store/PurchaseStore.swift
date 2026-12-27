@@ -53,6 +53,7 @@ public final class PurchaseStore {
     @ObservationIgnored private let membership: MembershipStore
     @ObservationIgnored private let isSignedIn: @MainActor () -> Bool
     @ObservationIgnored private var isSyncing = false
+    @ObservationIgnored private var generation = 0
     #if !DIRECT_DISTRIBUTION
     @ObservationIgnored private let coordinator: StoreKitCoordinator
     @ObservationIgnored private var products: [String: Product] = [:]
@@ -125,6 +126,7 @@ public final class PurchaseStore {
     }
 
     public func reset() {
+        generation += 1
         activeProductID = nil
         hasLoadedEntitlements = false
         purchasingProductID = nil
@@ -369,7 +371,8 @@ public final class PurchaseStore {
 
     private func loadActiveProductFromOrders() async {
         guard mode == .web else { return }
-        guard let orders = try? await commerce.orders(limit: 20) else { return }
+        let generation = self.generation
+        guard let orders = try? await commerce.orders(limit: 20), generation == self.generation else { return }
         let active = orders.first { !$0.isTopUp && $0.isPaid }
         if let plan = active?.plan, let period = active?.period {
             activeProductID = StoreProductID.subscription(plan: plan, period: period)
