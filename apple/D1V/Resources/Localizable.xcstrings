@@ -8212,6 +8212,16 @@
         }
       }
     },
+    "Dictate and control this Mac by voice. Turn it on in Settings." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用语音听写和控制这台 Mac。在设置中开启。"
+          }
+        }
+      }
+    },
     "Dictate and control this Mac by voice" : {
       "localizations" : {
         "zh-Hans" : {

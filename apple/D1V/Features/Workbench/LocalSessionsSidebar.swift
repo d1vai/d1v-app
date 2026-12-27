@@ -214,23 +214,26 @@ struct LocalSessionsSidebarSections: View {
                 badge: store.activeTaskCount
             ) { router.selection = .tasks },
         ]
-        // Everything said to the agent by voice, in one session.
-        if voice != nil || SystemIntegrationSettings.bool(SystemIntegrationSettings.voiceControl) {
-            items.append(SidebarNavigationItem(
-                id: "voice", title: "Voice Control", systemImage: "mic",
-                help: "What you asked by voice, in one session"
-            ) {
-                if let voice {
-                    LocalSessionActions.select(voice.id, store: store, router: router)
-                } else {
-                    Task {
-                        if let id = await VoiceControlCenter.shared.openVoiceSession(store: store) {
-                            LocalSessionActions.select(id, store: store, router: router)
-                        }
+        // Everything said to the agent by voice, in one session. Listed while voice control is
+        // off too, so that it can be found: the row then opens its switch in Settings.
+        let voiceOn = voice != nil || SystemIntegrationSettings.bool(SystemIntegrationSettings.voiceControl)
+        items.append(SidebarNavigationItem(
+            id: "voice", title: "Voice Control", systemImage: "mic",
+            help: voiceOn ? "What you asked by voice, in one session" : "Dictate and control this Mac by voice. Turn it on in Settings."
+        ) {
+            if let voice {
+                LocalSessionActions.select(voice.id, store: store, router: router)
+            } else if SystemIntegrationSettings.bool(SystemIntegrationSettings.voiceControl) {
+                Task {
+                    if let id = await VoiceControlCenter.shared.openVoiceSession(store: store) {
+                        LocalSessionActions.select(id, store: store, router: router)
                     }
                 }
-            })
-        }
+            } else {
+                SettingsTabRequest.voiceControl()
+                router.open(.settings)
+            }
+        })
         return items
     }
 

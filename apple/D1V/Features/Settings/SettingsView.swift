@@ -164,6 +164,16 @@ enum SettingsTabRequest {
         UserDefaults.standard.set(MacSettingsTabs.Tab.providers.rawValue, forKey: key)
     }
 
+    /// The part of a settings page to scroll to; the page clears it once it has.
+    static let sectionKey = "settings.requestedSection"
+    static let voiceSection = "voice"
+
+    /// Settings > Local Workbench, at Voice Control.
+    static func voiceControl() {
+        UserDefaults.standard.set(MacSettingsTabs.Tab.localWorkbench.rawValue, forKey: key)
+        UserDefaults.standard.set(voiceSection, forKey: sectionKey)
+    }
+
     /// Settings > Cloud Computer.
     static func cloudComputer() {
         UserDefaults.standard.set(MacSettingsTabs.Tab.remote.rawValue, forKey: key)
