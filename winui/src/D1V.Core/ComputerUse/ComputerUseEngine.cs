@@ -424,7 +424,7 @@ public sealed class ComputerUseEngine(IComputerDriver driver, ComputerGrants gra
         }
         var focused = InputTarget(target);
         if (element is not null && focused.Key != element.Key) throw ComputerUseException.Refused("The focus went elsewhere, so nothing was typed.");
-        if (!ComputerRoles.TextRoles.Contains(focused.Node.Role)) throw ComputerUseException.Refused("No editable target. Use a text field ref.");
+        if (!ComputerRoles.TextRoles.Contains(focused.Node.Role)) throw ComputerUseException.Refused($"No editable target: the focus is on a {focused.Node.RoleName}. Use a text field ref.");
         if (text.IndexOfAny(['\r', '\n']) >= 0 && (focused.IsWeb || focused.Node.Role != "AXTextArea"))
             RequireApproval(target, L.T("Typing with Return, which may send"), "return:" + focused.Key);
         var expected = focused.Key;

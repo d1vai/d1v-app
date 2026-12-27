@@ -1002,6 +1002,8 @@ public sealed partial class ShellWindow : Window, IShellContext
     }
 
     /// <summary>The first time Cloud Computer is turned on here: what to do next, by the account row.</summary>
+    private TeachingTip? _cloudHint;
+
     private void ShowCloudHint()
     {
         var remote = _host.Remote;
@@ -1013,6 +1015,7 @@ public sealed partial class ShellWindow : Window, IShellContext
             Target = AccountButton,
             PreferredPlacement = TeachingTipPlacementMode.Top,
         };
+        _cloudHint = tip;
         tip.Closed += (_, _) => Root.Children.Remove(tip);
         Root.Children.Add(tip);
         tip.IsOpen = true;
@@ -1494,6 +1497,8 @@ public sealed partial class ShellWindow : Window, IShellContext
         var covered = view is not null;
         EntryLayer.Visibility = covered ? Visibility.Visible : Visibility.Collapsed;
         SetCoveredByEntry(covered);
+        // The hint names the signed-in account: it does not stay over the sign-in screen.
+        if (covered && _cloudHint is not null) _cloudHint.IsOpen = false;
         // Nothing behind the entry screen can be used, title bar buttons included.
         PanelControls.Visibility = covered ? Visibility.Collapsed : Visibility.Visible;
         TitleAccessories.Visibility = covered ? Visibility.Collapsed : Visibility.Visible;

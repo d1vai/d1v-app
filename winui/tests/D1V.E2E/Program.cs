@@ -306,6 +306,16 @@ public static class Program
             Ui.Click(ui.Find("Background Tasks", ControlType.Button, exact: true));
             ui.Find("sleep 120", timeout: TimeSpan.FromSeconds(20));
         });
+        Do("09b-stop-background", "Ctrl+Shift+. stops the session's background tasks", () =>
+        {
+            // The shortcut acts on the open session; typing stays in the composer.
+            OpenSession(ui);
+            Ui.MouseClick(Composer(ui), right: false);
+            Ui.Chord(Ui.VK_CONTROL, Ui.VK_SHIFT, Ui.VK_OEM_PERIOD);
+            Ui.Click(ui.Find("Background Tasks", ControlType.Button, exact: true));
+            Ui.WaitUntil(() => ui.TryFind("0 running") is not null, TimeSpan.FromSeconds(20), "the task to stop");
+            _backgroundTaskAt = null;
+        });
         Do("10-queued", "a message typed while the agent works is queued (Ctrl+Enter) and offers Send now", () =>
         {
             OpenSession(ui);
@@ -459,6 +469,7 @@ public static class Program
             return;
         }
         Additions(ui, project, model.BaseUrl);
+        ComputerUse(ui, model, project);
         ModelOffline(ui, model);
         Do("25-daemon-killed-mid-turn", "killing d1vd while an answer streams: the app stays up, keeps the streamed text marked as partial, shows the interrupted notice with Retry; the same profile starts again (notice and Retry there too) and Retry completes the turn", () =>
         {
@@ -600,6 +611,145 @@ public static class Program
     private const string OfflineSummary = "Could not connect to the model server";
 
     /// <summary>The parts ported from the Mac after the first round, driven in the same session.</summary>
+    private static void ComputerUse(Ui ui, FakeModelServer model, string project)
+    {
+        const string Setting = "Let agents use apps on this PC";
+        // A name of its own: Notepad restores unsaved tabs, and one of an earlier run must not be this one.
+        var note = Path.Combine(project, $"computer-note-{Environment.ProcessId}.txt");
+
+        void Toggle(bool on)
+        {
+            OpenSettings();
+            var settings = ui.Window(w => Ui.NameOf(w).Contains("Settings", StringComparison.Ordinal), what: "Settings window");
+            _window = settings;
+            Ui.BringToFront(settings);
+            Ui.Click(ui.Find("Integrations", ControlType.ListItem, exact: true, timeout: TimeSpan.FromSeconds(10)));
+            ui.FindScrolled(Setting, settings, TimeSpan.FromSeconds(20));
+            var toggle = Ui.Wait(() => Ui.All(settings).FirstOrDefault(e => Ui.NameOf(e) == Setting && e.TryGetCurrentPattern(TogglePattern.Pattern, out _)),
+                TimeSpan.FromSeconds(10), "the computer use switch");
+            var pattern = (TogglePattern)toggle.GetCurrentPattern(TogglePattern.Pattern);
+            if ((pattern.Current.ToggleState == ToggleState.On) != on) pattern.Toggle();
+            Thread.Sleep(1500);
+        }
+
+        // One tool call by the fake model; returns what the tool answered.
+        string Call(string tool, string arguments, Action? whileRunning = null)
+        {
+            var before = model.Chats.Count;
+            Send(ui, $"call {tool} {arguments}");
+            var clock = Stopwatch.StartNew();
+            var acted = false;
+            while (clock.Elapsed < TimeSpan.FromSeconds(90))
+            {
+                var answered = model.Chats.Skip(before).Select(c => c["messages"]!.AsArray().LastOrDefault())
+                    .FirstOrDefault(last => last?["role"]?.GetValue<string>() == "tool");
+                if (answered is not null)
+                {
+                    Ui.WaitUntil(() => ui.TryFind("Stop (Ctrl+.)", ControlType.Button, exact: true) is null, TimeSpan.FromSeconds(30), "the turn to end");
+                    var output = answered["content"]?.ToString() ?? "";
+                    Console.WriteLine($"   {tool} -> {(output.Length > 400 ? output[..400] : output).Replace("\n", " | ")}");
+                    return output;
+                }
+                if (ui.TryFind("Allow Once", ControlType.Button) is { } allow) Ui.Click(allow);
+                if (!acted && whileRunning is not null) { whileRunning(); acted = true; }
+                Thread.Sleep(500);
+            }
+            throw new TimeoutException($"no result of {tool}");
+        }
+
+        void Expect(string output, string part)
+        {
+            if (!output.Contains(part, StringComparison.Ordinal)) throw new InvalidOperationException($"expected '{part}' in: {output}");
+        }
+
+        Do("40-computer-use", "turned on in Settings, an agent is granted Notepad in D1V's own dialog, reads it and types into it; a terminal is refused; Stop and Esc on the overlay stop it", () =>
+        {
+            // Never a Notepad the user has open.
+            if (Process.GetProcessesByName("notepad").Length > 0) throw new SkipException("Notepad is already running on this PC");
+            File.WriteAllText(note, "before\r\n");
+            var main = _window!;
+            try
+            {
+                Toggle(true);
+                Shot("40a-computer-setting");
+                ((WindowPattern)_window!.GetCurrentPattern(WindowPattern.Pattern)).Close();
+                _window = main;
+                OpenSession(ui);
+                using (Process.Start(new ProcessStartInfo("notepad.exe", $"\"{note}\"") { UseShellExecute = true })) { }
+                Ui.WaitUntil(() => Process.GetProcessesByName("notepad").Any(p => p.MainWindowHandle != IntPtr.Zero), TimeSpan.FromSeconds(20), "Notepad");
+                Thread.Sleep(2000);
+                Ui.BringToFront(_window);
+
+                var granted = Call("computer_request_access", """{"apps":["notepad.exe"],"reason":"E2E check of computer use"}""", () =>
+                {
+                    var allow = ui.Find("Allow", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(30));
+                    Shot("40b-access-dialog");
+                    Thread.Sleep(900);
+                    Ui.Click(allow);
+                });
+                Expect(granted, "granted for this session");
+                Expect(Call("computer_snapshot", """{"app":"notepad.exe","full":true}"""), "before");
+                // Bringing Notepad to the front leaves the keyboard in its text, not in its menu bar.
+                Expect(Call("computer_act", """{"app":"notepad.exe","action":"type","text":"typed by the agent "}"""), "Unconfirmed: sent text");
+                // Typed text is unconfirmed, which pauses a batch: saving is a call of its own.
+                Call("computer_act", """{"app":"notepad.exe","action":"press","keys":"ctrl+s"}""");
+                Ui.WaitUntil(() => File.ReadAllText(note).Contains("typed by the agent", StringComparison.Ordinal), TimeSpan.FromSeconds(10), "the typed text to be saved");
+                // A console of its own, so there is a terminal to refuse (hosted by conhost or Windows Terminal).
+                using (var console = Process.Start(new ProcessStartInfo("conhost.exe", "cmd.exe /k title e2e-terminal") { UseShellExecute = true })!)
+                {
+                    try
+                    {
+                        Thread.Sleep(2000);
+                        Ui.BringToFront(_window);
+                        Expect(Call("computer_request_access", """{"apps":["cmd.exe","conhost.exe","WindowsTerminal.exe"],"reason":"E2E check"}"""), "Terminals are not operated");
+                    }
+                    finally { console.Kill(entireProcessTree: true); }
+                }
+
+                const string waits = """{"app":"notepad.exe","actions":[{"action":"wait","ms":5000},{"action":"wait","ms":5000},{"action":"wait","ms":5000},{"action":"wait","ms":5000},{"action":"wait","ms":5000}]}""";
+                foreach (var how in new[] { "button", "escape" })
+                {
+                    var before = model.Chats.Count;
+                    Send(ui, $"call computer_act {waits}");
+                    Ui.Wait(() =>
+                    {
+                        if (ui.TryFind("Allow Once", ControlType.Button) is { } allow) Ui.Click(allow);
+                        return ui.TryFind("Stop (Esc)", ControlType.Button);
+                    }, TimeSpan.FromSeconds(30), "the overlay");
+                    var stop = ui.Find("Stop (Esc)", ControlType.Button);
+                    Thread.Sleep(1000);
+                    var overlay = ui.Window(w => Ui.NameOf(w) == "Computer Use", what: "the overlay");
+                    Ui.Capture(overlay, Path.Combine(_shots, $"40c-overlay-{how}.png"));
+                    var clock = Stopwatch.StartNew();
+                    if (how == "button") Ui.Click(stop);
+                    else Ui.Keys("escape");
+                    Ui.WaitUntil(() => ui.TryFind("Stop (Esc)", ControlType.Button) is null, TimeSpan.FromSeconds(8), $"the overlay to close after {how}");
+                    Ui.BringToFront(_window);
+                    Ui.WaitUntil(() => ui.TryFind("Stop (Ctrl+.)", ControlType.Button, exact: true) is null, TimeSpan.FromSeconds(10), $"the turn to be interrupted after {how}");
+                    if (clock.Elapsed > TimeSpan.FromSeconds(15)) throw new InvalidOperationException($"{how} took {clock.Elapsed.TotalSeconds:F0} s to stop");
+                }
+                // The saved tab is closed, so Notepad has nothing of this run to restore.
+                Call("computer_act", """{"app":"notepad.exe","action":"press","keys":"ctrl+w"}""");
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine("   computer use: " + e.Message);
+                throw;
+            }
+            finally
+            {
+                // Notepad first: it is in front, and nothing may be typed into it.
+                foreach (var p in Process.GetProcessesByName("notepad")) p.Kill();
+                Thread.Sleep(1000);
+                _window = main;
+                Toggle(false);
+                ((WindowPattern)_window!.GetCurrentPattern(WindowPattern.Pattern)).Close();
+                _window = main;
+                Ui.BringToFront(main);
+            }
+        });
+    }
+
     private static void Additions(Ui ui, string project, string modelUrl)
     {
         Do("27-mcp-allow", "a project's .mcp.json server is used only after its Allow card; the tool then asks and runs", () =>
@@ -998,6 +1148,55 @@ public static class Program
                 if (settings.TryGetCurrentPattern(WindowPattern.Pattern, out var w)) ((WindowPattern)w).Close();
                 Ui.BringToFront(_window!);
             });
+            Do("38-cloud-terminal", "a cloud shell opens against the fake workspace, takes typing, reconnects after the connection drops, and ends", () =>
+            {
+                Ui.BringToFront(_window!);
+                Ui.Click(ui.Find("Avery", ControlType.Button, exact: true));
+                Ui.Click(ui.Find("Terminal", ControlType.MenuItem, timeout: TimeSpan.FromSeconds(10)));
+                Ui.Click(ui.Find("Open a shell in the workspace", ControlType.Button, timeout: TimeSpan.FromSeconds(20)));
+                ui.Find("Connected", timeout: TimeSpan.FromSeconds(30));
+                Thread.Sleep(1000);
+                Ui.Type("hello shell");
+                Ui.Chord(Ui.VK_RETURN);
+                Heard(backend, "shell input: hello shell", 1);
+                Thread.Sleep(800);
+                Shot("38a-shell-output");
+                // The keys went to the terminal and nowhere else: the drop command cuts the socket.
+                Ui.Type("drop");
+                Ui.Chord(Ui.VK_RETURN);
+                Heard(backend, "shell open sh1", 2);
+                ui.Find("Connected", timeout: TimeSpan.FromSeconds(30));
+                Thread.Sleep(800);
+                Ui.Type("after reconnect");
+                Ui.Chord(Ui.VK_RETURN);
+                Heard(backend, "shell input: after reconnect", 1);
+                Thread.Sleep(800);
+                Shot("38b-shell-reconnected");
+                Ui.Click(ui.Find("End session", ControlType.Button, exact: true));
+                ui.Find("Programs still running", timeout: TimeSpan.FromSeconds(10));
+                // The dialog is a popup: its button comes before the page's in the tree.
+                Ui.Click(Ui.All(_window!).First(e => Ui.TypeOf(e) == ControlType.Button && Ui.NameOf(e) == "End session"));
+                Heard(backend, "shell closed sh1", 1);
+                ui.Find("Open a shell in the workspace", ControlType.Button, timeout: TimeSpan.FromSeconds(10));
+            });
+            Do("39-cloud-chat", "a project's chat sends a message, streams the answer, and picks the stream up again after it drops", () =>
+            {
+                Ui.BringToFront(_window!);
+                Ui.Click(ui.Find("Avery", ControlType.Button, exact: true));
+                Ui.Click(ui.Find("Projects", ControlType.MenuItem, timeout: TimeSpan.FromSeconds(10)));
+                var project = backend.Backend.Projects.Select(p => p.Name).FirstOrDefault() ?? throw new InvalidOperationException("the fake account has no project");
+                Ui.Click(ui.Find(project, timeout: TimeSpan.FromSeconds(20)));
+                Ui.Click(ui.Find("Chat", exact: true, timeout: TimeSpan.FromSeconds(20)));
+                ui.Find("Ready", exact: true, timeout: TimeSpan.FromSeconds(30));
+                Ui.TypeInto(ui.Find("Message", ControlType.Edit, exact: true, timeout: TimeSpan.FromSeconds(10)), "hello cloud");
+                Ui.Chord(Ui.VK_RETURN);
+                ui.Find("cloud-done", timeout: TimeSpan.FromSeconds(30));
+                Ui.TypeInto(ui.Find("Message", ControlType.Edit, exact: true), "drop once");
+                Ui.Chord(Ui.VK_RETURN);
+                Heard(backend, "chat stream 2", 1);
+                ui.Find("Cloud answer to drop once cloud-done", timeout: TimeSpan.FromSeconds(30));
+                Shot("39-cloud-chat");
+            });
             Do("23-session-expired", "when the backend revokes the session, the app asks to sign in again", () =>
             {
                 using (var http = new System.Net.Http.HttpClient()) http.GetStringAsync(backend.BaseUrl + "/__test/revoke").GetAwaiter().GetResult();
@@ -1031,6 +1230,9 @@ public static class Program
             StopDaemon(daemon, localHome);
         }
     }
+
+    private static void Heard(FakeAccountServer backend, string line, int times) =>
+        Ui.WaitUntil(() => backend.Cloud.Log.Count(l => l == line) >= times, TimeSpan.FromSeconds(30), $"the fake workspace to see '{line}' {times} time(s)");
 
     /// <summary>Waits until d1vd holds the account's default environment, and fails unless its models are the fake server.</summary>
     private static void ExpectLoopbackModels(string localHome, string modelBaseUrl)

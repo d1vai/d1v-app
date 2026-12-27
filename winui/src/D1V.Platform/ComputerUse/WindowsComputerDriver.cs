@@ -261,8 +261,9 @@ public sealed partial class WindowsComputerDriver : IComputerDriver, IDisposable
         var hwnd = (IntPtr)window;
         if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
         if (SetForegroundWindow(hwnd) && GetForegroundWindow() == hwnd) return true;
-        // Windows lets the process that sent the last input set the foreground window.
-        Send([Key(0x12, false), Key(0x12, true)]);
+        // Windows lets the process that sent the last input set the foreground window. An empty mouse
+        // event counts; a tap of Alt would put the keyboard in the app's menu bar.
+        Send([Mouse(0)]);
         SetForegroundWindow(hwnd);
         return GetForegroundWindow() == hwnd;
     }

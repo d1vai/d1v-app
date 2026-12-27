@@ -21,6 +21,8 @@ public sealed class FakeAccountServer : IDisposable
     private readonly CancellationTokenSource _stop = new();
 
     public DemoAccountBackend Backend { get; } = new();
+    /// <summary>Cloud shells and the project chat.</summary>
+    internal FakeCloud Cloud { get; }
 
     /// <summary>Stands in for the hosted (PAI) models in every project's environment; a closed port unless given.</summary>
     private readonly string _modelBaseUrl;
@@ -30,6 +32,7 @@ public sealed class FakeAccountServer : IDisposable
         _modelBaseUrl = modelBaseUrl ?? "http://127.0.0.1:9/v1";
         _listener = new TcpListener(IPAddress.Loopback, port);
         _listener.Start();
+        Cloud = new FakeCloud(() => BaseUrl, _stop.Token);
         _ = Task.Run(AcceptLoopAsync);
     }
 
@@ -68,6 +71,7 @@ public sealed class FakeAccountServer : IDisposable
                 {
                     "/__test/revoke" => Revoke(),
                     "/__test/calls" => string.Join("\n", Backend.Calls),
+                    "/__test/cloud" => string.Join("\n", Cloud.Log),
                     _ => "unknown",
                 };
                 await WriteAsync(stream, 200, "text/plain", Encoding.UTF8.GetBytes(text));
@@ -103,6 +107,20 @@ public sealed class FakeAccountServer : IDisposable
                 await HoldRelayAsync(stream, key);
                 return;
             }
+            var path = target.Split('?')[0];
+            if (FakeCloud.IsSocket(path) && headers.TryGetValue("Sec-WebSocket-Key", out var socketKey))
+            {
+                headers.TryGetValue("Sec-WebSocket-Protocol", out var protocol);
+                await Cloud.SocketAsync(stream, path, socketKey, protocol);
+                return;
+            }
+            if (Cloud.Rest(parts[0].ToUpperInvariant(), path, body) is { } data)
+            {
+                Console.WriteLine($"{parts[0]} {path} -> 200");
+                await WriteAsync(stream, 200, "application/json", Encoding.UTF8.GetBytes(new JsonObject { ["code"] = 0, ["msg"] = "ok", ["data"] = data }.ToJsonString()));
+                return;
+            }
+            if (path == "/api/user/login") Console.WriteLine($"   login body: {Encoding.UTF8.GetString(body)}"); // demo account and code only
             var request = new AccountHttpRequest(method, new Uri(BaseUrl + target), headers, body.Length == 0 ? null : body, TimeSpan.FromSeconds(30));
             AccountHttpResponse response;
             try { response = await Backend.SendAsync(request); }

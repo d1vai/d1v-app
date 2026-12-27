@@ -338,6 +338,8 @@ public sealed class ConversationTranscriptView : UserControl
 
     private int _settlePasses;
     private bool _settleHard;
+    private DispatcherQueueTimer? _endCheck;
+    private int _endChecks;
 
     /// <summary>
     /// Shows the end, once per frame however often it is asked (deltas, new rows, size changes),
@@ -356,6 +358,7 @@ public sealed class ConversationTranscriptView : UserControl
     {
         _settlePasses = TranscriptLayout.SettlePasses;
         _settleHard |= hard;
+        CheckEndLater();
         if (_scrollQueued) return;
         _scrollQueued = true;
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, SettleAtEnd);
@@ -392,6 +395,34 @@ public sealed class ConversationTranscriptView : UserControl
             }
             else _settlePasses = 0;
         });
+    }
+
+    /// <summary>
+    /// The passes above all run within a frame or two, and the view can still be short of the end: the
+    /// scroller's bottom anchoring held it on a row further up (an approval card, after a turn was
+    /// interrupted or a long session reopened), leaving the notice and Retry out of sight, and it
+    /// ignored repeats of the same target. Looks again a moment later and asks with anchoring off.
+    /// </summary>
+    private void CheckEndLater()
+    {
+        _endChecks = 3;
+        if (_endCheck is null)
+        {
+            _endCheck = DispatcherQueue.CreateTimer();
+            _endCheck.Interval = TimeSpan.FromMilliseconds(300);
+            _endCheck.IsRepeating = false;
+            _endCheck.Tick += (_, _) =>
+            {
+                if (!IsLoaded) return;
+                ApplyFollow(); // anchoring back on after the previous look
+                if (!Model!.Follow.IsFollowing || _userScrolling || _hold is not null || Environment.TickCount64 < _userInputUntil) return;
+                if (!TranscriptLayout.NeedsAnotherPass(Scroller.VerticalOffset, Scroller.ScrollableHeight) || _endChecks <= 0) return;
+                Scroller.VerticalAnchorRatio = double.NaN;
+                Scroller.ChangeView(null, Scroller.ScrollableHeight - (--_endChecks % 2 == 0 ? 0.5 : 0), null, disableAnimation: true);
+                _endCheck!.Start();
+            };
+        }
+        if (!_endCheck.IsRunning) _endCheck.Start();
     }
 
     /// <summary>"Jump to latest": follow again and land at the true end.</summary>
