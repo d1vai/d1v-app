@@ -32,6 +32,7 @@ import kotlinx.coroutines.delay
 @Composable internal fun OpenComputer(c: RemoteController, positions: MutableMap<Pair<String, String>, ScrollAnchor>) {
     var creating by remember(c.computer?.id) { mutableStateOf(false) }
     var access by remember(c.computer?.id) { mutableStateOf(false) }
+    var usage by remember(c.computer?.id) { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 680.dp
         val listWidth = minOf(360.dp, maxWidth * 0.4f)
@@ -45,7 +46,7 @@ import kotlinx.coroutines.delay
                 }
             }
         }
-        val list: @Composable () -> Unit = { Sessions(c, selected.takeIf { wide }, info = { access = true }, create = { creating = true }) }
+        val list: @Composable () -> Unit = { Sessions(c, selected.takeIf { wide }, info = { access = true }, usage = { usage = true }, create = { creating = true }) }
         if (wide) Row(Modifier.fillMaxSize()) {
             Box(Modifier.width(listWidth).fillMaxHeight()) { list() }
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -57,6 +58,7 @@ import kotlinx.coroutines.delay
     }
     if (creating) NewSession(c) { creating = false }
     if (access) AccessSheet(c) { access = false }
+    if (usage) RemoteUsageSheet(c) { usage = false }
 }
 
 /** Under the title while the computer is not connected. */
@@ -85,7 +87,7 @@ import kotlinx.coroutines.delay
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun Sessions(c: RemoteController, highlighted: String?, info: () -> Unit, create: () -> Unit) {
+@Composable private fun Sessions(c: RemoteController, highlighted: String?, info: () -> Unit, usage: () -> Unit, create: () -> Unit) {
     var search by remember(c.computer?.id) { mutableStateOf("") }
     var pulled by remember { mutableStateOf(false) }
     var archiving by remember { mutableStateOf<AgentSession?>(null) }
@@ -94,6 +96,7 @@ import kotlinx.coroutines.delay
     val sections = remember(c.sessions, search, pending) { sessionSections(c.sessions, search, pending) }
     Column(Modifier.fillMaxSize()) {
         TopBar(c.computer?.name.orEmpty(), c::leaveHost) {
+            IconAction(Icons.Outlined.DonutLarge, stringResource(R.string.remote_usage), enabled = c.ready, onClick = usage)
             IconAction(Icons.Outlined.Info, stringResource(R.string.remote_access), enabled = c.grant != null, onClick = info)
             IconAction(Icons.Rounded.Add, stringResource(R.string.remote_new_session), enabled = c.mayCreate, onClick = create)
         }

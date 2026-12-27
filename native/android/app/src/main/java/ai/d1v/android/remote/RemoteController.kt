@@ -361,6 +361,13 @@ internal class RemoteController(private val backend: RemoteBackend) {
         return optional { ModelCatalog.read(conn.call("models.list", obj("cwd" to cwd, "include_agents" to true))) }
     }
 
+    suspend fun providerUsage(): List<ProviderUsage>? {
+        val conn = rpc ?: return null
+        if (!validAccount() || !ready) return null
+        val providers = optional { ProviderUsage.read(conn.call("usage.list")) }
+        return providers.takeIf { rpc === conn && validAccount() && ready }
+    }
+
     fun retrySession() { selected?.let(::openSession) }
     fun older() {
         val id = selected ?: return; val conn = rpc ?: return

@@ -201,4 +201,14 @@
     <plurals name="remote_sum_app"><item quantity="one">used an app</item><item quantity="other">took %d steps in apps</item></plurals>
     <plurals name="remote_sum_tool"><item quantity="one">used a tool</item><item quantity="other">used %d tools</item></plurals>
     <plurals name="remote_failed"><item quantity="one">%d failed</item><item quantity="other">%d failed</item></plurals>
+    <string name="remote_usage">Model usage</string>
+    <string name="remote_usage_unavailable">Could not load model usage</string>
+    <string name="remote_usage_empty">No model usage available</string>
+    <string name="remote_usage_reset">Resets %1$s</string>
+    <string name="remote_usage_stale">Showing the last available figures</string>
+    <string name="remote_usage_ai">Premium requests</string>
+    <string name="remote_usage_credits">Credits</string>
+    <string name="remote_usage_signed_in">Signed in</string>
+    <string name="remote_usage_credits_left">%1$s of %2$s credits left</string>
+    <string name="remote_usage_refresh">Refresh usage</string>
 </resources>

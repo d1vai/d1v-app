@@ -1,12 +1,12 @@
 {
   "notes": {
     "en": [
-      "When an agent on your computer proposes a plan, read it on the phone and start the work or ask for changes.",
-      "The app icon is as large as the ones around it."
+      "Open Model usage on a connected Cloud Computer to see each provider's quota and usage rings.",
+      "See when a limit resets if the provider reports a reset time."
     ],
     "zh-Hans": [
-      "电脑上的智能体写好计划后，可以在手机上查看，直接开始执行或让它修改。",
-      "应用图标不再比其他应用显得大。"
+      "连接云主机后，打开「模型额度」查看各渠道的用量和双圆环。",
+      "渠道提供重置时间时，可查看每项额度何时重置。"
     ]
   }
 }

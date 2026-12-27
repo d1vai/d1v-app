@@ -201,4 +201,14 @@
     <plurals name="remote_sum_app"><item quantity="other">在 App 中操作了 %d 步</item></plurals>
     <plurals name="remote_sum_tool"><item quantity="other">使用了 %d 个工具</item></plurals>
     <plurals name="remote_failed"><item quantity="other">%d 个失败</item></plurals>
+    <string name="remote_usage">模型额度</string>
+    <string name="remote_usage_unavailable">无法读取模型额度</string>
+    <string name="remote_usage_empty">暂无模型额度数据</string>
+    <string name="remote_usage_reset">重置于 %1$s</string>
+    <string name="remote_usage_stale">当前显示上次获取的额度</string>
+    <string name="remote_usage_ai">高级请求</string>
+    <string name="remote_usage_credits">积分</string>
+    <string name="remote_usage_signed_in">已登录</string>
+    <string name="remote_usage_credits_left">剩余 %1$s / %2$s 积分</string>
+    <string name="remote_usage_refresh">刷新额度</string>
 </resources>
