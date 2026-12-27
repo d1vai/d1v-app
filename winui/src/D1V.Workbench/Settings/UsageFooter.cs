@@ -171,9 +171,9 @@ public sealed partial class UsageFooter : UserControl
             : agent.IsSignedIn && agent.Week is { } week ? AgentText.Week(week)
             : AgentText.Detail(agent);
         var text = Ui.Column(1, Ui.Text(agent.Name, D1VTypography.RowTitle, p.Text, D1VTypography.Medium), Caption(detail, p));
-        foreach (var window in agent.Windows)
-            if (UsageText.Reset(window) is { } reset)
-                text.Children.Add(Caption($"{UsageText.Window(window)} · {reset}", p));
+        foreach (var limit in agent.Windows)
+            if (UsageText.Reset(limit) is { } reset)
+                text.Children.Add(Caption($"{UsageText.Window(limit)} · {reset}", p));
         FrameworkElement? trailing = agent.IsSignedIn ? Ui.Icon(Glyph.Check, 13, p.SecondaryText)
             : agent.Windows.Length == 0 ? SignInButton(agent)
             : agent.GroupLines.Length == 0 ? Ui.Text(string.Join(" \u00B7 ", agent.Windows.Select(w => w.Percent)), D1VTypography.RowTitle, p.Text, D1VTypography.Medium)
