@@ -336,7 +336,7 @@ public static class Program
             Ui.WaitUntil(() => ui.Exists("Stop (Ctrl+.)", ControlType.Button), TimeSpan.FromSeconds(20), "the Stop button");
             Thread.Sleep(1500);
             Ui.Click(ui.Find("Stop (Ctrl+.)", ControlType.Button));
-            Ui.WaitUntil(() => !ui.Exists("Stop (Ctrl+.)", ControlType.Button), TimeSpan.FromSeconds(20), "the turn to stop");
+            Ui.WaitUntil(() => TurnOver(ui), TimeSpan.FromSeconds(20), "the turn to stop");
         });
         Do("13-rewound", "Rewind removes the last message and what followed it", () =>
         {
@@ -481,7 +481,7 @@ public static class Program
                 Console.WriteLine($"   waiting {left.TotalSeconds:F0} s for step 09's background task to end");
                 Thread.Sleep(left);
             }
-            Ui.WaitUntil(() => ui.TryFind("Stop (Ctrl+.)", ControlType.Button, exact: true) is null, TimeSpan.FromSeconds(90), "the agent to be idle");
+            Ui.WaitUntil(() => TurnOver(ui), TimeSpan.FromSeconds(90), "the agent to be idle");
             Send(ui, "restart test please");
             ui.Find("Restart answer:", timeout: TimeSpan.FromSeconds(30));
             Thread.Sleep(2500);
@@ -567,7 +567,7 @@ public static class Program
             if (!noUi) Ui.BringToFront(_window!);
             if (!_soakParts.Contains("nostart")) Ui.Keys("ctrl+1");
             Thread.Sleep(1500);
-            if (!noUi) Ui.WaitUntil(() => ui.TryFind("Stop (Ctrl+.)", ControlType.Button, exact: true) is null, TimeSpan.FromSeconds(90), "the previous turn to end");
+            if (!noUi) Ui.WaitUntil(() => TurnOver(ui), TimeSpan.FromSeconds(90), "the previous turn to end");
             var sent = Stopwatch.StartNew();
             if (_soakParts.Contains("stream"))
             {
@@ -604,7 +604,7 @@ public static class Program
             Console.WriteLine($"soak turn {turn} done at {clock.Elapsed.TotalSeconds:F0} s");
         }
         Ui.Keys("ctrl+1");
-        Ui.WaitUntil(() => ui.TryFind("Stop (Ctrl+.)", ControlType.Button, exact: true) is null, TimeSpan.FromSeconds(90), "the last turn to end");
+        Ui.WaitUntil(() => TurnOver(ui), TimeSpan.FromSeconds(90), "the last turn to end");
         Console.WriteLine($"soak finished at {clock.Elapsed.TotalSeconds:F0} s");
     }
 
@@ -645,7 +645,7 @@ public static class Program
                     .FirstOrDefault(last => last?["role"]?.GetValue<string>() == "tool");
                 if (answered is not null)
                 {
-                    Ui.WaitUntil(() => ui.TryFind("Stop (Ctrl+.)", ControlType.Button, exact: true) is null, TimeSpan.FromSeconds(30), "the turn to end");
+                    Ui.WaitUntil(() => TurnOver(ui), TimeSpan.FromSeconds(30), "the turn to end");
                     var output = answered["content"]?.ToString() ?? "";
                     Console.WriteLine($"   {tool} -> {(output.Length > 400 ? output[..400] : output).Replace("\n", " | ")}");
                     return output;
@@ -725,7 +725,7 @@ public static class Program
                     else Ui.Keys("escape");
                     Ui.WaitUntil(() => ui.TryFind("Stop (Esc)", ControlType.Button) is null, TimeSpan.FromSeconds(8), $"the overlay to close after {how}");
                     Ui.BringToFront(_window);
-                    Ui.WaitUntil(() => ui.TryFind("Stop (Ctrl+.)", ControlType.Button, exact: true) is null, TimeSpan.FromSeconds(10), $"the turn to be interrupted after {how}");
+                    Ui.WaitUntil(() => TurnOver(ui), TimeSpan.FromSeconds(10), $"the turn to be interrupted after {how}");
                     if (clock.Elapsed > TimeSpan.FromSeconds(15)) throw new InvalidOperationException($"{how} took {clock.Elapsed.TotalSeconds:F0} s to stop");
                 }
                 // The saved tab is closed, so Notepad has nothing of this run to restore.
@@ -912,7 +912,7 @@ public static class Program
             OpenSession(ui);
             Send(ui, "copy me please");
             ui.Find("You said: copy me please", timeout: TimeSpan.FromSeconds(60));
-            Ui.WaitUntil(() => ui.TryFind("Stop (Ctrl+.)", ControlType.Button, exact: true) is null, TimeSpan.FromSeconds(30), "the turn to end");
+            Ui.WaitUntil(() => TurnOver(ui), TimeSpan.FromSeconds(30), "the turn to end");
             OnSta(System.Windows.Forms.Clipboard.Clear);
             RunCommand(ui, "/copy");
             Ui.WaitUntil(() => ClipboardText().Contains("You said: copy me please", StringComparison.Ordinal), TimeSpan.FromSeconds(10),
@@ -1403,6 +1403,10 @@ public static class Program
         Ui.Click(ui.Find("Other Sign-In Options", timeout: TimeSpan.FromSeconds(30)));
         Ui.Click(ui.Find("Continue with Email", ControlType.Button, timeout: TimeSpan.FromSeconds(10)));
     }
+
+    /// <summary>No turn is running: the composer has neither its Stop button nor the "Stopping…" one.</summary>
+    private static bool TurnOver(Ui ui) =>
+        ui.TryFind("Stop (Ctrl+.)", ControlType.Button, exact: true) is null && ui.TryFind("Stopping", ControlType.Button) is null;
 
     private static bool Do(string name, string proves, Action action, bool closeAfter = false)
     {
