@@ -353,6 +353,12 @@ public sealed class Ui(int processId)
         (l, t, r, b) = (rect.Left, rect.Top, rect.Right, rect.Bottom);
     }
 
+    public static (int X, int Y) CursorSpot()
+    {
+        GetCursor(out var x, out var y);
+        return (x, y);
+    }
+
     public static void GetCursor(out int x, out int y)
     {
         GetCursorPos(out var p);

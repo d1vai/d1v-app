@@ -62,7 +62,9 @@ public static partial class AppServices
 
         // Shell integration
         services.AddSingleton<IUserRegistry, CurrentUserRegistry>();
-        services.AddSingleton<INotificationService>(_ => Notifications);
+        services.AddSingleton<INotificationService>(_ => options.TestPath("D1V_TEST_TOAST_FILE") is { } toasts
+            ? new FileNotificationService(toasts)
+            : Notifications);
         services.AddSingleton<ITaskbarService>(_ => new TaskbarService(n => Loc.Format("Taskbar_NeedsYou", n)));
         services.AddSingleton<IJumpListService>(_ => new ShellJumpListService(identity.LaunchExecutable, identity.IsPackaged ? null : identity.AppUserModelId));
         services.AddSingleton(sp => new ExplorerContextMenu(sp.GetRequiredService<IUserRegistry>(), identity.LaunchExecutable));

@@ -52,7 +52,7 @@ internal sealed partial class AndroidSetupView : UserControl
             _feed.Restart(startingDevice: true);
             return;
         }
-        var key = $"{phase.Step}|{phase.Component}|{phase.Failure?.Error}|{string.Join(',', _feed.Missing.Order())}|{_feed.Supported}|{_wrongFolder}";
+        var key = $"{phase.Step}|{phase.Component}|{phase.Failure?.Error}|{string.Join(',', _feed.Missing.Order())}|{_feed.Supported}|{_wrongFolder}|{_asking}";
         if (key != _built)
         {
             _built = key;
@@ -72,6 +72,8 @@ internal sealed partial class AndroidSetupView : UserControl
         }
     }
 
+    private bool _asking;
+
     private async Task AskAsync(AndroidInstallPlan plan)
     {
         var p = Ui.PaletteOf(this);
@@ -88,7 +90,16 @@ internal sealed partial class AndroidSetupView : UserControl
             PrimaryButtonText = ViewStrings.T("Android_Agree"), CloseButtonText = ViewStrings.T("Common_Cancel"),
             DefaultButton = ContentDialogButton.Close,
         };
-        var result = await UI.ShowDialogAsync(dialog);
+        // The pane behind the license shows no button for the thing already on screen.
+        _asking = true;
+        Apply();
+        ContentDialogResult result;
+        try { result = await UI.ShowDialogAsync(dialog); }
+        finally
+        {
+            _asking = false;
+            Apply();
+        }
         // A plan that was cancelled or replaced meanwhile is not the one agreed to.
         if (!ReferenceEquals(_installer.Phase.Plan, plan)) return;
         if (result == ContentDialogResult.Primary) _installer.Install(plan.Licenses.Select(l => l.Id).ToArray());
@@ -148,11 +159,13 @@ internal sealed partial class AndroidSetupView : UserControl
     {
         switch (phase.Step)
         {
-            case AndroidInstallStep.Preparing or AndroidInstallStep.Ready:
-                // Back from another tab before answering: the licences can be read again.
-                var again = phase.Step == AndroidInstallStep.Ready
-                    ? Ui.Button(ViewStrings.T("Android_ReadLicense"), (_, _) => { _asked = null; Apply(); }) : null;
-                return Ui.Column(8, Ui.Row(8, new ProgressRing { IsActive = true, Width = 16, Height = 16 }, line(ViewStrings.T("Android_Checking"), true, false)), again);
+            case AndroidInstallStep.Preparing:
+                return Ui.Row(8, new ProgressRing { IsActive = true, Width = 16, Height = 16 }, line(ViewStrings.T("Android_Checking"), true, false));
+            case AndroidInstallStep.Ready:
+                // Behind the license dialog, or back from another tab before answering: nothing is
+                // running, so no spinner, only the way back to the license.
+                return _asking ? Ui.Column(0)
+                    : Ui.Button(ViewStrings.T("Android_ReadLicense"), (_, _) => { _asked = null; Apply(); });
             case AndroidInstallStep.Downloading:
                 _progress = new ProgressBar { Maximum = 100 };
                 _amount = line("", true, false);

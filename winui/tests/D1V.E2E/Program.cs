@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Windows.Automation;
+using System.Windows.Automation.Text;
 
 namespace D1V.E2E;
 
@@ -108,6 +109,13 @@ public static class Program
         // Test seam: once this folder exists, the Android pane sees a PC that can run the emulator, has no SDK,
         // and reads Google's catalogs from it (step 41 creates it).
         start.Environment["D1V_TEST_ANDROID"] = Path.Combine(root, "android");
+        // Test seam: toasts are written beside this file and activated through it (an isolated instance
+        // registers none with Windows). Toasts for a session on screen too, so step 48 needs no second window.
+        var toasts = Path.Combine(root, "toast");
+        File.Delete(toasts);
+        File.Delete(toasts + ".shown");
+        start.Environment["D1V_TEST_TOAST_FILE"] = toasts;
+        File.WriteAllText(Path.Combine(appData, "settings.json"), "{\"notifyOnlyWhenInactive\":false}");
         guard.Apply(start);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("D1V did not start");
         var ui = new Ui(process.Id);
@@ -471,7 +479,7 @@ public static class Program
             Soak(ui, _soakTurns);
             return;
         }
-        Additions(ui, project, model.BaseUrl);
+        Additions(ui, project, model.BaseUrl, start.Environment);
         Panels(ui, start.Environment["D1V_TEST_ANDROID"]!, start.Environment["D1V_APP_DATA"]!);
         ComputerUse(ui, model, project);
         ModelOffline(ui, model);
@@ -797,6 +805,9 @@ public static class Program
             Ui.Click(ui.Find("Try again", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(10)));
             ui.Find("Android SDK License", timeout: TimeSpan.FromSeconds(30));
             ui.Find("E2E license text", timeout: TimeSpan.FromSeconds(10));
+            // Nothing behind the license keeps working or offers to show it again.
+            if (ui.TryFind("Read the license") is not null || ui.TryFind("Checking what to download") is not null)
+                throw new InvalidOperationException("the pane still shows the check behind the license");
             Shot("41c-android-license");
             // Cancel is the default button: Enter does not agree.
             Ui.Keys("enter");
@@ -955,7 +966,7 @@ public static class Program
         File.WriteAllText(Path.Combine(folder, "sys-img2-3.xml"), Catalog(Package("system-images;android-35;google_apis;x86_64", "x86_64.zip")));
     }
 
-    private static void Additions(Ui ui, string project, string modelUrl)
+    private static void Additions(Ui ui, string project, string modelUrl, IDictionary<string, string?> env)
     {
         Do("27-mcp-allow", "a project's .mcp.json server is used only after its Allow card; the tool then asks and runs", () =>
         {
@@ -1137,6 +1148,298 @@ public static class Program
             ui.Find("Folder: project", ControlType.Button, timeout: TimeSpan.FromSeconds(10));
             OpenSession(ui);
         });
+
+        Do("45-splitter-keyboard", "Tab reaches the sidebar splitter, arrows resize the sidebar (Shift for bigger steps), Enter resets it, and Tab and Shift+Tab lead on and back out", () =>
+        {
+            OpenSession(ui);
+            // With the side panel open the Tab order goes through it first, and an open terminal keeps
+            // Tab for the shell (F6 leaves it), so the panel is closed for this.
+            var panel = ui.Find("Side panel", ControlType.Button, exact: true);
+            if (panel.TryGetCurrentPattern(TogglePattern.Pattern, out var open) && ((TogglePattern)open).Current.ToggleState == ToggleState.On)
+            {
+                Ui.Click(panel);
+                Thread.Sleep(500);
+            }
+            Ui.MouseClick(Composer(ui), right: false);
+            TabTo("SidebarSplitter", 8);
+            var splitter = AutomationElement.FocusedElement;
+            double At() => splitter.Current.BoundingRectangle.Left;
+            double Moved(string chord)
+            {
+                var before = At();
+                Ui.Keys(chord);
+                Thread.Sleep(300);
+                return At() - before;
+            }
+            var start = At();
+            var small = Moved("right");
+            var big = Moved("shift+right");
+            if (small <= 0 || big < small * 3) throw new InvalidOperationException($"Right moved {small}px and Shift+Right {big}px");
+            if (Math.Abs(Moved("left") + small) > 1) throw new InvalidOperationException("Left did not undo one step");
+            Ui.Keys("enter");
+            Thread.Sleep(300);
+            if (Math.Abs(At() - start) > 1) throw new InvalidOperationException($"Enter did not reset the width ({At()} not {start})");
+            Ui.Keys("shift+tab");
+            Thread.Sleep(300);
+            var back = FocusedName();
+            if (back.StartsWith("Resize", StringComparison.Ordinal)) throw new InvalidOperationException("Shift+Tab stays on the splitter");
+            Ui.Keys("tab");
+            Ui.WaitUntil(() => FocusedId() == "SidebarSplitter", TimeSpan.FromSeconds(3), $"Tab to return to the splitter from '{back}'");
+            Ui.Keys("tab");
+            Ui.WaitUntil(() => FocusedId() == "SidebarToggleButton", TimeSpan.FromSeconds(3), $"Tab to leave the splitter (focus on '{FocusedName()}')");
+            // Shift+Tab goes all the way back to the composer.
+            for (var i = 0; i < 6 && FocusedName() != "Message"; i++) { Ui.Keys("shift+tab"); Thread.Sleep(250); }
+            if (FocusedName() != "Message") throw new InvalidOperationException($"Shift+Tab did not get back to the composer ('{FocusedName()}')");
+        });
+
+        Do("46-copy-inline-code", "a selection dragged over an answer with inline code copies exactly the selected characters, inside, at the end of and after the code, across paragraphs and in Chinese", () =>
+        {
+            Ui.BringToFront(_window!);
+            Ui.Keys("ctrl+n");
+            ui.Find("First message", ControlType.Edit, timeout: TimeSpan.FromSeconds(15));
+            var first = ui.Find("First message", ControlType.Edit);
+            Ui.TypeInto(first, "run `git status` now");
+            Ui.Keys("enter");
+            ui.Find("You said: run", timeout: TimeSpan.FromSeconds(60));
+            Ui.WaitUntil(() => TurnOver(ui), TimeSpan.FromSeconds(30), "the turn to end");
+            var failures = new List<string>();
+            void Expect(string from, string to, string expected)
+            {
+                var actual = DragCopy(ui, from, to);
+                Console.WriteLine($"   copy '{from}'..'{to}' => {Escape(actual)}");
+                if (actual != expected) failures.Add($"'{from}'..'{to}' copied {Escape(actual)}, not {Escape(expected)}");
+            }
+            Expect("run", "git st", "run git st");
+            Expect("run", "git status", "run git status");
+            Expect("run", "git status ", "run git status ");
+            Expect("status", "now", "status now");
+
+            SendLines(ui, "alpha `one`", "", "beta `two`");
+            ui.Find("beta", timeout: TimeSpan.FromSeconds(60));
+            Ui.WaitUntil(() => TurnOver(ui), TimeSpan.FromSeconds(30), "the turn to end");
+            Expect("alpha", "one", "alpha one");
+            Expect("alpha", "two", "alpha one\n\nbeta two");
+
+            Send(ui, "中文 `代码块` 结束 `末尾`");
+            ui.Find("You said: 中文", timeout: TimeSpan.FromSeconds(60));
+            Ui.WaitUntil(() => TurnOver(ui), TimeSpan.FromSeconds(30), "the turn to end");
+            Expect("中文", "代码", "中文 代码");
+            Expect("中文", "代码块", "中文 代码块");
+            Expect("中文", "结束 末尾", "中文 代码块 结束 末尾");
+            if (failures.Count > 0) throw new InvalidOperationException(string.Join("; ", failures));
+            // The selection's own right-click menu copies the same.
+            var dragged = DragCopy(ui, "结束", "末尾");
+            OnSta(System.Windows.Forms.Clipboard.Clear);
+            var spot = Ui.CursorSpot();
+            Ui.MouseClickAt(spot.X - 4, spot.Y, right: true);
+            Ui.Click(ui.Find("Copy", ControlType.MenuItem, exact: true, timeout: TimeSpan.FromSeconds(10)));
+            Ui.WaitUntil(() => ClipboardText() == dragged, TimeSpan.FromSeconds(5), $"the menu's Copy to copy '{dragged}' (it reads '{ClipboardText()}')");
+        });
+
+        Do("47-pasted-text", "a long paste becomes a card whose editor keeps the text on Cancel and writes the edited text to the attached file on Save", () =>
+        {
+            OpenSession(ui);
+            var original = "PASTE-ORIGINAL " + string.Join(" ", Enumerable.Repeat("lorem", 250));
+            OnSta(() => System.Windows.Forms.Clipboard.SetText(original));
+            Ui.MouseClick(Composer(ui), right: false);
+            Ui.Keys("ctrl+a");
+            Ui.Keys("back");
+            Ui.Keys("ctrl+v");
+            var card = ui.Find("Pasted Text.txt", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(20));
+            string Attached() => Directory.EnumerateFiles(env["D1V_LOCAL_HOME"]!, "*.txt", SearchOption.AllDirectories)
+                .Select(f => { try { return File.ReadAllText(f); } catch (IOException) { return ""; } })
+                .FirstOrDefault(t => t.StartsWith("PASTE-", StringComparison.Ordinal)) ?? "";
+            AutomationElement Editor()
+            {
+                Ui.Click(ui.Find("Pasted Text.txt", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(10)));
+                return ui.Find("Pasted Text", ControlType.Edit, exact: true, timeout: TimeSpan.FromSeconds(10));
+            }
+            // The dialog leaves the tree before its closing animation is over; a card clicked then would open
+            // a second editor under the first one's remains.
+            void Closed()
+            {
+                Ui.WaitUntil(() => ui.TryFind("Pasted Text", ControlType.Edit, exact: true) is null, TimeSpan.FromSeconds(10), "the editor to close");
+                Thread.Sleep(800);
+            }
+
+            void Retype(AutomationElement box, string text)
+            {
+                box.SetFocus();
+                Thread.Sleep(200);
+                Ui.Keys("ctrl+a");
+                Ui.Type(text);
+                Thread.Sleep(300);
+            }
+
+            Retype(Editor(), "PASTE-CANCELLED");
+            Ui.Click(ui.Find("Cancel", ControlType.Button, exact: true));
+            Closed();
+            if (ValueOf(Editor()) != original) throw new InvalidOperationException("Cancel changed the pasted text");
+            Retype(ui.Find("Pasted Text", ControlType.Edit, exact: true), "PASTE-EDITED text");
+            Shot("47a-pasted-editor");
+            Ui.Click(ui.Find("Save", ControlType.Button, exact: true));
+            Closed();
+            if (ValueOf(Editor()) != "PASTE-EDITED text") throw new InvalidOperationException($"Save did not keep the edited text (the editor reads '{ValueOf(ui.Find("Pasted Text", ControlType.Edit, exact: true))}', the file '{Attached()}')");
+            Ui.Click(ui.Find("Cancel", ControlType.Button, exact: true));
+            Closed();
+            Ui.WaitUntil(() => Attached() == "PASTE-EDITED text", TimeSpan.FromSeconds(10), $"the attached file to hold the edited text (it reads '{Attached()}')");
+            Ui.Click(ui.Find("Remove Pasted Text.txt", ControlType.Button, exact: true));
+            Ui.WaitUntil(() => ui.TryFind("Pasted Text.txt", ControlType.Button, exact: true) is null, TimeSpan.FromSeconds(10), "the card to go");
+        });
+
+        Do("48-toast-reply", "a reply typed into an approval toast rejects the request with that note; a replayed or plain toast only opens the session (the Windows toast itself is not shown to an isolated instance)", () =>
+        {
+            var toasts = env["D1V_TEST_TOAST_FILE"]!;
+            string[] Shown() { try { return File.ReadAllLines(toasts + ".shown"); } catch (IOException) { return []; } }
+            void Activate(string arguments, string typed) => File.WriteAllLines(toasts, [arguments, typed]);
+            OpenSession(ui);
+            var before = Shown().Length;
+            Send(ui, "call write {\"path\":\"toast.txt\",\"content\":\"x\"}");
+            ui.Find("Allow Once", ControlType.Button, timeout: TimeSpan.FromSeconds(60));
+            Ui.WaitUntil(() => Shown().Skip(before).Any(l => l.StartsWith("action=rejectwithnote;", StringComparison.Ordinal)), TimeSpan.FromSeconds(20), "the approval toast");
+            var reply = Shown().Skip(before).Last(l => l.StartsWith("action=rejectwithnote;", StringComparison.Ordinal));
+            _window!.TryGetCurrentPattern(WindowPattern.Pattern, out var pattern);
+            ((WindowPattern)pattern).SetWindowVisualState(WindowVisualState.Minimized);
+            Activate(reply, "toast reply please");
+            Thread.Sleep(2500);
+            ((WindowPattern)pattern).SetWindowVisualState(WindowVisualState.Normal);
+            Ui.BringToFront(_window!);
+            Ui.WaitUntil(() => ui.TryFind("Allow Once", ControlType.Button) is null, TimeSpan.FromSeconds(30), "the request to be answered");
+            Ui.WaitUntil(() => TurnOver(ui), TimeSpan.FromSeconds(30), "the turn to end");
+            Ui.Click(ui.Find("Rejected, ", ControlType.Button, timeout: TimeSpan.FromSeconds(20)));
+            ui.Find("Note: toast reply please", timeout: TimeSpan.FromSeconds(10));
+            if (File.Exists(Path.Combine(project, "toast.txt"))) throw new InvalidOperationException("the rejected write happened");
+
+            // The same toast again, and a click on its body: both only open the session.
+            foreach (var arguments in new[] { reply, reply.Replace("rejectwithnote", "open").Split(";request=")[0] })
+            {
+                Ui.Keys("ctrl+n");
+                ui.Find("First message", ControlType.Edit, timeout: TimeSpan.FromSeconds(15));
+                Activate(arguments, "");
+                ui.Find("Message", ControlType.Edit, exact: true, timeout: TimeSpan.FromSeconds(20));
+                ui.Find("Rejected, ", ControlType.Button, timeout: TimeSpan.FromSeconds(10));
+            }
+        });
+
+        Do("49-title-search-splitter", "the title bar renames a session (Enter) and Escape leaves it; Ctrl+K filters the sessions and Escape clears it; a double click resets the sidebar's width", () =>
+        {
+            OpenSession(ui);
+            AutomationElement Title() => ui.Find("Session title", ControlType.Edit, timeout: TimeSpan.FromSeconds(10));
+            void Retitle(string text, string key)
+            {
+                Ui.MouseClick(Title(), right: false);
+                Ui.Keys("ctrl+a");
+                Ui.Type(text);
+                Ui.Keys(key);
+                Thread.Sleep(800);
+            }
+            int Rows(string name) => Ui.All(_window!).Count(e => Ui.TypeOf(e) == ControlType.Group && Ui.NameOf(e).Contains(name, StringComparison.Ordinal));
+            var sessions = Rows("E2E check");
+            Retitle("Renamed by hand", "enter");
+            Ui.WaitUntil(() => Rows("Renamed by hand") == 1, TimeSpan.FromSeconds(10), "the sidebar to show the new name");
+            Retitle("Never saved", "escape");
+            if (ValueOf(Title()) != "Renamed by hand" || Rows("Never saved") != 0) throw new InvalidOperationException($"Escape kept '{ValueOf(Title())}'");
+
+            Ui.Keys("ctrl+k");
+            Ui.Type("Renamed by");
+            Ui.WaitUntil(() => Rows("E2E check") == 0 && Rows("Renamed by hand") == 1, TimeSpan.FromSeconds(10), "the search to leave the one match");
+            Ui.Keys("escape");
+            Ui.WaitUntil(() => Rows("E2E check") == sessions - 1, TimeSpan.FromSeconds(10), "Escape to clear the search");
+            Retitle("E2E check", "enter");
+            Ui.WaitUntil(() => Rows("E2E check") == sessions, TimeSpan.FromSeconds(10), "the old name back");
+
+            Ui.MouseClick(Composer(ui), right: false);
+            TabTo("SidebarSplitter", 8);
+            var splitter = AutomationElement.FocusedElement;
+            var start = splitter.Current.BoundingRectangle;
+            Ui.Keys("shift+right");
+            Thread.Sleep(400);
+            var moved = splitter.Current.BoundingRectangle;
+            if (moved.Left <= start.Left) throw new InvalidOperationException("the sidebar did not widen");
+            var (x, y) = ((int)(moved.Left + moved.Width / 2), (int)(moved.Top + moved.Height / 2));
+            Ui.MouseClickAt(x, y, right: false);
+            Ui.MouseClickAt(x, y, right: false);
+            Ui.WaitUntil(() => Math.Abs(splitter.Current.BoundingRectangle.Left - start.Left) <= 1, TimeSpan.FromSeconds(5), "a double click to reset the width");
+        });
+    }
+
+    private static string FocusedId()
+    {
+        try { return AutomationElement.FocusedElement.Current.AutomationId; }
+        catch (Exception e) when (e is ElementNotAvailableException or System.Runtime.InteropServices.COMException) { return ""; }
+    }
+
+    private static void TabTo(string id, int limit)
+    {
+        for (var i = 0; i < limit && FocusedId() != id; i++)
+        {
+            Ui.Keys("tab");
+            Thread.Sleep(250);
+        }
+        if (FocusedId() != id) throw new InvalidOperationException($"Tab did not reach {id} (focus is on '{FocusedName()}')");
+    }
+
+    private static string Escape(string text) => "\"" + text.Replace("\r", "\\r").Replace("\n", "\\n") + "\"";
+
+    /// <summary>Sends a message of several lines (Shift+Enter between them) from the composer.</summary>
+    private static void SendLines(Ui ui, params string[] lines)
+    {
+        Ui.BringToFront(_window!);
+        Ui.MouseClick(Composer(ui), right: false);
+        Ui.Keys("ctrl+a");
+        Ui.Keys("back");
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (i > 0) Ui.Keys("shift+enter");
+            if (lines[i].Length > 0) Ui.Type(lines[i]);
+        }
+        Thread.Sleep(400);
+        Ui.Keys("enter");
+    }
+
+    /// <summary>
+    /// Drags from the left of <paramref name="from"/> to the right of <paramref name="to"/> in the newest
+    /// answer block that has them (the end may be in a later block), presses Ctrl+C and returns the
+    /// clipboard with plain line breaks. The user's own message is skipped: it reads differently.
+    /// </summary>
+    private static string DragCopy(Ui ui, string from, string to)
+    {
+        var blocks = Ui.All(_window!)
+            .Where(e => e.TryGetCurrentPattern(TextPattern.Pattern, out _) && Ui.TypeOf(e) != ControlType.Edit)
+            .Select(e => (Element: e, Text: ((TextPattern)e.GetCurrentPattern(TextPattern.Pattern)).DocumentRange.GetText(-1)))
+            // Not the user's own message, nor the announcer (a point-sized block that reads the answer out).
+            .Where(b => !b.Text.Contains('`') && b.Element.Current.BoundingRectangle.Width > 40 && !b.Element.Current.IsOffscreen)
+            .ToList();
+        var at = blocks.FindLastIndex(b => b.Text.Contains(from, StringComparison.Ordinal));
+        if (at < 0) throw new InvalidOperationException($"no answer text holds '{from}': {string.Join(" | ", blocks.Select(b => b.Text))}");
+        var end = blocks.FindIndex(at, b => b.Text.Contains(to, StringComparison.Ordinal));
+        if (end < 0) throw new InvalidOperationException($"no answer text holds '{to}' after '{from}'");
+        System.Windows.Rect Box(AutomationElement block, string text, bool last)
+        {
+            // XAML's text blocks have no FindText: the range is moved there character by character.
+            var document = ((TextPattern)block.GetCurrentPattern(TextPattern.Pattern)).DocumentRange;
+            var index = document.GetText(-1).IndexOf(text, StringComparison.Ordinal);
+            var range = document.Clone();
+            range.MoveEndpointByRange(TextPatternRangeEndpoint.End, document, TextPatternRangeEndpoint.Start);
+            range.MoveEndpointByUnit(TextPatternRangeEndpoint.End, TextUnit.Character, index + text.Length);
+            range.MoveEndpointByUnit(TextPatternRangeEndpoint.Start, TextUnit.Character, index);
+            if (range.GetText(-1) != text) throw new InvalidOperationException($"the range for '{text}' reads '{range.GetText(-1)}'");
+            var boxes = range.GetBoundingRectangles();
+            if (boxes.Length == 0) throw new InvalidOperationException($"'{text}' has no place on screen");
+            return last ? boxes[^1] : boxes[0];
+        }
+        var a = Box(blocks[at].Element, from, last: false);
+        var z = Box(blocks[end].Element, to, last: true);
+        // A click first: a press on text that is already selected would not start a new selection.
+        Thread.Sleep(700);
+        Ui.MouseClickAt((int)a.Left + 1, (int)(a.Top + a.Height / 2), right: false);
+        // A click elsewhere first, so the press below is never the second half of a double click.
+        Thread.Sleep(700);
+        OnSta(System.Windows.Forms.Clipboard.Clear);
+        Ui.Drag((int)a.Left + 1, (int)(a.Top + a.Height / 2), (int)Math.Ceiling(z.Right) - 1, (int)(z.Top + z.Height / 2));
+        Ui.Keys("ctrl+c");
+        Thread.Sleep(400);
+        return ClipboardText().Replace("\r\n", "\n").Replace('\r', '\n');
     }
 
     /// <summary>Types a built-in command and sends it (the first Enter may only accept the menu's row).</summary>
@@ -1465,6 +1768,25 @@ public static class Program
                     if (!Row(name).Current.IsEnabled) throw new InvalidOperationException($"'{name}' stayed disabled");
                 Ui.Keys("escape");
             });
+            Do("43c-offline-uncached-page", "offline, a cloud page that was never loaded says it needs a connection rather than looking empty, and loads once the connection returns", () =>
+            {
+                const string needs = "This page needs a connection to d1v.ai";
+                Ui.BringToFront(_window!);
+                // The Account page is opened online; Plan & Usage, reached from it, has not been.
+                Ui.Click(ui.Find("Avery", ControlType.Button, exact: true));
+                Ui.Click(ui.Find("Account", ControlType.MenuItem, exact: true, timeout: TimeSpan.FromSeconds(10)));
+                var plan = ui.Find("Plan & Usage", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(20));
+                try
+                {
+                    File.WriteAllText(offline, "");
+                    ui.Find("Offline", ControlType.Text, timeout: TimeSpan.FromSeconds(10), exact: true);
+                    Ui.Click(plan);
+                    ui.Find(needs, timeout: TimeSpan.FromSeconds(10));
+                    Shot("43c-offline-uncached-page");
+                }
+                finally { File.Delete(offline); }
+                Ui.WaitUntil(() => ui.TryFind(needs) is null, TimeSpan.FromSeconds(20), "the page to load once back online");
+            });
             Do("23-session-expired", "when the backend revokes the session, the app asks to sign in again", () =>
             {
                 using (var http = new System.Net.Http.HttpClient()) http.GetStringAsync(backend.BaseUrl + "/__test/revoke").GetAwaiter().GetResult();
@@ -1489,6 +1811,22 @@ public static class Program
                 Ui.Click(ui.Find("Sign Out", ControlType.MenuItem, timeout: TimeSpan.FromSeconds(10)));
                 Ui.Click(ui.Find("Sign Out", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(10)));
                 ui.Find("Sign in to D1V", timeout: TimeSpan.FromSeconds(20));
+            });
+            Do("24b-sign-in-offline", "offline, the sign-in screen says so and its sign-in buttons are off while local use stays available; they return with the connection", () =>
+            {
+                const string notice = "Sign-in needs an internet connection";
+                bool Enabled(string name) => ui.Find(name, ControlType.Button, timeout: TimeSpan.FromSeconds(10)).Current.IsEnabled;
+                Ui.BringToFront(_window!);
+                try
+                {
+                    File.WriteAllText(offline, "");
+                    ui.Find(notice, timeout: TimeSpan.FromSeconds(10));
+                    Ui.WaitUntil(() => !Enabled("Continue with"), TimeSpan.FromSeconds(10), "the sign-in buttons to be disabled");
+                    if (!Enabled("Use Local Workbench Without an Account")) throw new InvalidOperationException("local use is disabled offline");
+                    Shot("24b-sign-in-offline");
+                }
+                finally { File.Delete(offline); }
+                Ui.WaitUntil(() => ui.TryFind(notice) is null && Enabled("Continue with"), TimeSpan.FromSeconds(10), "the sign-in buttons to return");
             });
         }
         finally

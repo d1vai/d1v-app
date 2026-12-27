@@ -164,7 +164,9 @@ public sealed class MarkdownSelection
             var fromStart = segment.SelectionStart is { } start && start.Offset <= segment.ContentStart.Offset + 1;
             var toEnd = segment.SelectionEnd is { } end && end.Offset >= segment.ContentEnd.Offset - 1;
             if (fromStart) builder.Append(prefix);
-            builder.Append(text.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\u2028', '\n'));
+            // A block selected to its end reads with the line break that ends its paragraph; the blocks
+            // are already set apart above.
+            builder.Append(text.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\u2028', '\n').TrimEnd('\n'));
             if (toEnd) builder.Append(GetCopySuffix(segment));
             previousList = isList;
         }
