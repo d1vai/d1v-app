@@ -81,6 +81,7 @@ public static class Strings
         ["Copy"] = "Copy",
         ["Copied"] = "Copied",
         ["CopyCode"] = "Copy code",
+        ["SaveCodeAs"] = "Save as…",
         ["CopyDiff"] = "Copy diff",
         ["CopyLine"] = "Copy line",
         ["SelectAll"] = "Select all",

@@ -7,6 +7,12 @@ using Microsoft.UI.Xaml.Media;
 
 namespace D1V.Controls.Markdown;
 
+/// <summary>A host that can save a code block to a file (it has the window a Save dialog needs).</summary>
+public interface ICodeSaver
+{
+    void SaveCode(string code, string? language);
+}
+
 /// <summary>
 /// A fenced code block: language label and copy button in a header, the code in a monospaced,
 /// syntax-coloured, selectable block that scrolls sideways instead of wrapping.
@@ -74,6 +80,10 @@ public sealed class CodeBlockView : D1VControl
             root.Children.Add(header.At(0));
         }
         root.Children.Add(scroller.At(1));
+        // The text's own menu would otherwise be the system's (only Select All when nothing is selected),
+        // and a menu of the row around it would never be asked.
+        var menu = CodeMenu(text);
+        text.ContextFlyout = menu;
         return new Border
         {
             Child = root,
@@ -81,7 +91,48 @@ public sealed class CodeBlockView : D1VControl
             BorderBrush = p.Divider,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
+            ContextFlyout = menu,
         };
+    }
+
+    private MenuFlyout CodeMenu(RichTextBlock text)
+    {
+        var menu = new MenuFlyout();
+        MenuFlyoutItem Item(string key, string glyph, Action action)
+        {
+            var item = new MenuFlyoutItem { Text = Strings.Get(key), Icon = new FontIcon { Glyph = glyph, FontFamily = D1VTypography.Icons } };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+            return item;
+        }
+        // A selection can run past this block into the rest of the answer.
+        MarkdownSelection? Selection() => UI.Ancestor<MarkdownView>(this)?.Selection;
+        var copy = Item("Copy", Glyph.Copy, () =>
+        {
+            if (Selection()?.CopySelection() != true) UI.CopyText(text.SelectedText);
+        });
+        copy.KeyboardAcceleratorTextOverride = "Ctrl+C";
+        Item("CopyCode", Glyph.Copy, () => UI.CopyText(Code ?? ""));
+        var save = Item("SaveCodeAs", Glyph.Download, () =>
+        {
+            for (DependencyObject? at = this; at is not null; at = VisualTreeHelper.GetParent(at))
+                if (at is ICodeSaver saver) { saver.SaveCode(Code ?? "", CodeLanguage); return; }
+        });
+        var all = Item("SelectAll", "\uE8B3", () =>
+        {
+            if (Selection() is { } selection) selection.SelectAll();
+            else text.SelectAll();
+        });
+        all.KeyboardAcceleratorTextOverride = "Ctrl+A";
+        menu.Opening += (_, _) =>
+        {
+            copy.Visibility = (Selection()?.SelectedText() ?? text.SelectedText).Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            var saves = false;
+            for (DependencyObject? at = this; at is not null && !saves; at = VisualTreeHelper.GetParent(at)) saves = at is ICodeSaver;
+            save.Visibility = saves ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var item in menu.Items.OfType<MenuFlyoutItem>()) item.RequestedTheme = ActualTheme;
+        };
+        return menu;
     }
 
     /// <summary>A selectable, non-wrapping, coloured text block for code (also used by file previews).</summary>

@@ -20,13 +20,51 @@ public static class UI
     /// <summary>
     /// Shows a dialog unless another one is already open in the same XAML root (WinUI allows only one, and
     /// ShowAsync throws otherwise). Returns <see cref="ContentDialogResult.None"/> when it could not be shown.
+    /// A dialog that is still fading out counts as closed: the next one is shown once it has gone and the code
+    /// that awaited it has run. Shown at once, it would lose the keyboard to that code (or to WinUI handing
+    /// focus back) while the person is already typing in it.
     /// </summary>
     public static async Task<ContentDialogResult> ShowDialogAsync(ContentDialog dialog)
     {
-        if (dialog.XamlRoot is { } root && VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Any(p => p.Child is ContentDialog))
+        var root = dialog.XamlRoot;
+        if (!await DialogGoneAsync(root)) return ContentDialogResult.None;
+        if (root is not null && VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Any(p => p.Child is ContentDialog))
             return ContentDialogResult.None;
+        var shown = new ShownDialog(root);
+        dialog.Closing += (_, e) => shown.IsClosing = !e.Cancel;
+        Shown.Add(shown);
         try { return await dialog.ShowAsync(); }
         catch (System.Runtime.InteropServices.COMException) { return ContentDialogResult.None; }
+        finally
+        {
+            Shown.Remove(shown);
+            shown.Gone.SetResult();
+        }
+    }
+
+    /// <summary>
+    /// Waits out a dialog that is closing, and whatever its caller does next. A dialog made from state that the
+    /// last one changes is built after this. False when another dialog is up and stays.
+    /// </summary>
+    public static async Task<bool> DialogGoneAsync(XamlRoot? root)
+    {
+        while (root is not null && Shown.FirstOrDefault(s => root.Equals(s.Root)) is { } other)
+        {
+            if (!other.IsClosing) return false;
+            await other.Gone.Task;
+        }
+        return true;
+    }
+
+    // The dialogs up or fading out, one per XAML root. Used on the UI thread only.
+    private static readonly List<ShownDialog> Shown = [];
+
+    private sealed class ShownDialog(XamlRoot? root)
+    {
+        public XamlRoot? Root { get; } = root;
+        public bool IsClosing { get; set; }
+        // Its continuations are queued, so they run after those of the caller that showed the dialog.
+        public TaskCompletionSource Gone { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     public static TextBlock Text(string text, double size, Brush foreground, Windows.UI.Text.FontWeight? weight = null, bool wrap = false,

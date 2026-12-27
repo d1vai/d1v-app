@@ -91,7 +91,12 @@ public sealed class Ui(int processId)
         {
             try
             {
-                if (probe() is { } found) return found;
+                if (probe() is { } found)
+                {
+                    // Where a slow step's time goes.
+                    if (watch.Elapsed.TotalSeconds >= 3) Console.WriteLine($"   [{DateTime.Now:HH:mm:ss.f}] waited {watch.Elapsed.TotalSeconds:F1} s for {what}");
+                    return found;
+                }
             }
             catch (ElementNotAvailableException) { }
             if (watch.Elapsed > limit) throw new TimeoutException($"Timed out after {limit.TotalSeconds:0} s waiting for {what}");
@@ -496,7 +501,7 @@ public sealed class Ui(int processId)
     [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
-    [DllImport("user32.dll")] private static extern void SwitchToThisWindow(IntPtr hwnd, bool altTab);
+    [DllImport("user32.dll")] public static extern void SwitchToThisWindow(IntPtr hwnd, bool altTab);
     [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out RECT value, int size);

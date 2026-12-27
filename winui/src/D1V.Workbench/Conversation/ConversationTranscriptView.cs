@@ -35,7 +35,7 @@ public sealed class ConversationHost
 /// "Jump to latest" once they scroll up. Content starts under a top inset and is clipped by the
 /// viewer, so nothing shows through under the title bar. Narrator hears each new answer.
 /// </summary>
-public sealed class ConversationTranscriptView : UserControl
+public sealed class ConversationTranscriptView : UserControl, ICodeSaver
 {
     /// <summary>Width of the text column, as on the Mac (the composer's too).</summary>
     public const double ContentWidth = 760;
@@ -859,34 +859,26 @@ public sealed class ConversationTranscriptView : UserControl
         // Selected text keeps its own Copy menu.
         if (source is TextBlock { SelectedText.Length: > 0 } or RichTextBlock { SelectedText.Length: > 0 }) return false;
         var menu = new MenuFlyout();
-        if (UI.Ancestor<CodeBlockView>(source) is { } code)
+        if (element.CopyText is { Length: > 0 } copy) menu.Items.Add(Item(TurnActions.CopyTitle(false), Glyph.Copy, () => UI.CopyText(copy)));
+        var row = element.Row;
+        if (row is UserMessageRow user)
         {
-            menu.Items.Add(Item(ConversationStrings.Get("CopyCode"), Glyph.Copy, () => UI.CopyText(code.Code ?? "")));
-            menu.Items.Add(Item(ConversationStrings.Get("SaveCodeAs"), Glyph.Download, () => SaveCode(code.Code ?? "", code.CodeLanguage)));
+            var a = user.Actions;
+            if (a.ShowsFork) menu.Items.Add(Item(TurnActions.ForkTitle, ForkSymbol.MenuIcon(), () => { if (a.ForkEndSeq is { } end) Fork(end, false); }, a.ForkEnabled));
+            if (a.ShowsRewind) menu.Items.Add(Item(ConversationStrings.Get("RewindEllipsis"), Glyph.Undo, () => ConfirmRewind(user), a.RewindEnabled));
+            if (a.ShowsEdit) menu.Items.Add(Item(UserMessageActionsModel.EditTitle, Glyph.Edit, () => BeginEdit(user.Key), a.EditEnabled));
         }
-        else
+        else if (((row as TurnEndRow)?.Item.Seq ?? row?.AnswerEndSeq) is { } endSeq && !(row?.IsIndented ?? false))
         {
-            if (element.CopyText is { Length: > 0 } copy) menu.Items.Add(Item(TurnActions.CopyTitle(false), Glyph.Copy, () => UI.CopyText(copy)));
-            var row = element.Row;
-            if (row is UserMessageRow user)
+            var end = Model!.Rows.Select(s => s.Row).OfType<TurnEndRow>().FirstOrDefault(r => r.Item.Seq == endSeq);
+            if (row is not TurnEndRow && Model.AnswerText(endSeq) is { Length: > 0 } answer)
+                menu.Items.Add(Item(ConversationStrings.Get("CopyAnswer"), Glyph.Copy, () => UI.CopyText(answer)));
+            if (end?.Actions is { } actions)
             {
-                var a = user.Actions;
-                if (a.ShowsFork) menu.Items.Add(Item(TurnActions.ForkTitle, ForkSymbol.MenuIcon(), () => { if (a.ForkEndSeq is { } end) Fork(end, false); }, a.ForkEnabled));
-                if (a.ShowsRewind) menu.Items.Add(Item(ConversationStrings.Get("RewindEllipsis"), Glyph.Undo, () => ConfirmRewind(user), a.RewindEnabled));
-                if (a.ShowsEdit) menu.Items.Add(Item(UserMessageActionsModel.EditTitle, Glyph.Edit, () => BeginEdit(user.Key), a.EditEnabled));
-            }
-            else if (((row as TurnEndRow)?.Item.Seq ?? row?.AnswerEndSeq) is { } endSeq && !(row?.IsIndented ?? false))
-            {
-                var end = Model!.Rows.Select(s => s.Row).OfType<TurnEndRow>().FirstOrDefault(r => r.Item.Seq == endSeq);
-                if (row is not TurnEndRow && Model.AnswerText(endSeq) is { Length: > 0 } answer)
-                    menu.Items.Add(Item(ConversationStrings.Get("CopyAnswer"), Glyph.Copy, () => UI.CopyText(answer)));
-                if (end?.Actions is { } actions)
-                {
-                    if (actions.ShowsFork) menu.Items.Add(Item(TurnActions.ForkTitle, ForkSymbol.MenuIcon(), () => Fork(endSeq, true), actions.ForkEnabled));
-                    if (actions.ShowsReadAloud)
-                        menu.Items.Add(Item(actions.IsSpeaking ? L.T("Stop reading") : L.T("Read aloud"), actions.IsSpeaking ? Glyph.StopSpeaking : Glyph.Speaker,
-                            () => Model.ToggleReadAloud(endSeq)));
-                }
+                if (actions.ShowsFork) menu.Items.Add(Item(TurnActions.ForkTitle, ForkSymbol.MenuIcon(), () => Fork(endSeq, true), actions.ForkEnabled));
+                if (actions.ShowsReadAloud)
+                    menu.Items.Add(Item(actions.IsSpeaking ? L.T("Stop reading") : L.T("Read aloud"), actions.IsSpeaking ? Glyph.StopSpeaking : Glyph.Speaker,
+                        () => Model.ToggleReadAloud(endSeq)));
             }
         }
         if (menu.Items.Count == 0) return false;
@@ -906,7 +898,7 @@ public sealed class ConversationTranscriptView : UserControl
         return item;
     }
 
-    private async void SaveCode(string code, string? language)
+    public async void SaveCode(string code, string? language)
     {
         try
         {

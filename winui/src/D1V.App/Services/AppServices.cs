@@ -73,7 +73,9 @@ public static partial class AppServices
             ? new PackagedStartupService()
             : new RunKeyStartupService(sp.GetRequiredService<IUserRegistry>(), identity.LaunchExecutable));
         services.AddSingleton(_ => new ShellMessageWindow(Path.Combine(AppContext.BaseDirectory, "Assets", "D1V.ico")));
-        services.AddSingleton<ITrayIconService>(sp => sp.GetRequiredService<ShellMessageWindow>());
+        services.AddSingleton<ITrayIconService>(sp => options.TestPath("D1V_TEST_TRAY_FILE") is { } tray
+            ? new FileTrayIconService(tray)
+            : sp.GetRequiredService<ShellMessageWindow>());
         services.AddSingleton<IGlobalHotkeyService>(sp => sp.GetRequiredService<ShellMessageWindow>());
         services.AddSingleton<IShellLauncher, ShellLauncher>();
 

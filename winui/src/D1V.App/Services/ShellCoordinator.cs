@@ -314,7 +314,12 @@ public sealed class ShellCoordinator
     public void ApplyIntegrations(bool initial = false)
     {
         var settings = _settings.Current;
-        if (App.Current?.Options.TouchesSystem != true) return;
+        if (App.Current?.Options.TouchesSystem != true)
+        {
+            // The test seam's tray is only a file.
+            if (_tray is FileTrayIconService && !_tray.IsVisible) _tray.Show("D1V", TrayMenu);
+            return;
+        }
         // Settings change often (window placement, panel widths); only act when an integration setting did.
         var key = $"{settings.TrayIcon}|{settings.KeepRunningInBackground}|{settings.GlobalHotkeyEnabled}|{settings.GlobalHotkey}|{settings.StartAtLogin}|{settings.ExplorerContextMenu}|{settings.TaskbarBadge}|{settings.TaskbarProgress}";
         if (key == _integrationKey) return;

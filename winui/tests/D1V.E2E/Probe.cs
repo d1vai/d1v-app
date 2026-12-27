@@ -432,6 +432,7 @@ public static class Probe
         Exception? error = null;
         var thread = new Thread(() => { try { action(); } catch (Exception e) { error = e; } });
         thread.SetApartmentState(ApartmentState.STA);
+        thread.IsBackground = true;
         thread.Start();
         thread.Join();
         if (error is not null) throw error;
@@ -504,41 +505,61 @@ public static class DragDropFiles
         var thread = new Thread(() =>
         {
             using var form = new System.Windows.Forms.Form { ShowInTaskbar = false, FormBorderStyle = System.Windows.Forms.FormBorderStyle.None, Size = new Size(40, 40), TopMost = true };
-            Ui.GetCursor(out var startX, out var startY);
             form.StartPosition = System.Windows.Forms.FormStartPosition.Manual;
             form.Location = new Point(Math.Max(0, x - 400), Math.Max(0, y - 200));
+            var pressed = false;
+            // As a real source does it: the drag starts from the source's own mouse-down, which also proves that
+            // the press landed on it. Started without that, OLE never gets the mouse and the drag does not end.
+            form.MouseDown += (_, _) =>
+            {
+                pressed = true;
+                var data = new System.Windows.Forms.DataObject(System.Windows.Forms.DataFormats.FileDrop, paths);
+                var effect = form.DoDragDrop(data, System.Windows.Forms.DragDropEffects.Copy | System.Windows.Forms.DragDropEffects.Link);
+                result = "effect=" + effect;
+                form.Close();
+            };
             form.Shown += (_, _) =>
             {
-                var data = new System.Windows.Forms.DataObject(System.Windows.Forms.DataFormats.FileDrop, paths);
-                // The mouse goes down on the form, moves to the target and lets go, while DoDragDrop runs its loop.
-                var fx = form.Left + 20;
-                var fy = form.Top + 20;
-                Ui.MoveTo(fx, fy);
-                Ui.MouseButton(down: true);
-                var mover = new Thread(() =>
+                var from = form.PointToScreen(new Point(20, 20));
+                // This process is not in front, so TopMost alone leaves the form under the app's window.
+                Ui.SwitchToThisWindow(form.Handle, true);
+                Thread.Sleep(300);
+                new Thread(() =>
                 {
                     Thread.Sleep(300);
+                    Ui.MoveTo(from.X, from.Y);
+                    Thread.Sleep(100);
+                    Ui.MouseButton(down: true);
+                    Thread.Sleep(300);
+                    if (!pressed)
+                    {
+                        Ui.MouseButton(down: false);
+                        result = "the drag source was not clicked";
+                        form.BeginInvoke(form.Close);
+                        return;
+                    }
                     for (var i = 1; i <= 30; i++)
                     {
-                        Ui.MoveTo(fx + (x - fx) * i / 30, fy + (y - fy) * i / 30);
+                        Ui.MoveTo(from.X + (x - from.X) * i / 30, from.Y + (y - from.Y) * i / 30);
                         Thread.Sleep(30);
                     }
                     Thread.Sleep(600);
                     Ui.MoveTo(x + 1, y + 1);
                     Thread.Sleep(300);
                     Ui.MouseButton(down: false);
-                });
-                mover.Start();
-                var effect = form.DoDragDrop(data, System.Windows.Forms.DragDropEffects.Copy | System.Windows.Forms.DragDropEffects.Link);
-                mover.Join();
-                result = "effect=" + effect;
-                form.Close();
+                }) { IsBackground = true }.Start();
             };
             System.Windows.Forms.Application.Run(form);
         });
         thread.SetApartmentState(ApartmentState.STA);
+        thread.IsBackground = true;
         thread.Start();
-        if (!thread.Join(TimeSpan.FromSeconds(30))) return "timed out";
+        if (!thread.Join(TimeSpan.FromSeconds(30)))
+        {
+            Ui.MouseButton(down: false);
+            Ui.Keys("escape");
+            return "timed out";
+        }
         return result;
     }
 }

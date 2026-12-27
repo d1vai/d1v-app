@@ -9,6 +9,7 @@
   <data name="CopyCode" xml:space="preserve"><value>Copy code</value></data>
   <data name="CopyDiff" xml:space="preserve"><value>Copy diff</value></data>
   <data name="CopyLine" xml:space="preserve"><value>Copy line</value></data>
+  <data name="SaveCodeAs" xml:space="preserve"><value>Save as…</value></data>
   <data name="SelectAll" xml:space="preserve"><value>Select all</value></data>
   <data name="ForkFromHere" xml:space="preserve"><value>Fork from here</value></data>
   <data name="ForkDetail" xml:space="preserve"><value>Starts a new session from this point. This one stays as it is.</value></data>

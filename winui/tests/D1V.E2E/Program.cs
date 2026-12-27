@@ -18,7 +18,7 @@ namespace D1V.E2E;
 ///
 ///   D1V.E2E.exe --app D1V.exe --daemon d1vd.exe --root C:\scratch\e2e --shots C:\scratch\e2e\shots
 /// </summary>
-public static class Program
+public static partial class Program
 {
     private sealed record Step(string Name, string Proves, bool Passed, string? Error, string? Shot);
 
@@ -116,11 +116,25 @@ public static class Program
         File.Delete(toasts + ".shown");
         start.Environment["D1V_TEST_TOAST_FILE"] = toasts;
         File.WriteAllText(Path.Combine(appData, "settings.json"), "{\"notifyOnlyWhenInactive\":false}");
+        // Test seam: an isolated instance has no tray icon; its menu and clicks go through this file.
+        var tray = Path.Combine(root, "tray");
+        File.Delete(tray);
+        File.Delete(tray + ".shown");
+        start.Environment["D1V_TEST_TRAY_FILE"] = tray;
         guard.Apply(start);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("D1V did not start");
         var ui = new Ui(process.Id);
         try
         {
+            // --window x,y,width,height: where the app's window goes, for a desktop where part of the screen is
+            // taken (a notification that stays must not be clicked). The app remembers it for its next start.
+            if (Arg("--window", "") is { Length: > 0 } place)
+            {
+                var at = place.Split(',').Select(int.Parse).ToArray();
+                var window = ui.MainWindow(TimeSpan.FromSeconds(60));
+                Thread.Sleep(1000);
+                Ui.SetWindowPos(new IntPtr(window.Current.NativeWindowHandle), IntPtr.Zero, at[0], at[1], at[2], at[3], 0x0004 /* NOZORDER */);
+            }
             Run(ui, model, project, home, start);
             if (keep)
             {
@@ -482,6 +496,7 @@ public static class Program
         Additions(ui, project, model.BaseUrl, start.Environment);
         Panels(ui, start.Environment["D1V_TEST_ANDROID"]!, start.Environment["D1V_APP_DATA"]!);
         ComputerUse(ui, model, project);
+        Walkthrough(ui, project, start.Environment);
         ModelOffline(ui, model);
         Do("25-daemon-killed-mid-turn", "killing d1vd while an answer streams: the app stays up, keeps the streamed text marked as partial, shows the interrupted notice with Retry; the same profile starts again (notice and Retry there too) and Retry completes the turn", () =>
         {
@@ -497,12 +512,16 @@ public static class Program
             Send(ui, "restart test please");
             ui.Find("Restart answer:", timeout: TimeSpan.FromSeconds(30));
             Thread.Sleep(2500);
+            var clock = Stopwatch.StartNew();
+            void Mark(string what) => Console.WriteLine($"   [{DateTime.Now:HH:mm:ss.f}] +{clock.Elapsed.TotalSeconds:F1} s {what}");
             var killed = KillDaemon(start.FileName);
+            Mark("d1vd killed");
             if (killed == 0) throw new InvalidOperationException("no d1vd process of this run was found to kill");
             // The app starts the daemon again and finds the turn orphaned.
             ui.Find(InterruptedNotice, timeout: TimeSpan.FromSeconds(90));
             ui.Find("Retry", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(10));
             ui.Find("Partial answer", timeout: TimeSpan.FromSeconds(10));
+            Mark("interrupted notice, Retry and partial answer shown");
             // The crash came about 30 s after the notice: stay with it a while.
             StaysAlive(pid, TimeSpan.FromSeconds(40));
             ui.Find(InterruptedNotice, timeout: TimeSpan.FromSeconds(5));
@@ -517,6 +536,7 @@ public static class Program
             _relaunched = Process.Start(start) ?? throw new InvalidOperationException("D1V did not start again");
             ui = new Ui(_relaunched.Id);
             _window = ui.MainWindow(TimeSpan.FromSeconds(60));
+            Mark("app started again");
             Ui.BringToFront(_window);
             if (ui.TryFind("Use Local Workbench Without an Account", ControlType.Button) is { } local) Ui.Click(local);
             if (ui.TryFind("Use This Folder", ControlType.Button) is { } folder) Ui.Click(folder);
@@ -524,11 +544,14 @@ public static class Program
             // background-task turn may have died with d1vd too): open the one this turn ran in.
             OpenSessionWith(ui, "You: restart test please");
             ui.Find(InterruptedNotice, timeout: TimeSpan.FromSeconds(60));
+            Mark("interrupted notice shown again");
             StaysAlive(_relaunched.Id, TimeSpan.FromSeconds(40));
             // The interrupted turn's Retry is the last one: an earlier failed turn may still show its own.
             ui.Find("Retry", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(10));
             Ui.Click(Ui.All(_window!).Last(e => Ui.TypeOf(e) == ControlType.Button && Ui.NameOf(e) == "Retry"));
+            Mark("Retry clicked");
             ui.Find("restart-done", timeout: TimeSpan.FromSeconds(90));
+            Mark("turn completed");
             Ui.WaitUntil(() => ui.TryFind(InterruptedNotice) is null, TimeSpan.FromSeconds(20), "the interrupted notice to go after Retry");
             StaysAlive(_relaunched.Id, TimeSpan.FromSeconds(5));
         });
@@ -554,6 +577,7 @@ public static class Program
             OpenSessionWith(ui, "Steps finished: history turn 6");
             if (ui.TryFind("You: history turn 1 steps") is not null) throw new InvalidOperationException("the whole history was read at once");
         });
+        Tray(ui, start.Environment);
     }
 
     /// <summary>
@@ -1254,13 +1278,8 @@ public static class Program
                 Ui.Click(ui.Find("Pasted Text.txt", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(10)));
                 return ui.Find("Pasted Text", ControlType.Edit, exact: true, timeout: TimeSpan.FromSeconds(10));
             }
-            // The dialog leaves the tree before its closing animation is over; a card clicked then would open
-            // a second editor under the first one's remains.
-            void Closed()
-            {
+            void Closed() =>
                 Ui.WaitUntil(() => ui.TryFind("Pasted Text", ControlType.Edit, exact: true) is null, TimeSpan.FromSeconds(10), "the editor to close");
-                Thread.Sleep(800);
-            }
 
             void Retype(AutomationElement box, string text)
             {
@@ -1277,9 +1296,28 @@ public static class Program
             if (ValueOf(Editor()) != original) throw new InvalidOperationException("Cancel changed the pasted text");
             Retype(ui.Find("Pasted Text", ControlType.Edit, exact: true), "PASTE-EDITED text");
             Shot("47a-pasted-editor");
-            Ui.Click(ui.Find("Save", ControlType.Button, exact: true));
-            Closed();
-            if (ValueOf(Editor()) != "PASTE-EDITED text") throw new InvalidOperationException($"Save did not keep the edited text (the editor reads '{ValueOf(ui.Find("Pasted Text", ControlType.Edit, exact: true))}', the file '{Attached()}')");
+            // Save, then the card again at once (the editor still fading out): the next editor shows the saved text.
+            var save = ui.Find("Save", ControlType.Button, exact: true).Current.BoundingRectangle;
+            var reopen = card.Current.BoundingRectangle;
+            Ui.MoveTo((int)(save.Left + save.Width / 2), (int)(save.Top + save.Height / 2));
+            Ui.MouseButton(true);
+            Ui.MouseButton(false);
+            Ui.MoveTo((int)(reopen.Left + reopen.Width / 2), (int)(reopen.Top + reopen.Height / 2));
+            Ui.MouseButton(true);
+            Ui.MouseButton(false);
+            Thread.Sleep(1500);
+            if (ValueOf(ui.Find("Pasted Text", ControlType.Edit, exact: true)) != "PASTE-EDITED text") throw new InvalidOperationException($"Save did not keep the edited text (the editor reads '{ValueOf(ui.Find("Pasted Text", ControlType.Edit, exact: true))}', the file '{Attached()}')");
+            // A click on the card while the editor is still fading out opens it again, and typing goes into it.
+            var cancel = ui.Find("Cancel", ControlType.Button, exact: true).Current.BoundingRectangle;
+            var again = ui.Find("Pasted Text.txt", ControlType.Button, exact: true).Current.BoundingRectangle;
+            Ui.MoveTo((int)(cancel.Left + cancel.Width / 2), (int)(cancel.Top + cancel.Height / 2));
+            Ui.MouseButton(true);
+            Ui.MouseButton(false);
+            Ui.MoveTo((int)(again.Left + again.Width / 2), (int)(again.Top + again.Height / 2));
+            Ui.MouseButton(true);
+            Ui.MouseButton(false);
+            Thread.Sleep(1500);
+            if (FocusedName() != "Pasted Text") throw new InvalidOperationException($"the editor opened while the last one faded has not the keyboard ('{FocusedName()}' has)");
             Ui.Click(ui.Find("Cancel", ControlType.Button, exact: true));
             Closed();
             Ui.WaitUntil(() => Attached() == "PASTE-EDITED text", TimeSpan.FromSeconds(10), $"the attached file to hold the edited text (it reads '{Attached()}')");
@@ -1967,21 +2005,33 @@ public static class Program
     /// <summary>Opens the "E2E check" session whose transcript shows <paramref name="text"/>.</summary>
     private static void OpenSessionWith(Ui ui, string text)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(60);
-        while (DateTime.UtcNow < deadline)
+        var watch = Stopwatch.StartNew();
+        var tried = 0;
+        bool Shows(TimeSpan within)
+        {
+            var until = Stopwatch.StartNew();
+            do
+            {
+                if (ui.TryFind(text) is not null) return true;
+                Thread.Sleep(300);
+            }
+            while (until.Elapsed < within);
+            return false;
+        }
+        void Found() => Console.WriteLine($"   the session with '{text}' showed after {tried} rows, {watch.Elapsed.TotalSeconds:F1} s");
+        while (watch.Elapsed < TimeSpan.FromSeconds(60))
         {
             Ui.BringToFront(_window!);
-            var rows = Ui.All(_window!).Where(e => Ui.TypeOf(e) is var type && type != ControlType.Edit && type != ControlType.TitleBar
-                && type != ControlType.Window && type != ControlType.ToolTip && Ui.NameOf(e).Contains("E2E check", StringComparison.Ordinal)).ToList();
+            // Session rows are Groups. Their titles, tooltips and the window's title carry the same name:
+            // clicking each of those too took minutes with many sessions.
+            var rows = Ui.All(_window!).Where(e => Ui.TypeOf(e) == ControlType.Group && Ui.NameOf(e).Contains("E2E check", StringComparison.Ordinal)).ToList();
+            // The app opens the last session again by itself.
+            if (Shows(TimeSpan.FromSeconds(1))) { Found(); return; }
             foreach (var row in rows)
             {
                 Ui.MouseClick(row, right: false);
-                if (ui.TryFind("Message", ControlType.Edit, exact: true) is null) Thread.Sleep(1500);
-                for (var i = 0; i < 6; i++)
-                {
-                    if (ui.TryFind(text) is not null) return;
-                    Thread.Sleep(500);
-                }
+                tried++;
+                if (Shows(TimeSpan.FromSeconds(3))) { Found(); return; }
             }
             Thread.Sleep(2000);
         }
@@ -2018,7 +2068,8 @@ public static class Program
     {
         // With --only, the setup steps always run (every later step needs the session).
         if (_only is not null && string.CompareOrdinal(name, "05") >= 0 && !_only.Contains(name)) return true;
-        Console.WriteLine($"-- {name}");
+        Console.WriteLine($"-- {name} [{DateTime.Now:HH:mm:ss.f}]");
+        var watch = Stopwatch.StartNew();
         string? error = null;
         string? skipped = null;
         try { action(); }
@@ -2044,7 +2095,7 @@ public static class Program
             try { ((WindowPattern)w).Close(); } catch (Exception) { }
         }
         Steps.Add(new Step(name, proves, error is null, error ?? skipped, shot));
-        Console.WriteLine(error is null ? skipped is null ? "   pass" : "   " + skipped : "   FAIL: " + error);
+        Console.WriteLine((error is null ? skipped is null ? "   pass" : "   " + skipped : "   FAIL: " + error) + $" ({watch.Elapsed.TotalSeconds:F0} s)");
         return error is null;
     }
 

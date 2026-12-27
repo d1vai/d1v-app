@@ -201,7 +201,8 @@ internal sealed class ComposerAttachmentCardViews(ComposerSessionState state, Fr
     /// <summary>Edits a long paste's text before it is sent.</summary>
     private async Task EditAsync(Guid id)
     {
-        if (owner.XamlRoot is not { } root || state.Attachments.FirstOrDefault(a => a.Id == id)?.PastedText is not { } original) return;
+        // The editor closed a moment ago may still be saving: read the text after it.
+        if (owner.XamlRoot is not { } root || !await D1V.Controls.UI.DialogGoneAsync(root) || state.Attachments.FirstOrDefault(a => a.Id == id)?.PastedText is not { } original) return;
         // AcceptsReturn before Text: a single-line box keeps only the first line.
         var box = new TextBox
         {

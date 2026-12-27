@@ -9,6 +9,7 @@
   <data name="CopyCode" xml:space="preserve"><value>复制代码</value></data>
   <data name="CopyDiff" xml:space="preserve"><value>复制差异</value></data>
   <data name="CopyLine" xml:space="preserve"><value>复制此行</value></data>
+  <data name="SaveCodeAs" xml:space="preserve"><value>另存为…</value></data>
   <data name="SelectAll" xml:space="preserve"><value>全选</value></data>
   <data name="ForkFromHere" xml:space="preserve"><value>从这里分叉</value></data>
   <data name="ForkDetail" xml:space="preserve"><value>从这里开始一个新会话，当前会话保持不变。</value></data>
