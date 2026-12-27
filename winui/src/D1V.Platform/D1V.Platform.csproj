@@ -24,6 +24,9 @@
     <!-- Foundation only (app lifecycle, app notifications, badges): no WinUI in this library. -->
     <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="$(D1VWindowsAppSdkVersion)" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />
+    <!-- Voice control: on-device recognition (SAPI) and UI Automation for "click …". -->
+    <PackageReference Include="System.Speech" Version="9.0.0" />
+    <PackageReference Include="Interop.UIAutomationClient" Version="10.19041.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\D1V.Core\D1V.Core.csproj" />
