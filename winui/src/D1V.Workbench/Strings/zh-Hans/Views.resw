@@ -413,4 +413,14 @@
   <data name="Cloud_Hint" xml:space="preserve"><value>在手机或平板上打开 D1V，用 {0} 登录，然后选择 {1}。</value></data>
   <data name="Cloud_Later" xml:space="preserve"><value>稍后</value></data>
   <data name="Cloud_Settings" xml:space="preserve"><value>云电脑设置…</value></data>
+  <data name="Agent_ModelsMissing" xml:space="preserve"><value>拿不到 {0} 的模型列表</value></data>
+  <data name="Agent_SignInToList" xml:space="preserve"><value>重新登录后即可列出模型。</value></data>
+  <data name="Agent_UseDefaultModel" xml:space="preserve"><value>使用默认模型</value></data>
+  <data name="ComposerPastedBadge" xml:space="preserve"><value>已粘贴</value></data>
+  <data name="ComposerPastedTitle" xml:space="preserve"><value>粘贴的文本</value></data>
+  <data name="ComposerEditPasted" xml:space="preserve"><value>编辑粘贴的文本</value></data>
+  <data name="ComposerFile" xml:space="preserve"><value>文件</value></data>
+  <data name="ComposerRemoveNamed" xml:space="preserve"><value>移除 {0}</value></data>
+  <data name="ComposerPreviousImage" xml:space="preserve"><value>上一张图片</value></data>
+  <data name="ComposerNextImage" xml:space="preserve"><value>下一张图片</value></data>
 </root>

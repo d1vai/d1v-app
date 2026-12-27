@@ -1,3 +1,4 @@
+using D1V.Core.Agents;
 using D1V.Core.Composer;
 using D1V.Core.Environments;
 using D1V.Core.Json;
@@ -14,6 +15,25 @@ namespace D1V.Workbench.Tests;
 /// <summary>The model picker's columns, search and keys.</summary>
 public sealed class ModelPickerStateTests
 {
+    [Fact]
+    public void ANewerCatalogueKeepsTheSearchThePickedProviderAndTheHighlight()
+    {
+        static LocalModelsListResult Read(string models) => Wire.Decode<LocalModelsListResult>(
+            """{"providers":[{"id":"agent:codex","name":"Codex","kind":"agent","available":true,"protocol":"chat","models":[""" + models + "]}]}");
+        var state = new ModelPickerState(Read("""{"id":"default"}"""), "agent:codex", "default", signedOut: LocalAgentUsage.IsUnlisted);
+        Assert.Equal(ModelPickerPane.SignIn, state.Pane);
+
+        state.Replace(Read("""{"id":"default"},{"id":"gpt"}"""));
+
+        Assert.Equal(ModelPickerPane.Models, state.Pane);
+        Assert.Equal("agent:codex", state.ScopeProvider?.Id);
+        Assert.Equal(2, state.Results.Count);
+        state.SetQuery("gpt");
+        state.Replace(Read("""{"id":"gpt-mini"},{"id":"gpt"}"""));
+        Assert.Equal("gpt", state.Query);
+        Assert.Equal("gpt", state.Selected?.Model.Id);
+    }
+
     private static LocalModelInfo Model(string id) => new(id, id.ToUpperInvariant(), false, true);
 
     private static LocalModelProvider Provider(string? id, string name, bool available = true, params string[] models) => new()

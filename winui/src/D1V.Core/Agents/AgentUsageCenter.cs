@@ -111,7 +111,7 @@ public sealed class AgentUsageCenter
     private void FinishIfSignedIn()
     {
         if (Login is not { } login || Providers.FirstOrDefault(p => p.Id == login.Id()) is not { } agent) return;
-        var finished = Terminal is { HasExited: true, ExitCode: 0 } && agent.IsSignedIn;
+        var finished = Terminal is { HasExited: true, ExitCode: 0 } && (agent.IsSignedIn || agent.Windows.Length > 0);
         if (finished || (_endsWithUsage && agent.Windows.Length > 0)) EndSignIn();
     }
 

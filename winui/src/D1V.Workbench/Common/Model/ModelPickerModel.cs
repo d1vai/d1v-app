@@ -42,7 +42,7 @@ public sealed record ModelPickerEntry(LocalModelProvider Provider, LocalModelInf
 /// </summary>
 public sealed class ModelPickerState
 {
-    private readonly LocalModelsListResult? _catalog;
+    private LocalModelsListResult? _catalog;
     private readonly string? _providerId;
     private readonly string? _modelId;
     private readonly bool _online;
@@ -138,6 +138,17 @@ public sealed class ModelPickerState
         Filter();
         var kept = at is null ? -1 : _results.FindIndex(e => e.Provider.Id == at.Provider.Id && e.Model.Id == at.Model.Id);
         Cursor = kept >= 0 ? kept : FirstEnabled();
+    }
+
+    /// <summary>A newer catalogue arrived while the picker is open: the search, the picked provider and the highlighted model stay.</summary>
+    public void Replace(LocalModelsListResult catalog)
+    {
+        var scope = ScopeProvider?.Key;
+        _catalog = catalog;
+        var at = scope is null ? -1 : Providers.ToList().FindIndex(p => p.Key == scope);
+        Scope = at >= 0 ? at : null;
+        // The old highlight indexes the old results, which Reload reads before it filters again.
+        Reload();
     }
 
     public void ShowAnyway(LocalModelProvider provider)

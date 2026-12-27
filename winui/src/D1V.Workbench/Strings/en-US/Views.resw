@@ -413,4 +413,14 @@ This file runs a program or follows a link when it is opened. It was written in 
   <data name="Cloud_Hint" xml:space="preserve"><value>Open D1V on your phone or tablet, sign in with {0} and choose {1}.</value></data>
   <data name="Cloud_Later" xml:space="preserve"><value>Not Now</value></data>
   <data name="Cloud_Settings" xml:space="preserve"><value>Cloud Computer Settings…</value></data>
+  <data name="Agent_ModelsMissing" xml:space="preserve"><value>Couldn’t get the {0} models</value></data>
+  <data name="Agent_SignInToList" xml:space="preserve"><value>Sign in again to list them.</value></data>
+  <data name="Agent_UseDefaultModel" xml:space="preserve"><value>Use its default model</value></data>
+  <data name="ComposerPastedBadge" xml:space="preserve"><value>PASTED</value></data>
+  <data name="ComposerPastedTitle" xml:space="preserve"><value>Pasted Text</value></data>
+  <data name="ComposerEditPasted" xml:space="preserve"><value>Edit Pasted Text</value></data>
+  <data name="ComposerFile" xml:space="preserve"><value>File</value></data>
+  <data name="ComposerRemoveNamed" xml:space="preserve"><value>Remove {0}</value></data>
+  <data name="ComposerPreviousImage" xml:space="preserve"><value>Previous Image</value></data>
+  <data name="ComposerNextImage" xml:space="preserve"><value>Next Image</value></data>
 </root>

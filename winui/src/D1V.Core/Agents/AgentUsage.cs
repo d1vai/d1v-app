@@ -98,16 +98,23 @@ public sealed partial record LocalAgentUsage(JsonElement Data) : IWire<LocalAgen
 
     /// <summary>
     /// The agent behind a model provider when its models cannot be used until the user signs in: it
-    /// says so, or its login was refused and all it lists is a default.
+    /// says so, or its login was refused and all it lists is a default. So too when Codex listed no
+    /// models of the account, whatever its usage says: an old login can still read the limits.
     /// </summary>
     public static Provider? SignedOut(LocalModelProvider provider, IReadOnlyList<Provider> agents)
     {
         if (provider.Kind != LocalProviderKind.Agent) return null;
         var agent = agents.FirstOrDefault(a => "agent:" + a.Id == provider.Id);
-        if (agent is null || agent.Windows.Length > 0) return null;
-        var onlyDefault = provider.Models.All(m => m.Id == "default");
-        return agent.RequiresSignIn || (agent.Status == "denied" && onlyDefault) ? agent : null;
+        if (agent is null) return null;
+        if (IsUnlisted(provider)) return agent;
+        if (agent.Windows.Length > 0) return null;
+        return agent.RequiresSignIn || (agent.Status == "denied" && OnlyDefault(provider)) ? agent : null;
     }
+
+    /// <summary>Codex always lists its account's models when its login works, so a default alone means they could not be read.</summary>
+    public static bool IsUnlisted(LocalModelProvider provider) => provider.Id == "agent:codex" && OnlyDefault(provider);
+
+    private static bool OnlyDefault(LocalModelProvider provider) => provider.Models.All(m => m.Id == "default");
 
     public static LocalAgentUsage Read(JsonElement e) => new(e.Clone());
     public void Write(Utf8JsonWriter w) => Data.WriteTo(w);

@@ -57,6 +57,28 @@ public class AgentUsageTests
     }
 
     [Fact]
+    public void CodexListingNoModelsAsksForANewSignInWhateverItsUsageSays()
+    {
+        var catalog = Wire.Decode<LocalModelsListResult>("""{"providers":[{"id":"agent:codex","name":"Codex","kind":"agent","available":true,"protocol":"chat","models":[{"id":"default"}]},{"id":"agent:codex","name":"Codex","kind":"agent","available":true,"protocol":"chat","models":[{"id":"default"},{"id":"gpt"}]},{"id":"agent:claude","name":"Claude Code","kind":"agent","available":true,"protocol":"chat","models":[{"id":"default"}]}]}""");
+        var bare = catalog.Providers[0];
+        var full = catalog.Providers[1];
+        var claude = catalog.Providers[2];
+        Assert.True(LocalAgentUsage.IsUnlisted(bare));
+        Assert.False(LocalAgentUsage.IsUnlisted(full));
+        Assert.False(LocalAgentUsage.IsUnlisted(claude));
+        foreach (var status in new[] { "ok", "signed_in", "unavailable", "rate_limited" })
+        {
+            Assert.NotNull(LocalAgentUsage.SignedOut(bare, [Agent("codex", status)]));
+            Assert.Null(LocalAgentUsage.SignedOut(full, [Agent("codex", status)]));
+        }
+        var limited = Agent("codex", "ok") with { Windows = [new LocalAgentUsage.Window("5h", 10)] };
+        Assert.NotNull(LocalAgentUsage.SignedOut(bare, [limited]));
+        Assert.Null(LocalAgentUsage.SignedOut(full, [limited]));
+        // Not before the agents are read.
+        Assert.Null(LocalAgentUsage.SignedOut(bare, []));
+    }
+
+    [Fact]
     public void EveryAgentOfTheDaemonHasASignInAndAnInstaller()
     {
         foreach (var id in new[] { "codex", "claude", "copilot", "opencode", "codebuddy", "antigravity", "dsh", "mcode", "zcode" })

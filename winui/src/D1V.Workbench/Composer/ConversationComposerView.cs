@@ -67,8 +67,9 @@ public sealed class ConversationComposerView : UserControl
     private readonly FontIcon _noticeIcon = new() { FontFamily = D1VTypography.Icons, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
     private readonly HyperlinkButton _statusAction = new() { Padding = new Thickness(8, 2, 8, 2), FontSize = D1VTypography.Caption };
     private readonly Button _dismiss;
-    private readonly StackPanel _attachments = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+    private readonly StackPanel _attachments = new() { Orientation = Orientation.Horizontal, Spacing = 10, Padding = new Thickness(0, 0, 0, 4) };
     private readonly ScrollViewer _attachmentsScroller;
+    private readonly ComposerAttachmentCardViews _cards;
     private readonly StackPanel _hint = new() { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
     private string _hintKey = "";
     private readonly Grid _options = new() { ColumnSpacing = 4, Margin = new Thickness(0, 4, 0, 0) };
@@ -174,6 +175,7 @@ public sealed class ConversationComposerView : UserControl
         Add(row, _sendHost, 3);
         _attach.VerticalAlignment = _stop.VerticalAlignment = VerticalAlignment.Bottom;
 
+        _cards = new ComposerAttachmentCardViews(_state, this, FocusField);
         var inner = new StackPanel { Spacing = 0 };
         _attachmentsScroller = new ScrollViewer
         {
@@ -591,42 +593,9 @@ public sealed class ConversationComposerView : UserControl
     private void ApplyAttachments(D1VPalette p)
     {
         _attachments.Children.Clear();
-        foreach (var attachment in _state.Attachments)
-        {
-            var name = attachment.PastedText is { } pasted ? FirstLine(pasted) : attachment.Name;
-            var label = attachment.Status switch
-            {
-                ComposerAttachmentStatus.Preparing => name + " · " + ConversationStrings.Get("Preparing"),
-                ComposerAttachmentStatus.Failed => name + " · " + attachment.FailureMessage,
-                _ => name,
-            };
-            var glyph = attachment.Kind == LocalAttachmentKind.Image ? Glyph.Picture : attachment.PastedText is not null ? Glyph.Page : Glyph.Document;
-            var remove = IconButton(Glyph.Close, ConversationStrings.Get("RemoveAttachment"), 24);
-            var id = attachment.Id;
-            remove.Click += (_, _) => _state.RemoveAttachment(id);
-            var text = UI.Text(label, D1VTypography.Caption, attachment.IsFailed ? p.Failure : p.Text);
-            text.MaxWidth = 220;
-            text.TextTrimming = TextTrimming.CharacterEllipsis;
-            var chip = new Border
-            {
-                Child = UI.Row(6, UI.Icon(glyph, 12, p.SecondaryText), text, remove),
-                Padding = new Thickness(8, 2, 2, 2),
-                CornerRadius = new CornerRadius(8),
-                Background = p.Fill,
-                BorderBrush = attachment.IsFailed ? p.Failure : p.Divider,
-                BorderThickness = new Thickness(1),
-            };
-            if (attachment.PastedText is { } full) ToolTipService.SetToolTip(chip, full.Length > 600 ? full[..600] + "…" : full);
-            AutomationProperties.SetName(chip, label);
-            _attachments.Children.Add(chip);
-        }
+        foreach (var attachment in _state.Attachments) _attachments.Children.Add(_cards.Create(attachment, p));
+        _cards.Forget(_state.Attachments);
         _attachmentsScroller.Visibility = _state.Attachments.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private static string FirstLine(string text)
-    {
-        var line = text.TrimStart().Split('\n')[0].Trim();
-        return line.Length > 40 ? line[..40] + "…" : line;
     }
 
     // MARK: Menu
@@ -881,7 +850,7 @@ public sealed class ConversationComposerView : UserControl
             if (state.Session?.Id != session.Id) return;
             state.PickModel(m, pr);
             FocusField();
-        }, agents: AgentUsageCenter.For(_store), load: Read).ShowAt(_model);
+        }, agents: AgentUsageCenter.For(_store), load: Read, reload: () => _store.LoadCatalogAsync(session.Cwd, force: true)).ShowAt(_model);
     }
 
     /// <summary>The model's name and the picker need the folder's catalogue.</summary>

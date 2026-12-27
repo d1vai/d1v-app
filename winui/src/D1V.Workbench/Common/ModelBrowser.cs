@@ -23,9 +23,10 @@ internal static class ModelBrowser
 
     /// <param name="catalog">Null while the catalogue is not there.</param>
     /// <param name="isOnline">Offline, D1V's own models cannot answer.</param>
+    /// <param name="reload">Reads the catalogue anew: asked on opening when Codex's models did not come.</param>
     public static Flyout Create(LocalModelsListResult? catalog, string? providerId, string? modelId,
         Action<LocalModelInfo, LocalModelProvider> pick, string? hostedNote = null, AgentUsageCenter? agents = null, bool isOnline = true,
-        Action? addProvider = null, Func<Task<LocalModelsListResult?>>? load = null)
+        Action? addProvider = null, Func<Task<LocalModelsListResult?>>? load = null, Func<Task<LocalModelsListResult?>>? reload = null)
     {
         addProvider ??= agents?.ShowSettings;
         var failed = false;
@@ -83,11 +84,25 @@ internal static class ModelBrowser
             view.Opened();
         }
 
+        // Also ask again for a list that did not come, say after a sign-in elsewhere. A read that
+        // fails keeps the list there is.
+        async Task Reload()
+        {
+            if (reload is null || catalog?.Providers.Any(LocalAgentUsage.IsUnlisted) != true) return;
+            LocalModelsListResult? fresh = null;
+            try { fresh = await reload(); }
+            catch (Exception) { }
+            if (fresh is null) return;
+            catalog = fresh;
+            view?.Replace(fresh);
+        }
+
         flyout.Opening += (_, _) => Build();
         flyout.Opened += (_, _) =>
         {
             view?.Opened();
             if (catalog is null) _ = Load();
+            else _ = Reload();
             if (agents is null) return;
             agents.Changed += changed;
             _ = agents.RefreshIfOlderAsync(TimeSpan.FromSeconds(10));
@@ -248,6 +263,17 @@ internal static class ModelBrowser
             Show();
         }
 
+        /// <summary>A newer catalogue: the providers may be others.</summary>
+        public void Replace(LocalModelsListResult catalog)
+        {
+            _state.Replace(catalog);
+            _providers.Children.Clear();
+            _providerButtons.Clear();
+            BuildProviders();
+            _shown = "";
+            Show();
+        }
+
         private void Show()
         {
             for (var i = 0; i < _providerButtons.Count; i++)
@@ -306,15 +332,18 @@ internal static class ModelBrowser
         // In place of models that could not be used.
         private FrameworkElement SignIn(LocalAgentUsage.Provider agent, LocalModelProvider provider)
         {
+            // Signed in as far as its usage goes, yet its models did not come: offer a fresh login.
+            var again = !agent.RequiresSignIn && LocalAgentUsage.IsUnlisted(provider);
             var mark = AgentIcon.Create(agent.Id, 30);
             mark.HorizontalAlignment = HorizontalAlignment.Center;
             var column = Ui.Column(8, mark,
-                Centered(ViewStrings.TF("Agent_SignInToUse", agent.Name), D1VTypography.RowTitle, _p.Text),
-                Centered(ViewStrings.T("Agent_ModelsAfter"), D1VTypography.Caption, _p.SecondaryText));
+                Centered(ViewStrings.TF(again ? "Agent_ModelsMissing" : "Agent_SignInToUse", agent.Name), D1VTypography.RowTitle, _p.Text),
+                Centered(ViewStrings.T(again ? "Agent_SignInToList" : "Agent_ModelsAfter"), D1VTypography.Caption, _p.SecondaryText));
             column.VerticalAlignment = VerticalAlignment.Center;
             if (AgentLogins.Parse(agent.Id) is { } login)
             {
-                var button = Ui.Button(AgentText.SignInTitle(agent), (_, _) =>
+                var title = again && agent.IsInstalled ? ViewStrings.T("Agent_SignInAgain") : AgentText.SignInTitle(agent);
+                var button = Ui.Button(title, (_, _) =>
                 {
                     _flyout.Hide();
                     _agents!.SignInFromElsewhere(login, installing: !agent.IsInstalled);
@@ -323,7 +352,7 @@ internal static class ModelBrowser
                 column.Children.Add(button);
             }
             // It may have a key D1V does not know about.
-            var anyway = new HyperlinkButton { Content = ViewStrings.T("Agent_ShowModels"), HorizontalAlignment = HorizontalAlignment.Center, FontSize = D1VTypography.Caption };
+            var anyway = new HyperlinkButton { Content = ViewStrings.T(again ? "Agent_UseDefaultModel" : "Agent_ShowModels"), HorizontalAlignment = HorizontalAlignment.Center, FontSize = D1VTypography.Caption };
             anyway.Click += (_, _) => { _state.ShowAnyway(provider); Show(); _search.Focus(FocusState.Programmatic); };
             column.Children.Add(anyway);
             return column;
