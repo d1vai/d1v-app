@@ -407,6 +407,8 @@ public sealed partial class SettingsWindow : Window
             });
         });
 
+        var helloNote = StatusNote();
+
         return Group(
             Card("Explorer_Title", identity.IsPackaged ? "Explorer_DescriptionPackaged" : "Explorer_Description",
                 Toggle(s => s.ExplorerContextMenu, (s, v) => s.ExplorerContextMenu = v), "\uEC50"),
@@ -418,7 +420,26 @@ public sealed partial class SettingsWindow : Window
             Card("Hotkey_Title", "Hotkey_Description", hotkeyRow, "\uE765"),
             hotkeyNote,
             Section("Settings_SecuritySection"),
-            Card("Bypass_SettingTitle", "Bypass_SettingDescription", hello, "\uE928"));
+            Card("Bypass_SettingTitle", "Bypass_SettingDescription", hello, "\uE928"),
+            Card("Approval_SettingTitle", "Approval_SettingDescription", RequireHelloToggle(helloNote), "\uE72E"),
+            helloNote);
+    }
+
+    /// <summary>Turning it on needs Windows Hello set up, or nothing risky could be allowed any more.</summary>
+    private ToggleSwitch RequireHelloToggle(TextBlock note)
+    {
+        var toggle = Toggle(s => s.RequireHelloForRiskyApprovals, (s, v) => s.RequireHelloForRiskyApprovals = v);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, Loc.Get("Approval_SettingTitle"));
+        toggle.Toggled += (_, _) => D1V.Controls.AsyncHandler.Run(async () =>
+        {
+            if (!toggle.IsOn) return;
+            note.Visibility = Visibility.Collapsed;
+            if (await AppServices.Get<D1V.Platform.Security.IUserConsentService>().IsAvailableAsync()) return;
+            toggle.IsOn = false;
+            note.Text = Loc.Get("Approval_SetUpHello");
+            note.Visibility = Visibility.Visible;
+        });
+        return toggle;
     }
 
     private UIElement About() => ReleaseAbout();

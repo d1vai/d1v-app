@@ -197,3 +197,18 @@ public class HotkeyTests
     [Fact]
     public void FormatsCanonically() => Assert.Equal("Ctrl+Alt+D", HotkeyGesture.Parse("alt+ctrl+d")!.ToString());
 }
+
+public class ToastNoteTests
+{
+    [Fact]
+    public void ARejectionTakesTheTypedNoteAnApprovalDoesNot()
+    {
+        var input = new Dictionary<string, string> { [NotificationAction.NoteInputId] = "  Use pnpm  " };
+        var action = new NotificationAction(NotificationVerb.RejectWithNote, "s1", "r1");
+        Assert.Equal(action, NotificationAction.Parse(action.ToArguments()));
+        Assert.True(action.IsBackground);
+        Assert.Equal("Use pnpm", action.WithInput(input).Note);
+        Assert.Null(action.WithInput(new Dictionary<string, string> { [NotificationAction.NoteInputId] = " " }).Note);
+        Assert.Null(new NotificationAction(NotificationVerb.Approve, "s1", "r1").WithInput(input).Note);
+    }
+}

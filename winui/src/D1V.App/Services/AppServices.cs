@@ -29,7 +29,8 @@ public static partial class AppServices
 
     /// <summary>Created before the XAML app (Program.Main registers the toast activator with it).</summary>
     public static AppNotificationService Notifications =>
-        _notifications ??= new AppNotificationService(() => new NotificationStrings(Loc.Get("Toast_Approve"), Loc.Get("Toast_Reject"), Loc.Get("Toast_Open")))
+        _notifications ??= new AppNotificationService(() => new NotificationStrings(Loc.Get("Toast_Approve"), Loc.Get("Toast_Reject"), Loc.Get("Toast_Open"),
+            Loc.Get("Toast_RejectWithNote"), Loc.Get("Toast_NotePlaceholder")))
         {
             Log = message => Diagnostics.Log(message),
             // Unpackaged: the name and icon Windows shows for D1V's toasts (packaged: the manifest's).

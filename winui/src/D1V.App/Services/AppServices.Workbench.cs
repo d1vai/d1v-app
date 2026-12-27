@@ -37,7 +37,8 @@ public static partial class AppServices
                 ?? throw new InvalidOperationException("The workbench must be created on the UI thread"));
             return options.Demo ? DemoWorkbench(sp, ui, options) : LiveWorkbench(sp, ui, options);
         });
-        services.AddSingleton<IWorkbenchHost>(sp => new WorkbenchHost(sp.GetRequiredService<WorkbenchServices>(), sp.GetRequiredService<IUserConsentService>()));
+        services.AddSingleton<IWorkbenchHost>(sp => new WorkbenchHost(sp.GetRequiredService<WorkbenchServices>(), sp.GetRequiredService<IUserConsentService>(),
+            sp.GetRequiredService<IAppSettingsStore>()));
     }
 
     private static string ClientVersion => typeof(AppServices).Assembly.GetName().Version?.ToString(3) ?? "0";

@@ -978,9 +978,32 @@ public sealed partial class LocalAgentStore : INotifyPropertyChanged
     public void Respond(LocalApproval approval, string sessionId, LocalDecision decision, string? feedback = null) =>
         _ = RespondAsync(approval, sessionId, decision, feedback);
 
-    /// <summary>Answers an approval; false (and the error reported) when the daemon did not take it.</summary>
+    /// <summary>
+    /// Asked before any answer that allows: false sends nothing. Every path that answers an approval
+    /// (card, keyboard, side chat, toast) goes through <see cref="RespondAsync"/>, so none skips it.
+    /// </summary>
+    public Func<LocalApproval, LocalSessionInfo?, LocalDecision, Task<bool>>? ApprovalGate { get; set; }
+
+    private readonly HashSet<string> _verifying = new(StringComparer.Ordinal);
+
+    private async Task<bool> PassesGateAsync(LocalApproval approval, string sessionId, LocalDecision decision)
+    {
+        if (ApprovalGate is not { } gate || !decision.Allows()) return true;
+        // One verification per request: a second press while it is up sends nothing.
+        if (!_verifying.Add(approval.Id)) return false;
+        try { return await gate(approval, _directory[sessionId], decision); }
+        catch (Exception e)
+        {
+            Report(e);
+            return false;
+        }
+        finally { _verifying.Remove(approval.Id); }
+    }
+
+    /// <summary>Answers an approval; false when <see cref="ApprovalGate"/> refused, or (and the error reported) when the daemon did not take it.</summary>
     public async Task<bool> RespondAsync(LocalApproval approval, string sessionId, LocalDecision decision, string? feedback = null)
     {
+        if (!await PassesGateAsync(approval, sessionId, decision)) return false;
         var parameters = new LocalApprovalsRespondParams(sessionId, approval.Id, decision, decision == LocalDecision.Reject ? feedback : null);
         try
         {
