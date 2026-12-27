@@ -410,7 +410,7 @@
   <data name="Cloud_ComparePhone" xml:space="preserve"><value>请确认手机上显示的验证码一致</value></data>
   <data name="Cloud_Allow" xml:space="preserve"><value>允许</value></data>
   <data name="Cloud_DontAllow" xml:space="preserve"><value>不允许</value></data>
+  <data name="Cloud_Hint" xml:space="preserve"><value>在手机或平板上打开 D1V，用 {0} 登录，然后选择 {1}。</value></data>
   <data name="Cloud_Later" xml:space="preserve"><value>稍后</value></data>
   <data name="Cloud_Settings" xml:space="preserve"><value>云电脑设置…</value></data>
-  <data name="Cloud_Hint" xml:space="preserve"><value>在手机或平板上打开 D1V，用 {0} 登录并选择这台电脑。</value></data>
 </root>

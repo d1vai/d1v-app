@@ -166,7 +166,7 @@ public sealed class TextEventArgs(string text) : EventArgs
 }
 
 /// <summary>How a not-yet-sent message is delivered.</summary>
-public enum PendingDelivery { Queue, Steer }
+public enum PendingDelivery { Queue, Steer, Held }
 
 public enum MarkerKind { Compaction, ForkOrigin, Error, Idle, System, Info }
 

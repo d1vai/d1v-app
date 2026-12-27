@@ -937,7 +937,7 @@ internal sealed class PendingRowElement : RowElement
     {
         var pending = (PendingRow)row;
         _bubble.Text = pending.ShownText;
-        _bubble.Delivery = pending.Entry.Delivery == Core.Protocol.LocalDelivery.Steer ? PendingDelivery.Steer : PendingDelivery.Queue;
+        _bubble.Delivery = pending.IsHeld ? PendingDelivery.Held : pending.Entry.Delivery == Core.Protocol.LocalDelivery.Steer ? PendingDelivery.Steer : PendingDelivery.Queue;
         _bubble.CanSendNow = pending.ShowsSendNow && pending.SendNowEnabled;
         _bubble.Attachments = pending.Entry.Attachments.Count == 0 ? null : CoreAdapters.Attachments(pending.Entry.Attachments);
         ToolTipService.SetToolTip(_bubble, pending.Tooltip);

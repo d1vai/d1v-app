@@ -215,4 +215,4 @@ public sealed record LiveStatusRow(string Key, long? Since) : ConversationRow(Ke
 
 /// <summary>A message the session has not taken yet (Core's <c>PendingMessageRowModel</c>).</summary>
 public sealed record PendingRow(string Key, LocalInboxEntry Entry, string ShownText, string? Tooltip, string Caption, bool ShowsSendNow,
-    bool SendNowEnabled, bool CancelEnabled, string CopyText) : ConversationRow(Key);
+    bool SendNowEnabled, bool CancelEnabled, string CopyText, bool IsHeld = false) : ConversationRow(Key);

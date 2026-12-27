@@ -410,7 +410,7 @@ This file runs a program or follows a link when it is opened. It was written in 
   <data name="Cloud_ComparePhone" xml:space="preserve"><value>Check that your phone shows the same code</value></data>
   <data name="Cloud_Allow" xml:space="preserve"><value>Allow</value></data>
   <data name="Cloud_DontAllow" xml:space="preserve"><value>Don’t Allow</value></data>
+  <data name="Cloud_Hint" xml:space="preserve"><value>Open D1V on your phone or tablet, sign in with {0} and choose {1}.</value></data>
   <data name="Cloud_Later" xml:space="preserve"><value>Not Now</value></data>
   <data name="Cloud_Settings" xml:space="preserve"><value>Cloud Computer Settings…</value></data>
-  <data name="Cloud_Hint" xml:space="preserve"><value>Open D1V on your phone or tablet, sign in with {0} and choose this PC.</value></data>
 </root>

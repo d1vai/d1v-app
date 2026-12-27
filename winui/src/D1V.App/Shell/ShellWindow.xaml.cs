@@ -147,6 +147,8 @@ public sealed partial class ShellWindow : Window, IShellContext
         _host.AccountChanged += account;
         Action cloud = () => DispatcherQueue.TryEnqueue(OnCloudChanged);
         _host.Remote.Changed += cloud;
+        Action turnedOn = () => DispatcherQueue.TryEnqueue(() => Guarded("cloud computer hint", ShowCloudHint));
+        _host.Remote.FirstTurnedOn += turnedOn;
         // The host and catalog outlive session windows: let go of them when the window closes.
         Closed += (_, _) =>
         {
@@ -157,6 +159,7 @@ public sealed partial class ShellWindow : Window, IShellContext
             _host.Catalog.ConnectionChanged -= connection;
             _host.AccountChanged -= account;
             _host.Remote.Changed -= cloud;
+            _host.Remote.FirstTurnedOn -= turnedOn;
             _inspector.Model.Opened -= paneOpened;
             AgentStatusHost.Content = null;
             ReleaseConversation();
@@ -997,6 +1000,23 @@ public sealed partial class ShellWindow : Window, IShellContext
         if (_announcedRequest != request.RequestId && !IsForeground) AppServices.Get<D1V.Platform.Notifications.ITaskbarService>().Flash(WindowHandle);
         _announcedRequest = request.RequestId;
         _ = D1V.Workbench.Settings.CloudComputerRequestDialog.PresentAsync(remote, root, Root.ActualTheme);
+    }
+
+    /// <summary>The first time Cloud Computer is turned on here: what to do next, by the account row.</summary>
+    private void ShowCloudHint()
+    {
+        var remote = _host.Remote;
+        if (Kind != ShellWindowKind.Main || remote.Status is not { } status) return;
+        var tip = new TeachingTip
+        {
+            Title = D1V.Workbench.Common.ViewStrings.T("Cloud_Title"),
+            Subtitle = D1V.Workbench.Common.ViewStrings.TF("Cloud_Hint", status.AccountLabel ?? "D1V", status.Name),
+            Target = AccountButton,
+            PreferredPlacement = TeachingTipPlacementMode.Top,
+        };
+        tip.Closed += (_, _) => Root.Children.Remove(tip);
+        Root.Children.Add(tip);
+        tip.IsOpen = true;
     }
 
     private void BuildAccountMenu()

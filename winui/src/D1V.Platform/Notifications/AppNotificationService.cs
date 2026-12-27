@@ -234,7 +234,8 @@ public sealed class AppNotificationService : INotificationService, IApprovalNoti
     {
         if (!_registered) { Skipped("notifications not registered"); return; }
         var strings = _strings();
-        var open = new NotificationAction(NotificationVerb.Open, notification.SessionId);
+        var device = notification.Kind == AttentionKind.DeviceRequest;
+        var open = new NotificationAction(device ? NotificationVerb.Device : NotificationVerb.Open, notification.SessionId, device ? notification.RequestId : null);
         var builder = new AppNotificationBuilder()
             .AddText(ApprovalToastPolicy.OneLine(notification.Title, 80), new AppNotificationTextProperties().SetMaxLines(1))
             .AddText(ApprovalToastPolicy.OneLine(notification.Body, 200));
@@ -246,7 +247,8 @@ public sealed class AppNotificationService : INotificationService, IApprovalNoti
             builder.AddButton(Button(strings.Open, open));
             builder.SetScenario(AppNotificationScenario.Reminder);
         }
-        Present(builder, notification.Kind, notification.SessionId);
+        // A device's request has no session: its toast is grouped, and cleared, by the request.
+        Present(builder, notification.Kind, device ? "remote." + notification.RequestId : notification.SessionId);
     }
 
     /// <summary>

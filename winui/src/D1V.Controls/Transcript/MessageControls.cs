@@ -276,7 +276,7 @@ public sealed class PendingMessageBubble : D1VControl
         AutomationProperties.SetName(column, Strings.Get("NotSentYet"));
         var steer = Delivery == PendingDelivery.Steer;
         var caption = UI.Row(4, UI.Icon(steer ? Glyph.Upload : Glyph.Clock, 10, p.TertiaryText),
-                             UI.Text(Strings.Get(steer ? "Sending" : "Queued"), D1VTypography.Caption, p.TertiaryText));
+                             UI.Text(Strings.Get(steer ? "Sending" : Delivery == PendingDelivery.Held ? "NotSentYet" : "Queued"), D1VTypography.Caption, p.TertiaryText));
         caption.HorizontalAlignment = HorizontalAlignment.Right;
         column.Children.Add(caption);
         if (Attachments is { Count: > 0 } attachments)

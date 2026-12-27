@@ -63,6 +63,11 @@ public sealed class LocalRemoteControl(LocalClient client, IUiDispatcher ui, Tim
 
     public event Action? Changed;
 
+    /// <summary>The switch turned Cloud Computer on for the first time on this PC (to say what to do next).</summary>
+    public event Action? FirstTurnedOn;
+
+    private const string HintKey = "remote.hintShown";
+
     // MARK: Derived
 
     public bool IsOn => _switching ?? Status?.Enabled ?? false;
@@ -201,6 +206,11 @@ public sealed class LocalRemoteControl(LocalClient client, IUiDispatcher ui, Tim
             await ui.SwitchTo();
             _switching = null;
             Apply(status);
+            if (parameters is not null && status.Enabled && Settings is { } settings && settings.Get(HintKey) is null)
+            {
+                settings.Set(HintKey, "true");
+                FirstTurnedOn?.Invoke();
+            }
         }
         catch (Exception error)
         {

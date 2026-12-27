@@ -1,6 +1,6 @@
 namespace D1V.Platform.Activation
 {
-    public enum NotificationVerb { Open, Approve, Reject }
+    public enum NotificationVerb { Open, Approve, Reject, Device }
 
     /// <summary>What a toast (or one of its buttons) asks for. Round-trips through the toast's argument string.</summary>
     public sealed record NotificationAction(NotificationVerb Verb, string SessionId, string? RequestId = null)
@@ -20,12 +20,15 @@ namespace D1V.Platform.Activation
         public static NotificationAction? Parse(IReadOnlyDictionary<string, string> arguments)
         {
             if (!arguments.TryGetValue("action", out var verbText) || !arguments.TryGetValue("session", out var session)) return null;
-            if (!ActivationParser.IsValidSessionId(session)) return null;
+            // A device asking to connect belongs to no session.
+            var device = verbText.Equals("device", StringComparison.OrdinalIgnoreCase);
+            if (device ? session.Length > 0 : !ActivationParser.IsValidSessionId(session)) return null;
             NotificationVerb? verb = verbText.ToLowerInvariant() switch
             {
                 "open" => NotificationVerb.Open,
                 "approve" => NotificationVerb.Approve,
                 "reject" => NotificationVerb.Reject,
+                "device" => NotificationVerb.Device,
                 _ => null,
             };
             if (verb is null) return null;
@@ -53,7 +56,7 @@ namespace D1V.Platform.Notifications
 {
     using D1V.Platform.Activation;
 
-    public enum AttentionKind { TurnFinished, NeedsApproval, Failed }
+    public enum AttentionKind { TurnFinished, NeedsApproval, Failed, DeviceRequest }
 
     /// <summary>A toast to show. One per (session, kind): a newer one replaces the older (tag + group).</summary>
     public sealed record SessionNotification(string SessionId, AttentionKind Kind, string Title, string Body, string? RequestId = null);

@@ -43,6 +43,11 @@ public abstract record LocalNotification
     public sealed record InboxChanged(LocalInboxChanged Value) : LocalNotification;
     public sealed record SchedulesChanged(LocalSchedulesList Value) : LocalNotification;
     public sealed record RemoteChanged(LocalRemoteStatus Value) : LocalNotification;
+    /// <summary>
+    /// Not from the daemon: a <c>sessions.get</c> reply, put in the stream where it arrived, so that its
+    /// live text replaces exactly the deltas that came before it and keeps the ones after it.
+    /// </summary>
+    public sealed record SessionRead(LocalSessionsGetResult Value) : LocalNotification;
     public sealed record Connection(LocalConnectionState State) : LocalNotification;
     public sealed record Unknown(string Method) : LocalNotification;
 }
@@ -376,7 +381,11 @@ public sealed class LocalClient
                     document.Dispose();
                     slot.TrySetException(LocalClientException.FromRpc(error));
                 }
-                else if (!slot.TrySetResult(document)) document.Dispose();
+                else
+                {
+                    NoteSessionRead(document.RootElement);
+                    if (!slot.TrySetResult(document)) document.Dispose();
+                }
                 return;
             case LocalFrameKind.Notification:
                 var notification = DecodeNotification(frame.Method!, document.RootElement);
@@ -617,6 +626,14 @@ public sealed class LocalClient
 
     public async Task<LocalSessionInfo> CreateSessionAsync(LocalSessionsCreateParams parameters) =>
         await ResolveCreatedAsync(await CallAsync<LocalSessionsCreateParams, LocalCreatedSession>(LocalMethod.SessionsCreate, parameters).ConfigureAwait(false)).ConfigureAwait(false);
+
+    /// <summary>See <see cref="LocalNotification.SessionRead"/>. Only <c>sessions.get</c> replies carry <c>live_text</c>.</summary>
+    private void NoteSessionRead(JsonElement frame)
+    {
+        if (!frame.TryGetProperty("result", out var result) || result.ValueKind != JsonValueKind.Object || !result.TryGetProperty("live_text", out _)) return;
+        try { _notifications.Writer.TryWrite(new LocalNotification.SessionRead(Wire.Decode<LocalSessionsGetResult>(result.GetRawText()))); }
+        catch (Exception) { /* The caller reports a reply it cannot read. */ }
+    }
 
     private async Task<LocalSessionInfo> ResolveCreatedAsync(LocalCreatedSession created) =>
         created.Session ?? (await GetSessionAsync(created.Reference!).ConfigureAwait(false)).Session;

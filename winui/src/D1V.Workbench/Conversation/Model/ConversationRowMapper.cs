@@ -345,7 +345,7 @@ public static class ConversationRowMapper
         {
             var model = new PendingMessageRowModel(entry, context.IsWorking, context.IsConnected, context.Busy, context.TypedCommand(entry.Text));
             rows.Add(new PendingRow("pending:" + entry.Id, entry, model.ShownText, model.Tooltip, model.Caption, model.ShowsSendNow,
-                model.SendNowEnabled, model.CancelEnabled, model.CopyText));
+                model.SendNowEnabled, model.CancelEnabled, model.CopyText, model.IsHeld));
         }
         return rows;
     }

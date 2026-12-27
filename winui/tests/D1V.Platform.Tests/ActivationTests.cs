@@ -112,6 +112,10 @@ public class ActivationTests
     [Fact]
     public void NotificationActionsFromDictionary()
     {
+        var device = new NotificationAction(NotificationVerb.Device, "", "r1");
+        Assert.Equal(device, NotificationAction.Parse(device.ToArguments()));
+        Assert.Null(NotificationAction.Parse("action=device;session=s1;request=r1"));
+        Assert.Null(NotificationAction.Parse("action=device;session="));
         var parsed = NotificationAction.Parse(new Dictionary<string, string> { ["action"] = "reject", ["session"] = "s2", ["request"] = "r9" });
         Assert.Equal(new NotificationAction(NotificationVerb.Reject, "s2", "r9"), parsed);
     }

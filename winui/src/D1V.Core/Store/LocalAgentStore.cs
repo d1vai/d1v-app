@@ -446,6 +446,9 @@ public sealed partial class LocalAgentStore : INotifyPropertyChanged
                         live.Apply(delta);
                         Touched(live);
                         break;
+                    case LocalNotification.SessionRead { Value: var read }:
+                        if (_openedSessions.Contains(read.Session.Id)) ApplyLiveText(read);
+                        break;
                     case LocalNotification.SessionChanged { Value: var session }:
                         Receive(session);
                         break;
@@ -594,13 +597,21 @@ public sealed partial class LocalAgentStore : INotifyPropertyChanged
         catch (Exception) { return; }
         Receive(result.Session);
         RefreshDerived();
+        // Its live text is applied by the notification loop, in order with the deltas around it.
         var state = TranscriptState(sessionId);
+        CheckOrphanedTurn(sessionId, state, result.Session);
+        Touched(state);
+    }
+
+    private void ApplyLiveText(LocalSessionsGetResult result)
+    {
+        var state = TranscriptState(result.Session.Id);
         // A daemon that restarted mid-turn has no live text for the turn running here: the text
         // streamed so far stays until the orphaned-turn check keeps it as a partial answer.
         var restartedMidTurn = result.LiveText.Length == 0 && state.Transcript.RunningTurnId is not null &&
                                result.Session.State is not (LocalSessionState.Running or LocalSessionState.Waiting);
-        if (!restartedMidTurn) state.SetLiveSnapshot(result.LiveText);
-        CheckOrphanedTurn(sessionId, state, result.Session);
+        if (restartedMidTurn) return;
+        state.SetLiveSnapshot(result.LiveText);
         Touched(state);
     }
 

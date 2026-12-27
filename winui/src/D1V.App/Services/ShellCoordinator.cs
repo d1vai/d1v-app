@@ -76,6 +76,7 @@ public sealed class ShellCoordinator
         _hotkey.Pressed += () => _dispatcher.TryEnqueue(Summon);
         _settings.Changed += _ => _dispatcher.TryEnqueue(() => ApplyIntegrations());
         _connectivity.Start();
+        _host.Remote.Changed += () => _dispatcher.TryEnqueue(() => AnnounceDevices());
 
         ApplyIntegrations(initial: true);
         UpdateJumpList();
@@ -219,12 +220,41 @@ public sealed class ShellCoordinator
         if (_awake.Remove(sessionId, out var hold)) hold.Dispose();
     }
 
+    // MARK: - Devices asking to connect
+
+    private readonly HashSet<string> _deviceRequests = [];
+
+    /// <summary>
+    /// A toast for each device asking to use this PC while no D1V window is in front (also with every
+    /// window closed to the tray), taken back once the request is answered or expires.
+    /// </summary>
+    private void AnnounceDevices()
+    {
+        var requests = _host.Remote.Requests;
+        foreach (var gone in _deviceRequests.Where(id => requests.All(r => r.RequestId != id)).ToList())
+        {
+            _deviceRequests.Remove(gone);
+            _ = _notifications.ClearSessionAsync("remote." + gone);
+        }
+        foreach (var request in requests)
+        {
+            if (!_deviceRequests.Add(request.RequestId)) continue;
+            if (!_settings.Current.NotifyNeedsApproval || App.Current?.Windows.Any(w => w.IsForeground) == true) continue;
+            _notifications.Show(new SessionNotification("", AttentionKind.DeviceRequest, D1V.Workbench.Common.ViewStrings.T("Cloud_Title"),
+                D1V.Workbench.Common.ViewStrings.TF("Cloud_WantsControl", request.Name), request.RequestId));
+        }
+    }
+
     // MARK: - Toast actions
 
     public async Task HandleNotificationAsync(NotificationAction action)
     {
         switch (action.Verb)
         {
+            case NotificationVerb.Device:
+                App.Current?.OpenMainWindow();
+                if (action.RequestId is { } request) _host.Remote.Show(request);
+                break;
             case NotificationVerb.Open:
                 App.Current?.Route(new ActivationRequest.OpenSession(action.SessionId));
                 break;

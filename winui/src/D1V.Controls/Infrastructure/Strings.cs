@@ -141,6 +141,7 @@ public static class Strings
         ["Queued"] = "Queued",
         ["Sending"] = "Sending…",
         ["NotSentYet"] = "Not sent yet",
+        ["NotSentYet"] = "Not sent yet",
         ["SendNow"] = "Send now",
         ["SendNowDetail"] = "The agent reads it before its next step instead of after this turn.",
         ["CancelAndEdit"] = "Cancel and edit",

@@ -15,11 +15,17 @@ namespace D1V.Core.Workbench;
 /// <param name="TypedCommand">How the composer shows the text when it is a slash command (<c>/review …</c>); null otherwise.</param>
 public sealed record PendingMessageRowModel(LocalInboxEntry Item, bool IsWorking, bool IsConnected, bool Busy = false, string? TypedCommand = null)
 {
+    /// <summary>
+    /// A steered message with no turn left to take it (the daemon restarted, or the turn was stopped
+    /// first): it is not on its way, so it must not say so.
+    /// </summary>
+    public bool IsHeld => Item.Delivery == LocalDelivery.Steer && !IsWorking;
+
     /// <summary>"Sending…" for a steered message, "Queued" for one that waits for the turn to end.</summary>
-    public string Caption => Item.Delivery == LocalDelivery.Steer ? L.T("Sending…") : L.T("Queued");
+    public string Caption => IsHeld ? L.T("Not sent yet") : Item.Delivery == LocalDelivery.Steer ? L.T("Sending…") : L.T("Queued");
 
     /// <summary>The caption's icon key: an arrow for a steered message, a clock for a queued one.</summary>
-    public string CaptionSymbol => Item.Delivery == LocalDelivery.Steer ? "arrow.up.circle" : "clock";
+    public string CaptionSymbol => Item.Delivery == LocalDelivery.Steer && IsWorking ? "arrow.up.circle" : "clock";
 
     /// <summary>The text shown in the bubble; the full text is the tooltip when it differs.</summary>
     public string ShownText => TypedCommand ?? Item.Text;
