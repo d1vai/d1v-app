@@ -525,6 +525,11 @@ public sealed partial class LocalAgentStore : INotifyPropertyChanged
                 await RefreshPendingAsync(sessionId);
             }
         }
+        // A page too large for a frame resets the connection and fails every call waiting on it,
+        // these lists too. The backfill says what is wrong; the lists are read again on reconnect.
+        catch (LocalClientException e) when (e.Kind == LocalClientErrorKind.FrameTooLarge && (_backfilling.Count > 0 || _backfillStuckAt.Count > 0))
+        {
+        }
         catch (Exception e)
         {
             Report(e);

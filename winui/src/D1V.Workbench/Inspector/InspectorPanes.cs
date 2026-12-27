@@ -719,8 +719,7 @@ public sealed partial class SideChatPane : UserControl
         input.KeyDown += (_, e) => { if (e.Key == VirtualKey.Enter) { e.Handled = true; Send(); } };
         var send = Ui.IconButton(Glyph.Up, ViewStrings.T("Common_Send"), p, (_, _) => Send(), 12);
         // One rounded field with the send button inside.
-        input.BorderThickness = new Thickness(0);
-        input.Background = p.Transparent;
+        D1V.Controls.UI.BorderlessField(input);
         send.VerticalAlignment = VerticalAlignment.Bottom;
         var field = new Border
         {

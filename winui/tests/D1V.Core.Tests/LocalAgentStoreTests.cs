@@ -99,6 +99,55 @@ public sealed class LocalAgentStoreTests
         Assert.NotNull(await first);
     });
 
+    /// <summary>
+    /// A forced read (after a sign-out or a provider change) starts its own request, and the older
+    /// one's answer, whenever it comes, neither replaces the newer list nor forgets the newer read.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task AForcedReadOfAModelListIsNotAnsweredByAnOlderOne(bool olderAnswersFirst) => StoreTesting.OnUi(async ui =>
+    {
+        var asked = new System.Collections.Concurrent.ConcurrentQueue<(long Id, ScriptedLocalTransport Transport)>();
+        var store = LocalAgentStore.Scripted(() => new ScriptedLocalTransport((line, transport) =>
+        {
+            if (Daemons.RequestOf(line) is not { } request) return [];
+            if (request.Method != LocalMethod.ModelsList) return Daemons.Daemon()(line, transport);
+            asked.Enqueue((request.Id, transport));
+            return [];
+        }), ui);
+        store.Connect(launchDaemon: false);
+        await Eventually(() => store.Connection.IsConnected, "not connected");
+        void Answer(int index, string name)
+        {
+            var (id, transport) = asked.ElementAt(index);
+            transport.Push($$$"""{"jsonrpc":"2.0","id":{{{id}}},"result":{"providers":[{"name":"{{{name}}}"}]}}""");
+        }
+        static string Names(LocalModelsListResult? list) => string.Join(",", list?.Providers.Select(p => p.Name) ?? []);
+
+        var older = store.LoadCatalogAsync(null);
+        await Eventually(() => asked.Count == 1, "not asked");
+        // What the account link does: the first read is not in the list yet, and is read again all the same.
+        store.ReloadCatalogs();
+        await Eventually(() => asked.Count == 2, "the forced read joined the older one");
+        if (olderAnswersFirst)
+        {
+            Answer(0, "before");
+            // Time for the older answer to be applied, were it going to be.
+            await Task.Delay(100);
+            Assert.Empty(store.ModelCatalogs);
+        }
+        var joined = store.LoadCatalogAsync(null);
+        Answer(1, "after");
+        Assert.Equal("after", Names(await joined));
+        if (!olderAnswersFirst) Answer(0, "before");
+
+        Assert.Equal("after", Names(await older));
+        Assert.Equal("after", Names(store.ModelCatalogs[""]));
+        Assert.Equal(2, asked.Count);
+        store.Disconnect();
+    });
+
     [Fact]
     public Task LoadsTheDemoScenario() => StoreTesting.OnUi(async ui =>
     {

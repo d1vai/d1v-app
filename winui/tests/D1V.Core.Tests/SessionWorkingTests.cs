@@ -27,7 +27,9 @@ public sealed class SessionWorkingTests
             Store.Connect(launchDaemon: false);
             await StoreTesting.Eventually(() => Store.Connection.IsConnected && Store.Sessions.Count == 5, "not connected");
             Store.Open(Id);
-            await StoreTesting.Eventually(() => Store.TranscriptItems(Id).Count > 0, "transcript did not load");
+            // Loaded, not only shown: the open's own sessions.get is still on its way when the rows
+            // appear, and its answer replaces the live text (with nothing, from the demo daemon).
+            await StoreTesting.Eventually(() => Store.TranscriptState(Id).IsLoaded, "transcript did not load");
             Composer = new ComposerCenter().State(Id, Store);
             Composer.PropertyChanged += (_, e) =>
             {
@@ -42,10 +44,14 @@ public sealed class SessionWorkingTests
         public async Task RunTurnAsync()
         {
             Daemon.EmitForTests(Id, new LocalEventBody.Message(LocalMessageSource.User, "restart test please"));
-            Daemon.EmitForTests(Id, new LocalEventBody.TurnStarted("t_dead"));
+            // The daemon's order (d1vd's run_turn): running first, then turn_started. The other way
+            // round, a reconnect in between reads a stopped session and ends the turn as orphaned.
             Daemon.SetStateForTests(Id, LocalSessionState.Running);
+            Daemon.EmitForTests(Id, new LocalEventBody.TurnStarted("t_dead"));
             Daemon.DeltaForTests(Id, "t_dead", "Restart answer:");
-            await StoreTesting.Eventually(() => Store.RunningTurnIdOf(Id) == "t_dead" && Drawn, "the turn did not start");
+            // Until the last step has arrived, the daemon may still be playing this script.
+            await StoreTesting.Eventually(() => Store.RunningTurnIdOf(Id) == "t_dead" && Store.TranscriptFor(Id).Live.Count > 0 && Drawn,
+                "the turn did not start");
         }
 
         public void Dispose()
@@ -82,7 +88,8 @@ public sealed class SessionWorkingTests
         var approval = new LocalApproval("apr_dead", "c1", "shell", "rm build", "rm build");
         scene.Daemon.EmitForTests(Id, new LocalEventBody.ApprovalRequested("t_dead", approval));
         scene.Daemon.SetStateForTests(Id, LocalSessionState.Waiting);
-        await StoreTesting.Eventually(() => scene.Store.TranscriptFor(Id).PendingApprovals.Count == 1, "no question");
+        await StoreTesting.Eventually(() => scene.Store.TranscriptFor(Id).PendingApprovals.Count == 1
+            && scene.Store.Session(Id)!.State == LocalSessionState.Waiting, "no question");
         var changes = new List<bool>();
         scene.Store.WorkingChanged += id => { if (id == Id) changes.Add(scene.Store.IsWorking(Id)); };
 
@@ -101,12 +108,15 @@ public sealed class SessionWorkingTests
         using var scene = new Scene();
         await scene.StartAsync(ui);
         await scene.RunTurnAsync();
-        var drops = 0;
-        scene.Store.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(LocalAgentStore.Connection) && !scene.Store.Connection.IsConnected) drops++; };
+        // Not by watching Connection: a drop and the reconnect can land in one flush, which shows
+        // observers only "connected". OnConnected is called for each connection.
+        var reconnects = 0;
+        var previous = scene.Store.OnConnected;
+        scene.Store.OnConnected = () => { previous?.Invoke(); reconnects++; };
 
         scene.Daemon.DropConnections();
 
-        await StoreTesting.Eventually(() => drops > 0 && scene.Store.Connection.IsConnected, "did not reconnect");
+        await StoreTesting.Eventually(() => reconnects > 0 && scene.Store.Connection.IsConnected, "did not reconnect");
         await Task.Delay(200);
         Assert.True(scene.Store.IsWorking(Id));
         Assert.True(scene.Composer.IsTurnRunning);
@@ -122,8 +132,8 @@ public sealed class SessionWorkingTests
         Assert.False(scene.Store.IsWorking(Id));
 
         scene.Daemon.DropConnections();
-        scene.Daemon.EmitForTests(Id, new LocalEventBody.TurnStarted("t_away"));
         scene.Daemon.SetStateForTests(Id, LocalSessionState.Running);
+        scene.Daemon.EmitForTests(Id, new LocalEventBody.TurnStarted("t_away"));
 
         await StoreTesting.Eventually(() => scene.Store.RunningTurnIdOf(Id) == "t_away" && scene.Drawn, "the turn is not shown");
         Assert.True(scene.Store.IsWorking(Id));

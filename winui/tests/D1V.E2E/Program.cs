@@ -371,7 +371,14 @@ public static class Program
             Ui.Click(ui.Find("Reject with Note…", ControlType.Button, timeout: TimeSpan.FromSeconds(60)));
             Ui.TypeInto(ui.Find("Tell the agent what to do instead…", ControlType.Edit, timeout: TimeSpan.FromSeconds(10)), "e2e note please");
             Ui.Chord(Ui.VK_CONTROL, Ui.VK_RETURN);
-            ui.Find("Note: e2e note please", timeout: TimeSpan.FromSeconds(30));
+            // The answered request is one line; the note shows when it is opened.
+            ui.Find("Rejected, ", ControlType.Button, timeout: TimeSpan.FromSeconds(30));
+            // The card closing under a note just typed (with spaces) is not the reader scrolling up.
+            Thread.Sleep(1500);
+            if (ui.TryFind("Jump to latest message", ControlType.Button) is not null) throw new InvalidOperationException("the transcript stopped following after the note was sent");
+            // Found again: the card is rebuilt as its answer arrives.
+            Ui.Click(ui.Find("Rejected, ", ControlType.Button, timeout: TimeSpan.FromSeconds(10)));
+            ui.Find("Note: e2e note please", timeout: TimeSpan.FromSeconds(10));
         });
         Do("19-explorer-handover", "a second launch with the same isolated profile (Explorer's \"Open in D1V\") hands over to the running app, which opens the folder behind a confirmation banner in Ask", () =>
         {
@@ -824,6 +831,9 @@ public static class Program
                 Send(ui, "offline retry please");
                 ui.Find(OfflineSummary, timeout: TimeSpan.FromMinutes(5));
                 Console.WriteLine($"   the error showed {sent.Elapsed.TotalSeconds:F0} s after sending");
+                // In the tree is not on screen: the transcript follows the failed turn down to Retry.
+                Ui.WaitUntil(() => AboveComposer(ui, ui.TryFind(OfflineSummary)) && AboveComposer(ui, ui.TryFind("Retry", ControlType.Button, exact: true)),
+                    TimeSpan.FromSeconds(10), "the error and Retry to be on screen, above the composer");
                 // The raw text is not on the page until Details is clicked.
                 if (ui.TryFind("os error") is not null) throw new InvalidOperationException("the raw error is shown without Details");
                 Ui.Click(ui.Find("Details", ControlType.Button, exact: true, timeout: TimeSpan.FromSeconds(5)));
@@ -838,6 +848,13 @@ public static class Program
             ui.Find("offline-done", timeout: TimeSpan.FromSeconds(60));
             Ui.WaitUntil(() => ui.TryFind("Retry", ControlType.Button, exact: true) is null, TimeSpan.FromSeconds(10), "Retry to go once the turn completed");
         });
+    }
+
+    private static bool AboveComposer(Ui ui, AutomationElement? row)
+    {
+        if (row is null || row.Current.IsOffscreen) return false;
+        var bounds = row.Current.BoundingRectangle;
+        return !bounds.IsEmpty && bounds.Bottom <= Composer(ui).Current.BoundingRectangle.Top;
     }
 
     private const string InterruptedNotice = "The local service restarted; this turn was interrupted.";

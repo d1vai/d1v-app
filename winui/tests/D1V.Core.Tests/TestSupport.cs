@@ -72,6 +72,33 @@ internal static class T
     }
 }
 
+/// <summary>A fake server on a free loopback port.</summary>
+internal static class Loopback
+{
+    /// <summary>
+    /// HttpListener cannot bind port 0, so a port is picked first and another process (a parallel
+    /// test run) can take it before the listener does: then another one is picked.
+    /// </summary>
+    public static (System.Net.HttpListener Listener, string Url) Listen(string host)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            probe.Start();
+            var url = $"http://{host}:{((System.Net.IPEndPoint)probe.LocalEndpoint).Port}/";
+            probe.Stop();
+            var listener = new System.Net.HttpListener();
+            listener.Prefixes.Add(url);
+            try
+            {
+                listener.Start();
+                return (listener, url);
+            }
+            catch (System.Net.HttpListenerException) when (attempt < 20) { }
+        }
+    }
+}
+
 /// <summary>
 /// A clock tests move by hand: timers (and <c>Task.Delay(…, provider)</c>) fire only in <see cref="Advance"/>,
 /// so a test of "nothing happens within N ms" never depends on how busy the machine is.

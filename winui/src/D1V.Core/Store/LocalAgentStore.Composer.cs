@@ -15,6 +15,8 @@ public sealed partial class LocalAgentStore : IComposerHost
 {
     private readonly Dictionary<string, LocalModelsListResult> _catalogs = new(WorkbenchPaths.FolderComparer);
     private readonly Dictionary<string, Task<LocalModelsListResult?>> _loadingCatalogs = new(WorkbenchPaths.FolderComparer);
+    /// <summary>Per folder, the number of the latest read started: only that one may write <see cref="_catalogs"/>.</summary>
+    private readonly Dictionary<string, int> _catalogReads = new(WorkbenchPaths.FolderComparer);
     private bool? _supportsOptions;
 
     // MARK: Composer
@@ -134,25 +136,43 @@ public sealed partial class LocalAgentStore : IComposerHost
         return null;
     }
 
-    /// <summary>Reads the model catalogue of a folder (once, unless <paramref name="force"/>). Null when the daemon does not list models or the call failed.</summary>
+    /// <summary>
+    /// Reads the model catalogue of a folder (once, unless <paramref name="force"/>). Null when the daemon does not list models or the call failed.
+    /// A forced read never joins one under way, which may predate what it is forced for (a sign-out, a changed provider); the newest read wins.
+    /// </summary>
     public Task<LocalModelsListResult?> LoadCatalogAsync(string? cwd, bool force = false)
     {
         var key = cwd ?? "";
         if (!force && _catalogs.TryGetValue(key, out var cached)) return Task.FromResult<LocalModelsListResult?>(cached);
         // A second caller waits for the read under way: answering "nothing" would look like a failure.
-        if (_loadingCatalogs.TryGetValue(key, out var loading)) return loading;
+        if (!force && _loadingCatalogs.TryGetValue(key, out var loading)) return loading;
         if (_supportsOptions == false || !_connection.IsConnected) return Task.FromResult(_catalogs.GetValueOrDefault(key));
-        var read = ReadCatalogAsync(cwd, key);
+        var number = _catalogReads[key] = _catalogReads.GetValueOrDefault(key) + 1;
+        _loadingCatalogs.Remove(key);
+        var read = ReadCatalogAsync(cwd, key, number);
         // A read that answered at once has already finished: nothing to wait for.
         if (!read.IsCompleted) _loadingCatalogs[key] = read;
         return read;
     }
 
-    private async Task<LocalModelsListResult?> ReadCatalogAsync(string? cwd, string key)
+    /// <summary>
+    /// Forces a new read of every catalogue read so far or being read: what the daemon offers has changed.
+    /// </summary>
+    public void ReloadCatalogs()
     {
+        foreach (var key in _catalogs.Keys.Union(_loadingCatalogs.Keys, WorkbenchPaths.FolderComparer).ToList())
+            _ = LoadCatalogAsync(key.Length == 0 ? null : key, force: true);
+    }
+
+    private async Task<LocalModelsListResult?> ReadCatalogAsync(string? cwd, string key, int number)
+    {
+        bool Superseded() => _catalogReads[key] != number;
+        // Whoever waited for a superseded read gets the newer one's answer.
+        Task<LocalModelsListResult?> Newer() => _loadingCatalogs.TryGetValue(key, out var newer) ? newer : Task.FromResult(_catalogs.GetValueOrDefault(key));
         try
         {
             var catalog = await ListModelsAsync(cwd);
+            if (Superseded()) return await Newer();
             _supportsOptions = true;
             _catalogs[key] = catalog;
             Raise(nameof(ModelCatalogs));
@@ -160,12 +180,13 @@ public sealed partial class LocalAgentStore : IComposerHost
         }
         catch (Exception e)
         {
+            if (Superseded()) return await Newer();
             if (e.IsMethodNotFound()) _supportsOptions = false;
             return null;
         }
         finally
         {
-            _loadingCatalogs.Remove(key);
+            if (!Superseded()) _loadingCatalogs.Remove(key);
         }
     }
 

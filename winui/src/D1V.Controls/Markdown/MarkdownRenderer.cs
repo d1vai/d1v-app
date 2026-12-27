@@ -219,7 +219,9 @@ internal sealed class MarkdownRenderer(D1VPalette palette, MarkdownStyle style)
             TextWrapping = TextWrapping.Wrap,
             IsTextSelectionEnabled = true,
             LineHeight = Math.Round(size * 1.45),
-            LineStackingStrategy = LineStackingStrategy.MaxHeight,
+            // The block's own line, whatever fonts are on it: a line of code alone (a table cell) keeps
+            // the baseline of the text beside it, and its background sits around the letters.
+            LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
             SelectionHighlightColor = Palette.Accent,
             OpticalMarginAlignment = OpticalMarginAlignment.TrimSideBearings,
         };
@@ -262,6 +264,7 @@ internal sealed class MarkdownRenderer(D1VPalette palette, MarkdownStyle style)
         {
             if (run.Link is { } link)
             {
+                if ((run.Style & InlineStyle.Code) != 0) MakeRoom(inlines, size);
                 inlines.Add(Link(run.Text, link, size, run.Style | (bold ? InlineStyle.Bold : 0), context));
                 continue;
             }
@@ -278,9 +281,8 @@ internal sealed class MarkdownRenderer(D1VPalette palette, MarkdownStyle style)
             if (lines[i].Length == 0) continue;
             var run = new Run { Text = lines[i] };
             var code = (styles & InlineStyle.Code) != 0;
-            // Room for the code's background: spacing after the character before it (copy is unaffected).
             var codeSize = Math.Round(size * 0.9);
-            if (code && inlines.Count > 0 && inlines[^1] is Run before) SpaceAfter(inlines, before, CodePills.Padding(codeSize));
+            if (code) MakeRoom(inlines, size);
             if ((styles & InlineStyle.Bold) != 0) run.FontWeight = D1VTypography.SemiBold;
             if ((styles & InlineStyle.Italic) != 0) run.FontStyle = Windows.UI.Text.FontStyle.Italic;
             if ((styles & InlineStyle.Strikethrough) != 0)
@@ -297,6 +299,15 @@ internal sealed class MarkdownRenderer(D1VPalette palette, MarkdownStyle style)
             inlines.Add(run);
             if (code) _code.Add(new InlineCodeHost.CodeSpan(SpaceAfter(inlines, run, CodePills.Padding(codeSize)), codeSize));
         }
+    }
+
+    // Room for the background of code that comes next: spacing after the character before it, which
+    // may be the end of a link (copy is unaffected).
+    private static void MakeRoom(InlineCollection inlines, double size)
+    {
+        if (inlines.Count == 0) return;
+        var within = inlines[^1] is Hyperlink link ? link.Inlines : inlines;
+        if (within.Count > 0 && within[^1] is Run before) SpaceAfter(within, before, CodePills.Padding(Math.Round(size * 0.9)));
     }
 
     // Widens the gap after the last character of the last inline, which gets a run of its own for it.

@@ -112,7 +112,8 @@ public sealed class AccountHandOffTests
     {
         using var rig = Make(ui);
         rig.Store.Connect(launchDaemon: false);
-        await StoreTesting.Eventually(() => rig.Store.Connection.IsConnected);
+        // Connected is not listed yet: the session list arrives later and is counted below.
+        await StoreTesting.Eventually(() => rig.Store.Connection.IsConnected && rig.Store.Sessions.Count == 5);
         await rig.Account.SignInAsync();
         await StoreTesting.Eventually(() => rig.Link.Bootstrap.LastOutcome == DefaultEnvironmentBootstrap.Outcome.Applied);
         var projectId = (await StatusAsync(rig)).DefaultEnv!.ProjectId;

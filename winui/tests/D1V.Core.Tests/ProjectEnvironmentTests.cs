@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Net;
-using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
@@ -34,15 +33,7 @@ public sealed class ProjectEnvironmentTests
 
         public FakeServer()
         {
-            int port;
-            var probe = new TcpListener(IPAddress.Loopback, 0);
-            probe.Start();
-            port = ((IPEndPoint)probe.LocalEndpoint).Port;
-            probe.Stop();
-            Url = $"http://localhost:{port}/";
-            _listener = new HttpListener();
-            _listener.Prefixes.Add(Url);
-            _listener.Start();
+            (_listener, Url) = Loopback.Listen("localhost");
             _ = Task.Run(Loop);
         }
 

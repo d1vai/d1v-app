@@ -14,7 +14,7 @@ public sealed class AccountHttpTests
     /// <summary>Serves a <see cref="DemoAccountBackend"/> over HTTP on a free loopback port.</summary>
     private sealed class LoopbackBackend : IAsyncDisposable
     {
-        private readonly HttpListener _listener = new();
+        private readonly HttpListener _listener;
         private readonly CancellationTokenSource _stop = new();
         private readonly Task _loop;
         public readonly List<(string Method, string Path, string? Authorization, string? UserAgent)> Seen = [];
@@ -22,24 +22,13 @@ public sealed class AccountHttpTests
         public LoopbackBackend(DemoAccountBackend backend)
         {
             Backend = backend;
-            var port = FreePort();
-            BaseUrl = new Uri($"http://127.0.0.1:{port}/");
-            _listener.Prefixes.Add(BaseUrl.AbsoluteUri);
-            _listener.Start();
+            (_listener, var url) = Loopback.Listen("127.0.0.1");
+            BaseUrl = new Uri(url);
             _loop = Task.Run(LoopAsync);
         }
 
         public DemoAccountBackend Backend { get; }
         public Uri BaseUrl { get; }
-
-        private static int FreePort()
-        {
-            var socket = new TcpListener(IPAddress.Loopback, 0);
-            socket.Start();
-            var port = ((IPEndPoint)socket.LocalEndpoint).Port;
-            socket.Stop();
-            return port;
-        }
 
         private async Task LoopAsync()
         {
@@ -124,13 +113,10 @@ public sealed class AccountHttpTests
     [Fact]
     public async Task AnUnreachableServerIsATransportErrorNotASignOut()
     {
-        int port;
-        {
-            var socket = new TcpListener(IPAddress.Loopback, 0);
-            socket.Start();
-            port = ((IPEndPoint)socket.LocalEndpoint).Port;
-            socket.Stop();
-        }
+        // Bound and never listening: connections are refused, and no parallel test run can take the port meanwhile.
+        using var closed = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        closed.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        var port = ((IPEndPoint)closed.LocalEndPoint!).Port;
         using var http = new HttpClientAccountHttp();
         var api = new AccountApiClient(http, new Uri($"http://127.0.0.1:{port}/")) { Token = new DemoAccountBackend().MintToken() };
         var invalid = 0;

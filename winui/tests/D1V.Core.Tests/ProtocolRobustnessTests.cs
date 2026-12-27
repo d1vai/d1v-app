@@ -326,6 +326,11 @@ public class OversizedFrameTests
 
         public int[] LimitsAsked { get { lock (_lock) return Limits.ToArray(); } }
 
+        /// <summary>Leaves the first tasks.list unanswered, so it is waiting when a page resets the connection.</summary>
+        public bool HoldFirstTaskList { get; init; }
+        private int _taskLists;
+        public int TaskLists => Volatile.Read(ref _taskLists);
+
         public ScriptedLocalTransport Connect() => new((line, transport) =>
         {
             if (Daemons.RequestOf(line) is not { } request) return [];
@@ -334,7 +339,8 @@ public class OversizedFrameTests
             {
                 case LocalMethod.Hello: return [Result("""{"protocol":1,"daemon_version":"0.9.0","pid":7}""")];
                 case LocalMethod.SessionsList: return [Result("""{"sessions":[]}""")];
-                case LocalMethod.TasksList: return [Result("""{"tasks":[]}""")];
+                case LocalMethod.TasksList:
+                    return Interlocked.Increment(ref _taskLists) == 1 && HoldFirstTaskList ? [] : [Result("""{"tasks":[]}""")];
                 case LocalMethod.SessionsGet:
                     return [Result("""{"session":{"id":"s1","title":"T","cwd":"/x","state":"idle","preset":"ask","engine":"native","model":"m","color":1,"last_seq":0,"created_at":1,"updated_at":2},"live_text":""}""")];
                 case LocalMethod.InboxList: return [Result("""{"items":[]}""")];
@@ -376,6 +382,20 @@ public class OversizedFrameTests
         // 500 → 250 → 125 → 62 → 31: halves until a page fits, then keeps that size.
         Assert.Equal([500, 250, 125, 62, 31, 31, 31, 31], daemon.LimitsAsked);
         Assert.Equal(31, store.BackfillLimit("s1"));
+        Assert.Null(store.LastError);
+        store.Disconnect();
+    });
+
+    [Fact]
+    public Task AListThatWasWaitingWhenAPageWasTooLargeShowsNoErrorOfItsOwn() => StoreTesting.OnUi(async ui =>
+    {
+        var daemon = new PagingDaemon(largestLimit: 40, events: 100) { HoldFirstTaskList = true };
+        var store = LocalAgentStore.Scripted(daemon.Connect, ui, Fast);
+        store.Connect(launchDaemon: false);
+        await StoreTesting.Eventually(() => daemon.TaskLists == 1, "the lists were not asked for");
+        store.Open("s1");
+        store.Apply(new LocalNotification.Event(new LocalEvent("s1", 101, 101, new LocalEventBody.AssistantText("t", "e101"))));
+        await StoreTesting.Eventually(() => store.TranscriptFor("s1").LastSeq == 101, "gap not filled", timeout: 15);
         Assert.Null(store.LastError);
         store.Disconnect();
     });

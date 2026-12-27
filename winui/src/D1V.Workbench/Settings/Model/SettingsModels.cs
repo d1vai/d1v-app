@@ -109,7 +109,7 @@ public sealed class ProvidersModel : INotifyPropertyChanged
             await _store.Client.SaveProviderAsync(parameters);
             await ReloadAsync();
             // The New Session page and the composers read the catalogues again.
-            foreach (var folder in _store.ModelCatalogs.Keys.ToList()) _ = _store.LoadCatalogAsync(folder.Length == 0 ? null : folder, force: true);
+            _store.ReloadCatalogs();
             return null;
         }
         catch (Exception e) when (e.IsMethodNotFound()) { return ViewStrings.T("Providers_UpdateToAdd"); }

@@ -96,17 +96,14 @@ public sealed class ConversationTranscriptView : UserControl
             Margin = new Thickness(0, 1, 0, 0),
         };
         Model.Follow.RequiresUserInput = true;
-        // The end moves whenever the measured height does, also after a settle pass has given up.
-        // Without this a followed transcript could stop short of a message just sent, with no
-        // "Jump to latest" to reach it.
-        Scroller.RegisterPropertyChangedCallback(ScrollViewer.ScrollableHeightProperty, (_, _) =>
-        {
-            if (Model!.Follow.IsFollowing && !_userScrolling) ScrollToEnd();
-        });
         Scroller.ViewChanged += (_, e) =>
         {
             UpdateFollow();
-            if (!e.IsIntermediate) CaptureAnchor();
+            if (!e.IsIntermediate)
+            {
+                CaptureAnchor();
+                ReturnToEndAfterLayout();
+            }
             LoadEarlierIfNearTop();
         };
         Scroller.SizeChanged += (_, e) =>
@@ -134,7 +131,9 @@ public sealed class ConversationTranscriptView : UserControl
         Scroller.AddHandler(KeyDownEvent, new KeyEventHandler((_, e) =>
         {
             if (e.Key is Windows.System.VirtualKey.PageUp or Windows.System.VirtualKey.PageDown or Windows.System.VirtualKey.Home or Windows.System.VirtualKey.End or Windows.System.VirtualKey.Up or Windows.System.VirtualKey.Down or Windows.System.VirtualKey.Space)
-                NoteUserInput();
+                // Not what is typed into a row's field (the note sent with a rejection): a space there scrolls
+                // nothing, and counted as the reader's it turned the card closing into "scrolled up".
+                if (e.OriginalSource is not (TextBox or PasswordBox or RichEditBox)) NoteUserInput();
         }), true);
         // Opening a step group, a tool call or a diff: its row stays where the reader is looking.
         Scroller.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, e) => HoldForDisclosure(e.OriginalSource)), true);
@@ -308,6 +307,22 @@ public sealed class ConversationTranscriptView : UserControl
     /// <summary>Counts offset changes in the next moment (a wheel notch animates for ~250 ms) as the reader's.</summary>
     private void NoteUserInput(double seconds = 0.6) => _userInputUntil = Environment.TickCount64 + (long)(seconds * 1000);
 
+    /// <summary>The content's height the last time the end was asked for.</summary>
+    private double _settledExtent;
+
+    /// <summary>
+    /// The list swapping estimated heights for measured ones, or a recycled row coming back at its old
+    /// height, can leave the offset far from the end after the last settle pass: the reader still follows,
+    /// so there is no "Jump to latest", and the newest rows stay below the view. A move with the height
+    /// unchanged (UI Automation or focus bringing an older row into view) is left alone.
+    /// </summary>
+    private void ReturnToEndAfterLayout()
+    {
+        if (!Model!.Follow.IsFollowing || _userScrolling || _hold is not null || Environment.TickCount64 < _userInputUntil) return;
+        if (Math.Abs(Scroller.ExtentHeight - _settledExtent) < 0.5) return;
+        if (TranscriptLayout.NeedsAnotherPass(Scroller.VerticalOffset, Scroller.ScrollableHeight)) ScrollToEnd();
+    }
+
     private void UpdateFollow() =>
         Model!.Follow.Update(new TranscriptFollow.Position(Scroller.VerticalOffset, Scroller.ScrollableHeight, Scroller.ExtentHeight),
             _userScrolling || Environment.TickCount64 < _userInputUntil);
@@ -364,6 +379,7 @@ public sealed class ConversationTranscriptView : UserControl
         }
         _settleHard = false;
         Scroller.ChangeView(null, Scroller.ScrollableHeight, null, disableAnimation: true);
+        _settledExtent = Scroller.ExtentHeight;
         if (--_settlePasses <= 0) return;
         _scrollQueued = true;
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
@@ -468,6 +484,9 @@ public sealed class ConversationTranscriptView : UserControl
     /// </summary>
     private void OnRowsPrepended()
     {
+        // Ask again while the reader is still near the top. A page added to a session shorter than the
+        // view moves nothing and may not change the list's size, so no other event would ask.
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, LoadEarlierIfNearTop);
         if (_held is not { Count: > 0 } held) return;
         _held = null;
         _anchor = null;

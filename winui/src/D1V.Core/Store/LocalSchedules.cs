@@ -13,8 +13,14 @@ public sealed class LocalSchedules(LocalClient client, IUiDispatcher ui)
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
-    /// <summary>Null until the first list: what had finished by then is not news.</summary>
-    private HashSet<string>? _running;
+    /// <summary>False until the first list: what had finished by then is not news.</summary>
+    private bool _listed;
+    /// <summary>
+    /// Sessions of runs already seen finished, so each is announced once. Lists can arrive out of
+    /// order (a reply is applied at once, <c>schedules.changed</c> with the next flush), so an older
+    /// one may show a finished run as running again.
+    /// </summary>
+    private readonly HashSet<string> _finished = new(StringComparer.Ordinal);
     private readonly HashSet<string> _sessions = new(StringComparer.Ordinal);
 
     public IReadOnlyList<LocalSchedule> All { get; private set; } = [];
@@ -54,20 +60,16 @@ public sealed class LocalSchedules(LocalClient client, IUiDispatcher ui)
             .Select(r => r.SessionId).OfType<string>().ToHashSet(StringComparer.Ordinal);
         _sessions.UnionWith(now);
         var finished = new List<LocalScheduleOutcome>();
-        if (_running is { } before)
-        {
-            var known = All.SelectMany(s => s.Runs).Select(r => r.SessionId).OfType<string>().ToHashSet(StringComparer.Ordinal);
-            foreach (var schedule in list.Schedules)
-                foreach (var run in schedule.Runs)
-                {
-                    if (run.Status is LocalScheduleRunStatus.Running or LocalScheduleRunStatus.Skipped || run.SessionId is not { } id) continue;
-                    // Also a run so short that it was never seen running.
-                    if (!before.Contains(id) && known.Contains(id)) continue;
-                    _sessions.Add(id);
-                    finished.Add(new(schedule.Spec.Name, run));
-                }
-        }
-        _running = now;
+        foreach (var schedule in list.Schedules)
+            foreach (var run in schedule.Runs)
+            {
+                if (run.Status is LocalScheduleRunStatus.Running or LocalScheduleRunStatus.Skipped || run.SessionId is not { } id) continue;
+                // Also a run so short that it was never seen running.
+                if (!_finished.Add(id) || !_listed) continue;
+                _sessions.Add(id);
+                finished.Add(new(schedule.Spec.Name, run));
+            }
+        _listed = true;
         var changed = !All.SequenceEqual(list.Schedules);
         if (changed) All = list.Schedules;
         foreach (var outcome in finished) Finished?.Invoke(outcome);

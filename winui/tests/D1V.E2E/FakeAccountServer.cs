@@ -98,10 +98,12 @@ public sealed class FakeAccountServer : IDisposable
     private byte[] Localize(string path, byte[] body)
     {
         var text = Encoding.UTF8.GetString(body);
-        if (path.EndsWith("/env-vars/export", StringComparison.Ordinal) && JsonNode.Parse(text) is JsonObject export && export["content"] is { } content)
+        // The export sits in the API's {code, msg, data} envelope.
+        if (path.EndsWith("/env-vars/export", StringComparison.Ordinal) && JsonNode.Parse(text) is JsonObject answer
+            && answer["data"] is JsonObject export && export["content"] is { } content)
         {
             export["content"] = $"{content.GetValue<string>()}\nD1V_PAI_BASE_URL={_modelBaseUrl}\n";
-            return Encoding.UTF8.GetBytes(export.ToJsonString());
+            return Encoding.UTF8.GetBytes(answer.ToJsonString());
         }
         return Encoding.UTF8.GetBytes(text.Replace("https://pai.example.invalid/v1", _modelBaseUrl, StringComparison.Ordinal));
     }

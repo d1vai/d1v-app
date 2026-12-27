@@ -51,8 +51,9 @@ public sealed class ComposerDemoTests
         var side = store.Directory.SideSessions("ses_docs")[0];
         Assert.Equal("why sqlite?", side.Title);
         Assert.Equal(Protocol.LocalPermissionPreset.ReadOnly, side.Preset);
-        await StoreTesting.Eventually(() => center.PaneRequest?.Pane == InspectorPane.SideChat, "no side chat pane");
-        Assert.Equal(side.Id, center.SideSelection("ses_docs"));
+        // The pane opens before the daemon answers, and the session can show up before the answer too.
+        await StoreTesting.Eventually(() => center.SideSelection("ses_docs") == side.Id, "the side chat is not selected");
+        Assert.Equal(InspectorPane.SideChat, center.PaneRequest?.Pane);
         Assert.DoesNotContain(store.Sessions, s => s.Id == side.Id); // side sessions are not listed
         Assert.True(state.IsEmpty); // the command left the field
         await StoreTesting.Eventually(() => store.LastAssistantText(side.Id) == DemoLocalDaemon.SideAnswer, "no answer");

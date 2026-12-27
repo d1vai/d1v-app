@@ -48,6 +48,16 @@ public static class UI
         return block;
     }
 
+    /// <summary>For a field inside a rounded box of its own: no second box inside it on hover or focus.</summary>
+    public static void BorderlessField(TextBox box)
+    {
+        box.BorderThickness = new Thickness(0);
+        box.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
+        foreach (var key in new[] { "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" })
+            box.Resources[key] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+    }
+
     /// <summary>Keeps a wrapping field's placeholder on one line, ending in an ellipsis when the field is narrow.</summary>
     public static void SingleLinePlaceholder(TextBox box)
     {

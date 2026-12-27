@@ -119,6 +119,26 @@ public class RewindImportScheduleTests
         Assert.Equal("Claude Code", ScheduleText.ProviderName("agent:claude"));
     }
 
+    /// <summary>A reply is applied at once and a notification with the next flush, so an older list can follow a newer one.</summary>
+    [Fact]
+    public void AnOlderListThatShowsAFinishedRunAsRunningDoesNotAnnounceItAgain()
+    {
+        using var ui = new SingleThreadDispatcher();
+        var schedules = new LocalSchedules(new D1V.Core.Client.LocalClient(_ => throw new InvalidOperationException("not connected")), ui);
+        var finished = new List<LocalScheduleOutcome>();
+        schedules.Finished += finished.Add;
+        LocalSchedulesList List(LocalScheduleRunStatus status) => new([new LocalSchedule(
+            new LocalScheduleSpec { Id = "sch", Name = "Errors", Prompt = "check", Cwd = "/w" }, 0, null,
+            [new LocalScheduleRun(1, status, "ses_run")])]);
+
+        schedules.Apply(new LocalSchedulesList([]));
+        schedules.Apply(List(LocalScheduleRunStatus.Succeeded));
+        schedules.Apply(List(LocalScheduleRunStatus.Running));
+        schedules.Apply(List(LocalScheduleRunStatus.Succeeded));
+
+        Assert.Single(finished);
+    }
+
     [Fact]
     public Task AScheduledRunIsAnnouncedOnce() => StoreTesting.OnUi(async ui =>
     {

@@ -91,13 +91,7 @@ public sealed class AccountWorkbenchLink : IDisposable
     }
 
     /// <summary>The PAI provider's availability may have changed: read the model catalogues again.</summary>
-    private void ReloadCatalogs()
-    {
-        _store.Dispatcher.Post(() =>
-        {
-            foreach (var folder in _store.ModelCatalogs.Keys.ToList()) _ = _store.LoadCatalogAsync(folder.Length == 0 ? null : folder, force: true);
-        });
-    }
+    private void ReloadCatalogs() => _store.Dispatcher.Post(_store.ReloadCatalogs);
 
     public void Dispose()
     {
