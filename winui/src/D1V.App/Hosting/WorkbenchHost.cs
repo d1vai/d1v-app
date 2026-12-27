@@ -60,6 +60,7 @@ public sealed class WorkbenchHost : IWorkbenchHost
             if (e.PropertyName == nameof(LocalAgentStore.SelectedSessionId) && !_selecting && services.Store.SelectedSessionId is { } id) SessionSelected?.Invoke(id);
         };
         ConversationViews.Initialize();
+        AppServices.StartComputerUse(services);
     }
 
     private EntryPhase _phase;
