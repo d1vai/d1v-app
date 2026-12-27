@@ -278,7 +278,7 @@
   <data name="OpenFolder_Name" xml:space="preserve"><value>New session in folder…</value></data>
   <data name="Sessions_Shortcuts" xml:space="preserve"><value>Previous or next session: Ctrl+Shift+[ and ]. Jump to one: Ctrl+1 to 9.</value></data>
   <data name="Menu_Help" xml:space="preserve"><value>Help and docs</value></data>
-  <data name="Menu_PlanUsage" xml:space="preserve"><value>Account, plan and usage…</value></data>
+  <data name="Menu_PlanUsage" xml:space="preserve"><value>Plan &amp; Usage</value></data>
   <data name="Menu_Reload" xml:space="preserve"><value>Reload session</value></data>
   <data name="FolderHints_OpenSettings" xml:space="preserve"><value>Open developer settings</value></data>
   <data name="Hotkey_Record" xml:space="preserve"><value>Press a shortcut…</value></data>

@@ -183,14 +183,21 @@ public sealed partial class TerminalPanel : UserControl, ICloudPage
         var column = Ui.Column(12,
             Ui.Text(T("StartDetail"), 13, P.SecondaryText, wrap: true));
         if (_projectId is not null && (_context.Project?.Project ?? _context.Cloud.Projects.Find(_projectId)) is { } project)
-            column.Children.Add(Ui.Button(CloudStrings.TF("Terminal_OpenIn", project.DisplayName), (_, _) => Open(project.Id, project.DisplayName), accent: true));
+            column.Children.Add(Wrapped(Ui.Button(CloudStrings.TF("Terminal_OpenIn", project.DisplayName), (_, _) => Open(project.Id, project.DisplayName), accent: true)));
         column.Children.Add(Ui.Button(T("OpenWorkspace"), (_, _) => Open(null, ""), accent: _projectId is null));
         if (_projectId is null)
             foreach (var item in _context.Cloud.Projects.Projects.Where(p => p.Status != "archived").Take(30))
-                column.Children.Add(Ui.Button(CloudStrings.TF("Terminal_OpenIn", item.DisplayName), (_, _) => Open(item.Id, item.DisplayName)));
+                column.Children.Add(Wrapped(Ui.Button(CloudStrings.TF("Terminal_OpenIn", item.DisplayName), (_, _) => Open(item.Id, item.DisplayName))));
         column.MaxWidth = CloudUi.ContentWidth;
         column.Margin = new Thickness(24);
         return Ui.PageScroller(column);
+    }
+
+    /// <summary>A project name can be longer than the page is wide: the label wraps instead of being cut.</summary>
+    private static Button Wrapped(Button button)
+    {
+        button.Content = new TextBlock { Text = (string)button.Content, TextWrapping = TextWrapping.Wrap };
+        return button;
     }
 
     /// <summary>What covers the terminal while it cannot be used; null when it can.</summary>

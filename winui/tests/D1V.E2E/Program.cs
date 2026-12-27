@@ -1211,7 +1211,8 @@ public static class Program
         string? skipped = null;
         try { action(); }
         catch (SkipException e) { skipped = "skipped: " + e.Message; }
-        catch (Exception e) { error = e.Message; }
+        // The report keeps the message; the console also keeps the type and where it was thrown.
+        catch (Exception e) { error = e.Message; Console.WriteLine("   " + e); }
         if (error is not null && _window is not null)
         {
             // What the window holds, for finding out why a step failed.

@@ -13,7 +13,7 @@ public sealed partial class ShellWindow
     /// <summary>The voice control session's own sidebar row: it is not listed among the projects.</summary>
     private void SetUpVoiceRow()
     {
-        if (VoiceHost.Current is not { } voice || ProjectsButton.Parent is not StackPanel rows) return;
+        if (VoiceHost.Current is not { } voice) return;
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         content.Children.Add(new FontIcon { Glyph = "\uE720", FontSize = 14, Width = 20 });
         content.Children.Add(new TextBlock { Text = L.T("Voice Control"), FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
@@ -27,7 +27,7 @@ public sealed partial class ShellWindow
         {
             if (await voice.Agent.OpenSessionAsync() is { } id) ShowSession(id, bringToFront: false);
         });
-        rows.Children.Insert(0, button);
+        SidebarExtraRows.Children.Add(button);
 
         void Update() => button.Visibility = voice.Settings.Enabled || VoiceSession.Current(voice.Store.Sessions, voice.Settings.SessionId) is not null
             ? Visibility.Visible : Visibility.Collapsed;

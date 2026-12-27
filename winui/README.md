@@ -294,13 +294,14 @@ local agent on this PC is too old for …"). Both reset when the client reconnec
 - File Explorer replaces Finder ("Show in File Explorer", the Explorer verb); toasts replace
   notifications, with Approve/Reject buttons; the tray icon replaces the menu bar item; the taskbar
   shows progress and a badge.
-- Projects is native (list, create, a project's Overview; see [docs/CLOUD-PAGES.md](docs/CLOUD-PAGES.md)); Community and a project's other tabs open on d1v.ai.
+- Projects, the project tabs (with cloud chat and terminal), Community and the account pages are native
+  (see [docs/CLOUD-PAGES.md](docs/CLOUD-PAGES.md)). As on the Mac, they are opened from the account menu.
 
 ## Known gaps
 
-- Cloud: community, cloud chat and the cloud terminal are not native yet (docs/CLOUD-PAGES.md).
+- Cloud: some actions still open d1v.ai (checkout, avatar, repository files, storage upload).
 - New Session does not show the platform's folder hints yet (long paths off, Dev Drive, network
   share: `IFolderAdvisor` exists in D1V.Platform).
-- Voice input is not ported.
+- Voice Control uses the on-device Windows recognizer; it needs the language's speech pack.
 - The end-to-end run covers the flows above; IME, drag-and-drop, Windows Hello, toast buttons,
   the tray, Narrator and high contrast are checked by hand (see the latest integration report).

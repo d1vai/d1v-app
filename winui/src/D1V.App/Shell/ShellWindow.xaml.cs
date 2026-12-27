@@ -125,9 +125,8 @@ public sealed partial class ShellWindow : Window, IShellContext
         Root.SizeChanged += (_, _) => Guarded("size changed", UpdateAdaptiveLayout);
         Root.ActualThemeChanged += (_, _) => Guarded("theme changed", OnThemeChanged);
         var connectivity = AppServices.Get<D1V.Platform.SystemServices.ConnectivityMonitor>();
-        UpdateCloudButtons(connectivity.IsOnline);
         connectivity.Changed += online =>
-            DispatcherQueue.TryEnqueue(() => { SetTitleItem(OfflineChip, !online); UpdateCloudButtons(online); });
+            DispatcherQueue.TryEnqueue(() => { SetTitleItem(OfflineChip, !online); BuildAccountMenu(); });
         _host.Catalog.Sessions.CollectionChanged += OnSessionsChanged;
         foreach (var session in _host.Catalog.Sessions) session.PropertyChanged += OnSessionPropertyChanged;
         _host.EntryChanged += UpdateEntry;
@@ -841,8 +840,6 @@ public sealed partial class ShellWindow : Window, IShellContext
         // Buttons whose content is a layout of several texts have no name of their own for Narrator and UI Automation.
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(NewSessionButton, Loc.Get("NewSessionText/Text"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(BackgroundTasksButton, Loc.Get("BackgroundTasksText/Text"));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ProjectsButton, Loc.Get("ProjectsText/Text"));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CommunityButton, Loc.Get("CommunityText/Text"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(OpenFolderButton, Loc.Get("OpenFolder_Name"));
         ToolTipService.SetToolTip(OpenFolderButton, Loc.Get("OpenFolder_Name") + " (Ctrl+O)");
         ToolTipService.SetToolTip(SessionsHeaderText, Loc.Get("Sessions_Shortcuts"));
@@ -1035,6 +1032,18 @@ public sealed partial class ShellWindow : Window, IShellContext
         AccountMenu.Items.Add(MenuHeader(Loc.Format("Menu_ThisPC", AppServices.DeviceIdentity().DisplayName), null));
         AccountMenu.Items.Add(new MenuFlyoutSeparator());
         AddCloudItems();
+        // The cloud screens live here, not in the sidebar (AccountMenuPopover on the Mac).
+        AccountMenu.Items.Add(CloudMenuItem(Loc.Get("ProjectsText/Text"), "\uE74C", () => OpenCloud(CloudPage.Projects)));
+        AccountMenu.Items.Add(CloudMenuItem(D1V.Workbench.Cloud.CloudStrings.T("Tab_Terminal"), "\uE756",
+            () => ShowAccountPages(new D1V.Workbench.Cloud.TerminalRoute(), "Tab_Terminal")));
+        AccountMenu.Items.Add(CloudMenuItem(Loc.Get("CommunityText/Text"), "\uE774", () => OpenCloud(CloudPage.Community)));
+        AccountMenu.Items.Add(new MenuFlyoutSeparator());
+        if (account.IsSignedIn)
+        {
+            AccountMenu.Items.Add(CloudMenuItem(Loc.Get("Menu_PlanUsage"), "\uE9D9", () => ShowAccountPages(new D1V.Workbench.Cloud.PlanRoute(), "Account_PlanTitle")));
+            AccountMenu.Items.Add(CloudMenuItem(D1V.Workbench.Cloud.CloudStrings.T("Account_Title"), "\uE77B",
+                () => ShowAccountPages(new D1V.Workbench.Cloud.AccountRoute(), "Account_Title")));
+        }
         AccountMenu.Items.Add(MenuItem("Update_New", "\uE735", () => _ = ShowReleaseTourAsync(replay: true)));
         var settings = MenuItem("Menu_Settings", "", () => App.Current?.ShowSettings());
         settings.KeyboardAcceleratorTextOverride = "Ctrl+,";
@@ -1045,9 +1054,6 @@ public sealed partial class ShellWindow : Window, IShellContext
         AccountMenu.Items.Add(MenuItem("Menu_Feedback", "\uED15", () => Guarded("open mail", () => AppServices.Get<IShellLauncher>().Open(FeedbackMail))));
         if (account.IsSignedIn)
         {
-            AccountMenu.Items.Add(MenuItem("Menu_PlanUsage", "\uE77B", () => ShowAccountPages(new D1V.Workbench.Cloud.PlanRoute(), "Account_PlanTitle")));
-            AccountMenu.Items.Add(D1V.Workbench.Common.Ui.MenuItem(D1V.Workbench.Cloud.CloudStrings.T("Account_Title"), "\uE77B",
-                () => ShowAccountPages(new D1V.Workbench.Cloud.AccountRoute(), "Account_Title")));
             AccountMenu.Items.Add(MenuItem("Menu_SignOut", "\uF3B1", () => _ = ConfirmSignOutAsync()));
         }
         else
@@ -1190,13 +1196,11 @@ public sealed partial class ShellWindow : Window, IShellContext
         {
             ShellPage.NewSession => NewSessionButton,
             ShellPage.BackgroundTasks => BackgroundTasksButton,
-            ShellPage.Cloud => title == CloudPages.Title(CloudPage.Projects) ? ProjectsButton
-                : title == CloudPages.Title(CloudPage.Community) ? CommunityButton : null,
             _ => null,
         };
         var plain = (Style)Application.Current.Resources["SubtleButtonStyle"];
         var marked = (Style)Root.Resources["SidebarSelectedButtonStyle"];
-        foreach (var button in new[] { NewSessionButton, BackgroundTasksButton, ProjectsButton, CommunityButton })
+        foreach (var button in new[] { NewSessionButton, BackgroundTasksButton })
         {
             button.Style = button == selected ? marked : plain;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, button == selected ? Loc.Get("Page_Current") : "");
@@ -1330,8 +1334,6 @@ public sealed partial class ShellWindow : Window, IShellContext
     private void OnImportSessions(object sender, RoutedEventArgs e) => D1V.Controls.AsyncHandler.Run(() => _host.ShowSessionImportAsync(this));
 
     private void OnBackgroundTasks(object sender, RoutedEventArgs e) => ShowBackgroundTasks(bringToFront: false);
-    private void OnProjects(object sender, RoutedEventArgs e) => OpenCloud(CloudPage.Projects);
-    private void OnCommunity(object sender, RoutedEventArgs e) => OpenCloud(CloudPage.Community);
 
     /// <summary>
     /// A cloud page the app has is shown here (it has its own offline state). The others are
@@ -1345,15 +1347,17 @@ public sealed partial class ShellWindow : Window, IShellContext
 
     private static void OpenWeb(Uri url) => Guarded("open web page", () => AppServices.Get<IShellLauncher>().Open(url.ToString()));
 
-    private void UpdateCloudButtons(bool online)
+    /// <summary>
+    /// A row of the account menu that needs d1v.ai: offline it is disabled and shows the no-network
+    /// icon, with the reason on hover (the Mac's OnlineGate).
+    /// </summary>
+    private MenuFlyoutItem CloudMenuItem(string text, string glyph, Action open)
     {
-        foreach (var button in new[] { ProjectsButton, CommunityButton })
-        {
-            button.Opacity = online ? 1 : 0.6;
-            var page = button == ProjectsButton ? CloudPage.Projects : CloudPage.Community;
-            var native = D1V.Workbench.Cloud.CloudAreas.NativeRoute(page) is not null;
-            ToolTipService.SetToolTip(button, !online ? Loc.Get("Cloud_Offline") : native ? null : Loc.Get("Cloud_OpensInBrowser"));
-        }
+        var online = AppServices.Get<D1V.Platform.SystemServices.ConnectivityMonitor>().IsOnline;
+        var item = D1V.Workbench.Common.Ui.MenuItem(text, online ? glyph : "\uEB5E", open);
+        item.IsEnabled = online;
+        if (!online) ToolTipService.SetToolTip(item, Loc.Get("Cloud_Offline"));
+        return item;
     }
 
     private void ShowDaemonLog() => Guarded("show log", () =>

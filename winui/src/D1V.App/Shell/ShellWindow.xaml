@@ -187,33 +187,8 @@
                     <TextBlock x:Name="BackgroundTasksCount" Grid.Column="2" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
                 </Grid>
             </Button>
-            <!-- Cloud pages: placeholders in this build (they say why); dimmed while unavailable. -->
-            <StackPanel Grid.Row="3" Spacing="2">
-                <Button x:Name="ProjectsButton" Style="{StaticResource SubtleButtonStyle}" HorizontalAlignment="Stretch"
-                        HorizontalContentAlignment="Left" Height="32" Click="OnProjects">
-                    <Grid ColumnSpacing="10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="20" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <FontIcon Glyph="&#xE74C;" FontSize="14" />
-                        <TextBlock x:Uid="ProjectsText" Grid.Column="1" FontSize="14" VerticalAlignment="Center" />
-                    </Grid>
-                </Button>
-                <Button x:Name="CommunityButton" Style="{StaticResource SubtleButtonStyle}" HorizontalAlignment="Stretch"
-                        HorizontalContentAlignment="Left" Height="32" Click="OnCommunity">
-                    <Grid ColumnSpacing="10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="20" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <FontIcon Glyph="&#xE774;" FontSize="14" />
-                        <TextBlock x:Uid="CommunityText" Grid.Column="1" FontSize="14" VerticalAlignment="Center" />
-                    </Grid>
-                </Button>
-            </StackPanel>
+            <!-- The voice control session's row (cloud pages are in the account menu, as on the Mac). -->
+            <StackPanel x:Name="SidebarExtraRows" Grid.Row="3" Spacing="2" />
             <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="4" Margin="8,8,0,4">
                 <TextBlock x:Name="SessionsHeaderText" x:Uid="SessionsHeader" Style="{StaticResource WorkbenchSectionTextStyle}" VerticalAlignment="Center" />
                 <Button x:Name="OpenFolderButton" Style="{StaticResource SubtleButtonStyle}" Width="28" Height="28" Padding="0" Click="OnOpenFolder">
