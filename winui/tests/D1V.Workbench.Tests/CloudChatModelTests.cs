@@ -56,7 +56,8 @@ public sealed class CloudChatModelTests
 
         public async IAsyncEnumerable<JsonElement> FramesAsync(string sessionId, string? websocketUrl, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
-            var channel = Channel.CreateUnbounded<string>();
+            // Continues the reader on the writing thread, so it reaches the Pump at once, not by way of the thread pool.
+            var channel = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { AllowSynchronousContinuations = true });
             Connections.Add(channel);
             await foreach (var text in channel.Reader.ReadAllAsync(cancellationToken))
                 yield return ChatJson.Parse(text)!.Value;
