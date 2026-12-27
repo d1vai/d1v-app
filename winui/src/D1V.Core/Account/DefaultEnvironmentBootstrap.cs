@@ -64,6 +64,8 @@ public sealed class DefaultEnvironmentBootstrap
     public const string Separator = " · ";
     public const string KeyVariable = "D1V_PAI_API_KEY";
     public const string BaseUrlVariable = "D1V_PAI_BASE_URL";
+    /// <summary>Set while the daemon may still hold the environment of an account that was left.</summary>
+    public const string ClearPendingKey = "localWorkbench.defaultEnvironment.clearPending";
 
     private readonly AccountApiClient _api;
     private readonly IDeviceIdentity _device;
@@ -173,20 +175,29 @@ public sealed class DefaultEnvironmentBootstrap
         return task;
     }
 
+    /// <summary>The daemon cannot be told now: it is cleared before anything else once it can be.</summary>
+    public void MarkClearPending() => _settings.Set(ClearPendingKey, "true");
+
+    /// <summary>Does a clearing that could not be done when the account was left.</summary>
+    public Task ClearPendingAsync(LocalClient client) => _settings.Get(ClearPendingKey) == "true" ? SignOutAsync(client) : Task.CompletedTask;
+
     private async Task ClearAsync(Task? previous, Task<Outcome>? running, LocalClient? client)
     {
         if (previous is not null) await previous;
         if (running is not null) await running;
         if (client is null) return;
+        MarkClearPending();
         try
         {
             await client.ClearDefaultEnvAsync();
+            _settings.Set(ClearPendingKey, null);
             _log.Trace("account: the daemon's default environment was cleared");
             Changed?.Invoke();
         }
-        catch (Exception)
+        catch (Exception e)
         {
-            // An older daemon, or not connected: nothing this app can reach to clear.
+            // An older daemon has nothing to clear; one that cannot be reached is cleared later.
+            if (e.IsMethodNotFound()) _settings.Set(ClearPendingKey, null);
         }
     }
 
@@ -240,6 +251,12 @@ public sealed class DefaultEnvironmentBootstrap
                 return Outcome.Unsupported;
             }
             var current = status.DefaultEnv?.ProjectId;
+            if (_settings.Get(ClearPendingKey) == "true")
+            {
+                await client.ClearDefaultEnvAsync();
+                _settings.Set(ClearPendingKey, null);
+                current = null;
+            }
             var remembered = RememberedProjectId(context.UserId);
             if (remembered is { } id && current == id)
             {

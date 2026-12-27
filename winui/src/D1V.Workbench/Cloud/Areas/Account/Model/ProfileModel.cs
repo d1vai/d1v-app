@@ -65,7 +65,8 @@ public sealed class ProfileModel(AccountPagesApi api, AccountStore account)
         ? CloudAction.RunAsync(async () =>
         {
             await api.DeleteAccountAsync(code.Trim());
-            account.SignOut();
+            // The deleted account goes; another saved one takes over.
+            _ = account.SignOutCurrentAsync();
         })
         : Task.FromResult<string?>("");
 

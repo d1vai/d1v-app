@@ -92,7 +92,9 @@ public sealed partial class AccountSettingsPage : UserControl
         {
             XamlRoot = XamlRoot,
             Title = AccountStrings.T("Acct_SignOutConfirm"),
-            Content = AccountStrings.T("Acct_SignOutDetail"),
+            Content = _services.Entry.OtherAccounts.Count > 0
+                ? AccountStrings.T("Acct_SignOutDetail") + "\n" + AccountStrings.T("Acct_OthersStay")
+                : AccountStrings.T("Acct_SignOutDetail"),
             PrimaryButtonText = AccountStrings.T("Acct_SignOut"),
             CloseButtonText = AccountStrings.T("Acct_Cancel"),
             DefaultButton = ContentDialogButton.Close,

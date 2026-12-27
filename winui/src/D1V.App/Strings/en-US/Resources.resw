@@ -297,4 +297,8 @@
   <data name="Approval_SettingDescription" xml:space="preserve"><value>Ask for Windows Hello before Always Allow, and before allowing anything the agent flags as dangerous or that reaches outside the project.</value></data>
   <data name="Approval_SetUpHello" xml:space="preserve"><value>Set up Windows Hello in Windows Settings first.</value></data>
   <data name="Menu_Feedback" xml:space="preserve"><value>Send feedback…</value></data>
+  <data name="Menu_AddAccount" xml:space="preserve"><value>Add account…</value></data>
+  <data name="Menu_SignOutOf" xml:space="preserve"><value>Sign out of {0}</value></data>
+  <data name="SignOut_OthersStay" xml:space="preserve"><value>Your other accounts stay signed in.</value></data>
+  <data name="Account_SwitchFailed" xml:space="preserve"><value>Couldn’t switch accounts</value></data>
 </root>

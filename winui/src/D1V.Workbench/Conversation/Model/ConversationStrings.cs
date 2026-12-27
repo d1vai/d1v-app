@@ -33,6 +33,7 @@ public static class ConversationStrings
         ["PlaceholderRunning"] = "Steer the agent, Ctrl+Enter to queue",
         ["PlaceholderIdle"] = "Message the agent, / for commands, @ for files…",
         ["Stop"] = "Stop (Ctrl+.)",
+        ["Stopping"] = "Stopping…",
         ["Send"] = "Send",
         ["Queue"] = "Queue (Ctrl+Enter)",
         ["Attach"] = "Add attachments",

@@ -40,6 +40,8 @@ public sealed class AccountApiClient
     private readonly TimeProvider _time;
     private readonly object _gate = new();
     private string? _token;
+    /// <summary>Bumped when the owner sets a token (not by a refresh): which session a request belongs to.</summary>
+    private int _session;
     private Task<RefreshOutcome>? _refresh;
     private string? _refreshFor;
     private DateTimeOffset _lastProactiveAttempt = DateTimeOffset.MinValue;
@@ -62,14 +64,25 @@ public sealed class AccountApiClient
     public string? Token
     {
         get { lock (_gate) return _token; }
-        set { lock (_gate) { _token = NormalizedToken(value); if (_token is not null) _invalidReportedFor = null; } }
+        set { lock (_gate) { _session++; _token = NormalizedToken(value); if (_token is not null) _invalidReportedFor = null; } }
+    }
+
+    /// <summary>
+    /// The same server with a token of its own (or none): to check another account, or to sign in,
+    /// without touching the current session. A 401 there signs nobody out.
+    /// </summary>
+    public AccountApiClient Scoped(string? token)
+    {
+        var client = new AccountApiClient(_http, BaseUrl, _locale, _log, _time) { Token = token };
+        client.Reachability += reachable => Reachability?.Invoke(reachable);
+        return client;
     }
 
     /// <summary>A refresh produced a new token (any thread). The owner stores it.</summary>
     public event Action<string>? TokenRefreshed;
 
-    /// <summary>The server confirmed the session is no longer valid (any thread). Raised once per token.</summary>
-    public event Action? SessionInvalid;
+    /// <summary>The server confirmed this token is no longer valid (any thread). Raised once per token.</summary>
+    public event Action<string>? SessionInvalid;
 
     /// <summary>After each request: true when the server answered, false when it could not be reached (any thread).</summary>
     public event Action<bool>? Reachability;
@@ -269,17 +282,25 @@ public sealed class AccountApiClient
     public async Task<JsonElement?> RequestAsync(AccountHttpMethod method, string path, IReadOnlyList<(string, string?)>? query, byte[]? body, TimeSpan? timeout,
         CancellationToken ct = default)
     {
-        var sent = Token;
+        string? sent;
+        int session;
+        lock (_gate) (sent, session) = (_token, _session);
         try
         {
             return await PerformAsync(method, path, query, body, timeout, sent, ct).ConfigureAwait(false);
         }
         catch (AccountApiException e) when (e.IsUnauthorized && sent is not null && !IsPublicEndpoint(path))
         {
-            var current = Token;
+            string? current;
+            lock (_gate)
+            {
+                // Signed out or another account since: never repeat this request with its token.
+                if (session != _session) throw;
+                current = _token;
+            }
             if (current is not null && current != sent)
             {
-                // Another request already refreshed (or a new sign-in happened): retry with that token.
+                // Another request already refreshed: retry with that token.
                 return await RetryAsync(method, path, query, body, timeout, current, ct).ConfigureAwait(false);
             }
             if (current is null) throw;
@@ -329,7 +350,7 @@ public sealed class AccountApiClient
             _invalidReportedFor = token;
         }
         _log.Trace("account: session rejected by the server");
-        SessionInvalid?.Invoke();
+        SessionInvalid?.Invoke(token);
     }
 
     private async Task<JsonElement?> PerformAsync(AccountHttpMethod method, string path, IReadOnlyList<(string, string?)>? query, byte[]? body, TimeSpan? timeout,

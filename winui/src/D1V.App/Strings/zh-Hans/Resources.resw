@@ -297,4 +297,8 @@
   <data name="Approval_SettingDescription" xml:space="preserve"><value>在“始终允许”之前，以及放行智能体标记为危险或超出项目范围的操作之前，要求通过 Windows Hello 验证。</value></data>
   <data name="Approval_SetUpHello" xml:space="preserve"><value>请先在 Windows 设置中设置 Windows Hello。</value></data>
   <data name="Menu_Feedback" xml:space="preserve"><value>发送反馈…</value></data>
+  <data name="Menu_AddAccount" xml:space="preserve"><value>添加账号…</value></data>
+  <data name="Menu_SignOutOf" xml:space="preserve"><value>退出登录 {0}</value></data>
+  <data name="SignOut_OthersStay" xml:space="preserve"><value>其他账号保持登录。</value></data>
+  <data name="Account_SwitchFailed" xml:space="preserve"><value>无法切换账号</value></data>
 </root>

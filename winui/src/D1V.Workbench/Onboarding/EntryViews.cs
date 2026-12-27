@@ -29,6 +29,10 @@ public sealed partial class EntryView : UserControl
     private readonly EntryModel _model;
     private readonly SignInModel? _signIn;
     private readonly StackPanel _flow = new() { Spacing = 10 };
+    private readonly StackPanel _saved = new() { Spacing = 10 };
+    private readonly Button _localButton;
+    private readonly Button _back;
+    private string? _savedKey;
     private readonly TextBlock _offerDetail;
     private readonly InfoBar _offline;
     private readonly InfoBar _expired;
@@ -65,12 +69,14 @@ public sealed partial class EntryView : UserControl
         };
         AutomationProperties.SetName(localButton, AccountStrings.T("Acct_UseLocal"));
         localButton.Click += (_, _) => _model.ChooseLocalOnly();
+        _localButton = localButton;
+        _back = Link("", _model.CancelAddingAccount);
         _offerDetail = new TextBlock { FontSize = 12, Foreground = p.SecondaryText, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
 
         var terms = TermsLine(p);
         // The error sits in the step it belongs to (BuildStep puts it under the fields), not above the page.
-        var column = Ui.Column(12, SignInLogo.Brand(), title, tagline, new Border { Height = 10 }, _expired, _offline, _flow,
-            new Border { Height = 1, Background = p.Divider, Margin = new Thickness(0, 6, 0, 6) }, localButton, _offerDetail, new Border { Height = 8 }, terms);
+        var column = Ui.Column(12, SignInLogo.Brand(), title, tagline, new Border { Height = 10 }, _expired, _offline, _saved, _flow,
+            new Border { Height = 1, Background = p.Divider, Margin = new Thickness(0, 6, 0, 6) }, localButton, _offerDetail, _back, new Border { Height = 8 }, terms);
         column.MaxWidth = 380;
         column.HorizontalAlignment = HorizontalAlignment.Center;
         column.VerticalAlignment = VerticalAlignment.Center;
@@ -98,8 +104,19 @@ public sealed partial class EntryView : UserControl
         _offerDetail.Text = _model.OfferDetail;
         _offline.IsOpen = state.ShowsOfflineNotice;
         _expired.IsOpen = state.ShowsExpiredNotice;
-        _error.Message = _signIn?.Error ?? "";
-        _error.IsOpen = _signIn?.Error is not null;
+        var switchError = _model.Account?.SwitchError;
+        _error.Message = _signIn?.Error ?? (switchError is null ? "" : AccountStrings.Message(switchError));
+        _error.IsOpen = _signIn?.Error is not null || switchError is not null;
+        var adding = _model.Account?.IsAddingAccount == true;
+        // Adding an account: the way back replaces the local-only offer.
+        _localButton.Visibility = _offerDetail.Visibility = adding ? Visibility.Collapsed : Visibility.Visible;
+        _back.Visibility = adding ? Visibility.Visible : Visibility.Collapsed;
+        if (adding && _model.Account?.User is { } user)
+        {
+            _back.Content = AccountStrings.TF("Acct_BackTo", user.DisplayName);
+            AutomationProperties.SetName(_back, AccountStrings.TF("Acct_BackTo", user.DisplayName));
+        }
+        ShowSavedAccounts();
         var step = _signIn?.Step ?? SignInStep.Choose;
         if (_shownStep != step)
         {
@@ -119,6 +136,32 @@ public sealed partial class EntryView : UserControl
         if (_primary is not null) AutomationProperties.SetName(_primary, _signIn?.IsWorking == true ? AccountStrings.T("Acct_SigningIn") : PrimaryText(step));
         _flow.IsHitTestVisible = _signIn?.IsWorking != true;
         UpdateResend();
+    }
+
+    /// <summary>One click for each account already saved on this PC.</summary>
+    private void ShowSavedAccounts()
+    {
+        var accounts = _model.OtherAccounts;
+        var busy = _model.Account?.IsSwitching == true || !_model.IsOnline;
+        var key = busy + "|" + string.Join("|", accounts.Select(a => $"{a.Id}:{a.Name}"));
+        if (key == _savedKey) return;
+        _savedKey = key;
+        _saved.Children.Clear();
+        foreach (var account in accounts)
+        {
+            var id = account.Id;
+            var button = new Button
+            {
+                Content = new TextBlock { Text = AccountStrings.TF("Acct_ContinueAs", account.Name), TextTrimming = TextTrimming.CharacterEllipsis },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                MinHeight = 40,
+                IsEnabled = !busy,
+            };
+            AutomationProperties.SetName(button, AccountStrings.TF("Acct_ContinueAs", account.Name));
+            button.Click += (_, _) => _ = _model.SwitchAccountAsync(id);
+            _saved.Children.Add(button);
+        }
     }
 
     private static string PrimaryText(SignInStep step) => AccountStrings.T(step == SignInStep.Email ? "Acct_Continue" : "Acct_SignIn");

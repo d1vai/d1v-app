@@ -187,6 +187,18 @@ public interface IWorkbenchHost
     /// <summary>Ends the D1V session (the caller asked first). The local workbench keeps its sessions.</summary>
     void SignOut();
 
+    /// <summary>The saved accounts other than the current one (all of them when signed out).</summary>
+    IReadOnlyList<D1V.Core.Account.SavedAccount> OtherAccounts { get; }
+    bool IsSwitchingAccount { get; }
+    void AddAccount();
+    void SwitchAccount(long id);
+    /// <summary>Signs out of one saved account (the caller asked first); the others stay.</summary>
+    void RemoveAccount(long id);
+    /// <summary>A session ended (sign-out, expiry or switch): what a window shows of it must go.</summary>
+    event Action? AccountLeft;
+    /// <summary>Why the last switch did not happen, once, while the workbench is shown (the entry screen says it itself); else null.</summary>
+    (string Title, string Message)? TakeAccountNotice();
+
     /// <summary>Cloud Computer: this PC used from the account's phones.</summary>
     D1V.Core.Store.LocalRemoteControl Remote { get; }
 

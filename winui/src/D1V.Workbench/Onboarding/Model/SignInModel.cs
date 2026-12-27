@@ -71,6 +71,8 @@ public sealed class SignInModel : INotifyPropertyChanged
             if (e.PropertyName is nameof(AccountStore.PendingProvider) or nameof(AccountStore.PendingBrowserSignIn)
                 && _step == SignInStep.Browser && !IsWaiting) Show(SignInStep.Choose);
             if (e.PropertyName is nameof(AccountStore.Phase) && _account.IsSignedIn) Reset();
+            // Adding an account ended: the next visit starts at the first step.
+            if (e.PropertyName is nameof(AccountStore.IsAddingAccount) && !_account.IsAddingAccount) Reset();
         };
     }
 
