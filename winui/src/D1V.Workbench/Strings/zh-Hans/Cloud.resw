@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Cloud_Back" xml:space="preserve"><value>后退</value></data>
+  <data name="Cloud_BackTip" xml:space="preserve"><value>后退（Alt+Left）</value></data>
+  <data name="Cloud_Refresh" xml:space="preserve"><value>刷新</value></data>
+  <data name="Cloud_TryAgain" xml:space="preserve"><value>重试</value></data>
+  <data name="Cloud_SignedOutTitle" xml:space="preserve"><value>登录后查看</value></data>
+  <data name="Cloud_SignedOutDetail" xml:space="preserve"><value>云端项目保存在你的 D1V 账户中。</value></data>
+  <data name="Cloud_SignIn" xml:space="preserve"><value>登录</value></data>
+  <data name="Cloud_OfflineTitle" xml:space="preserve"><value>当前处于离线状态</value></data>
+  <data name="Cloud_OfflineDetail" xml:space="preserve"><value>此页面需要连接 d1v.ai。网络恢复后会自动可用。</value></data>
+  <data name="Cloud_OfflineStale" xml:space="preserve"><value>当前处于离线状态，内容可能不是最新的。</value></data>
+  <data name="Cloud_Loading" xml:space="preserve"><value>正在载入…</value></data>
+  <data name="Cloud_LoadFailed" xml:space="preserve"><value>无法载入此页面</value></data>
+  <data name="Cloud_WebDetail" xml:space="preserve"><value>这部分功能目前请在 d1v.ai 上使用。</value></data>
+  <data name="Cloud_OpenOnWeb" xml:space="preserve"><value>在 d1v.ai 上打开</value></data>
+  <data name="Projects_Search" xml:space="preserve"><value>搜索项目</value></data>
+  <data name="Projects_New" xml:space="preserve"><value>新建项目</value></data>
+  <data name="Projects_Count_One" xml:space="preserve"><value>{0} 个项目</value></data>
+  <data name="Projects_Count_Many" xml:space="preserve"><value>{0} 个项目</value></data>
+  <data name="Projects_EmptyTitle" xml:space="preserve"><value>还没有项目</value></data>
+  <data name="Projects_EmptyDetail" xml:space="preserve"><value>描述你想做的东西，D1V 会配置好代码、数据库和托管。</value></data>
+  <data name="Projects_NoMatch" xml:space="preserve"><value>没有与“{0}”匹配的项目</value></data>
+  <data name="Projects_Updated" xml:space="preserve"><value>{0}更新</value></data>
+  <data name="New_PromptHeader" xml:space="preserve"><value>你想做什么？</value></data>
+  <data name="New_PromptPlaceholder" xml:space="preserve"><value>给我的面包店做一个可以预约自提时间的网店…</value></data>
+  <data name="New_PromptFooter" xml:space="preserve"><value>D1V 会根据这段描述为项目命名，并配置好代码、数据库和托管。</value></data>
+  <data name="New_Template" xml:space="preserve"><value>模板</value></data>
+  <data name="New_Automatic" xml:space="preserve"><value>自动</value></data>
+  <data name="New_AutomaticDetail" xml:space="preserve"><value>D1V 会为你的想法挑选最合适的起点。</value></data>
+  <data name="New_Creating" xml:space="preserve"><value>正在配置你的项目，可能需要一分钟…</value></data>
+  <data name="New_Create" xml:space="preserve"><value>创建</value></data>
+  <data name="New_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Limit_Title" xml:space="preserve"><value>项目数已达上限</value></data>
+  <data name="Limit_Detail" xml:space="preserve"><value>你的项目数已达到当前套餐的上限。升级套餐即可创建更多项目。</value></data>
+  <data name="Limit_ViewPlans" xml:space="preserve"><value>查看套餐</value></data>
+  <data name="Limit_NotNow" xml:space="preserve"><value>以后再说</value></data>
+  <data name="Status_Live" xml:space="preserve"><value>已上线</value></data>
+  <data name="Status_Preview" xml:space="preserve"><value>预览</value></data>
+  <data name="Status_Draft" xml:space="preserve"><value>草稿</value></data>
+  <data name="Status_SettingUp" xml:space="preserve"><value>配置中</value></data>
+  <data name="Status_Failed" xml:space="preserve"><value>失败</value></data>
+  <data name="Status_Archived" xml:space="preserve"><value>已归档</value></data>
+  <data name="Deploy_Pending" xml:space="preserve"><value>处理中</value></data>
+  <data name="Deploy_Building" xml:space="preserve"><value>构建中</value></data>
+  <data name="Deploy_Deploying" xml:space="preserve"><value>部署中</value></data>
+  <data name="Deploy_Ready" xml:space="preserve"><value>就绪</value></data>
+  <data name="Deploy_Cancelled" xml:space="preserve"><value>已取消</value></data>
+  <data name="Time_Now" xml:space="preserve"><value>刚刚</value></data>
+  <data name="Time_Minute_One" xml:space="preserve"><value>{0} 分钟前</value></data>
+  <data name="Time_Minute_Many" xml:space="preserve"><value>{0} 分钟前</value></data>
+  <data name="Time_Hour_One" xml:space="preserve"><value>{0} 小时前</value></data>
+  <data name="Time_Hour_Many" xml:space="preserve"><value>{0} 小时前</value></data>
+  <data name="Time_Day_One" xml:space="preserve"><value>{0} 天前</value></data>
+  <data name="Time_Day_Many" xml:space="preserve"><value>{0} 天前</value></data>
+  <data name="Tabs_Name" xml:space="preserve"><value>项目分区</value></data>
+  <data name="Tab_Overview" xml:space="preserve"><value>概览</value></data>
+  <data name="Tab_Chat" xml:space="preserve"><value>对话</value></data>
+  <data name="Tab_Terminal" xml:space="preserve"><value>终端</value></data>
+  <data name="Tab_Deployments" xml:space="preserve"><value>部署</value></data>
+  <data name="Tab_Environment" xml:space="preserve"><value>环境变量</value></data>
+  <data name="Tab_Domains" xml:space="preserve"><value>域名</value></data>
+  <data name="Tab_Database" xml:space="preserve"><value>数据库</value></data>
+  <data name="Tab_Analytics" xml:space="preserve"><value>访问统计</value></data>
+  <data name="Tab_Storage" xml:space="preserve"><value>存储</value></data>
+  <data name="Tab_Payments" xml:space="preserve"><value>收款</value></data>
+  <data name="Tab_Repository" xml:space="preserve"><value>代码仓库</value></data>
+  <data name="Overview_OpenPreview" xml:space="preserve"><value>打开预览</value></data>
+  <data name="Overview_OpenChat" xml:space="preserve"><value>打开对话</value></data>
+  <data name="Overview_Addresses" xml:space="preserve"><value>访问地址</value></data>
+  <data name="Overview_Preview" xml:space="preserve"><value>预览</value></data>
+  <data name="Overview_Production" xml:space="preserve"><value>生产环境</value></data>
+  <data name="Overview_NotDeployed" xml:space="preserve"><value>尚未部署。部署预览后即可获得访问链接。</value></data>
+  <data name="Overview_LatestDeployment" xml:space="preserve"><value>最近部署</value></data>
+  <data name="Overview_NoDeployments" xml:space="preserve"><value>还没有部署记录</value></data>
+  <data name="Overview_DeploymentsFailed" xml:space="preserve"><value>无法载入部署记录</value></data>
+  <data name="Overview_Repository" xml:space="preserve"><value>代码仓库</value></data>
+  <data name="Overview_Branch" xml:space="preserve"><value>分支</value></data>
+  <data name="Overview_Integrations" xml:space="preserve"><value>集成</value></data>
+  <data name="Overview_On" xml:space="preserve"><value>已开通</value></data>
+  <data name="Overview_NotSetUp" xml:space="preserve"><value>未开通</value></data>
+  <data name="Overview_Details" xml:space="preserve"><value>详情</value></data>
+  <data name="Overview_Created" xml:space="preserve"><value>创建时间</value></data>
+  <data name="Overview_ProjectId" xml:space="preserve"><value>项目 ID</value></data>
+  <data name="Overview_CopyId" xml:space="preserve"><value>拷贝项目 ID</value></data>
+</root>

@@ -164,7 +164,10 @@ public sealed class WorkbenchHost : IWorkbenchHost
     public Task ShowSessionImportAsync(IShellContext context) => SessionImportDialog.ShowAsync(_services, context.ShowSession,
         context.XamlRoot, (context.XamlRoot?.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default);
 
-    public UIElement CreateCloudPage(CloudPage page) => new CloudPlaceholderPage(page, _services.Entry, OpenOnWeb);
+    public UIElement CreateCloudPage(CloudPage page) => D1V.Workbench.Cloud.CloudAreas.NativeRoute(page) is { } route
+        ? new D1V.Workbench.Cloud.CloudHostView(_services, route,
+            new D1V.Workbench.Cloud.CloudShell(OpenOnWeb, ShowEntry, key => App.Current?.ShowSettings(key)))
+        : new CloudPlaceholderPage(page, _services.Entry, OpenOnWeb);
 
     private void OpenOnWeb(Uri url)
     {

@@ -294,11 +294,11 @@ local agent on this PC is too old for …"). Both reset when the client reconnec
 - File Explorer replaces Finder ("Show in File Explorer", the Explorer verb); toasts replace
   notifications, with Approve/Reject buttons; the tray icon replaces the menu bar item; the taskbar
   shows progress and a badge.
-- Cloud pages (Projects, Community, Chat) are placeholders that say so; sign-in is not wired yet.
+- Projects is native (list, create, a project's Overview; see [docs/CLOUD-PAGES.md](docs/CLOUD-PAGES.md)); Community and a project's other tabs open on d1v.ai.
 
 ## Known gaps
 
-- Cloud: sign-in, projects, community and cloud chat are placeholders.
+- Cloud: community, cloud chat and the cloud terminal are not native yet (docs/CLOUD-PAGES.md).
 - New Session does not show the platform's folder hints yet (long paths off, Dev Drive, network
   share: `IFolderAdvisor` exists in D1V.Platform).
 - Voice input is not ported.

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Cloud_Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Cloud_BackTip" xml:space="preserve"><value>Back (Alt+Left)</value></data>
+  <data name="Cloud_Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Cloud_TryAgain" xml:space="preserve"><value>Try Again</value></data>
+  <data name="Cloud_SignedOutTitle" xml:space="preserve"><value>Sign in to see this</value></data>
+  <data name="Cloud_SignedOutDetail" xml:space="preserve"><value>Your cloud projects live in your D1V account.</value></data>
+  <data name="Cloud_SignIn" xml:space="preserve"><value>Sign In</value></data>
+  <data name="Cloud_OfflineTitle" xml:space="preserve"><value>You're offline</value></data>
+  <data name="Cloud_OfflineDetail" xml:space="preserve"><value>This page needs a connection to d1v.ai. It comes back when you're online again.</value></data>
+  <data name="Cloud_OfflineStale" xml:space="preserve"><value>You're offline. This may be out of date.</value></data>
+  <data name="Cloud_Loading" xml:space="preserve"><value>Loading…</value></data>
+  <data name="Cloud_LoadFailed" xml:space="preserve"><value>Couldn't load this page</value></data>
+  <data name="Cloud_WebDetail" xml:space="preserve"><value>This part of D1V is on d1v.ai for now.</value></data>
+  <data name="Cloud_OpenOnWeb" xml:space="preserve"><value>Open on d1v.ai</value></data>
+  <data name="Projects_Search" xml:space="preserve"><value>Search projects</value></data>
+  <data name="Projects_New" xml:space="preserve"><value>New Project</value></data>
+  <data name="Projects_Count_One" xml:space="preserve"><value>{0} project</value></data>
+  <data name="Projects_Count_Many" xml:space="preserve"><value>{0} projects</value></data>
+  <data name="Projects_EmptyTitle" xml:space="preserve"><value>No Projects Yet</value></data>
+  <data name="Projects_EmptyDetail" xml:space="preserve"><value>Describe what you want to build and D1V sets up the code, database and hosting.</value></data>
+  <data name="Projects_NoMatch" xml:space="preserve"><value>No projects match “{0}”</value></data>
+  <data name="Projects_Updated" xml:space="preserve"><value>Updated {0}</value></data>
+  <data name="New_PromptHeader" xml:space="preserve"><value>What do you want to build?</value></data>
+  <data name="New_PromptPlaceholder" xml:space="preserve"><value>An online shop for my bakery with pickup times…</value></data>
+  <data name="New_PromptFooter" xml:space="preserve"><value>D1V names the project and sets up the code, database and hosting from this description.</value></data>
+  <data name="New_Template" xml:space="preserve"><value>Template</value></data>
+  <data name="New_Automatic" xml:space="preserve"><value>Automatic</value></data>
+  <data name="New_AutomaticDetail" xml:space="preserve"><value>D1V picks the best starting point for your idea.</value></data>
+  <data name="New_Creating" xml:space="preserve"><value>Setting up your project. This can take a minute…</value></data>
+  <data name="New_Create" xml:space="preserve"><value>Create</value></data>
+  <data name="New_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Limit_Title" xml:space="preserve"><value>Project Limit Reached</value></data>
+  <data name="Limit_Detail" xml:space="preserve"><value>You've reached the number of projects your plan allows. Upgrade your plan to create more.</value></data>
+  <data name="Limit_ViewPlans" xml:space="preserve"><value>View Plans</value></data>
+  <data name="Limit_NotNow" xml:space="preserve"><value>Not Now</value></data>
+  <data name="Status_Live" xml:space="preserve"><value>Live</value></data>
+  <data name="Status_Preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="Status_Draft" xml:space="preserve"><value>Draft</value></data>
+  <data name="Status_SettingUp" xml:space="preserve"><value>Setting Up</value></data>
+  <data name="Status_Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="Status_Archived" xml:space="preserve"><value>Archived</value></data>
+  <data name="Deploy_Pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="Deploy_Building" xml:space="preserve"><value>Building</value></data>
+  <data name="Deploy_Deploying" xml:space="preserve"><value>Deploying</value></data>
+  <data name="Deploy_Ready" xml:space="preserve"><value>Ready</value></data>
+  <data name="Deploy_Cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="Time_Now" xml:space="preserve"><value>just now</value></data>
+  <data name="Time_Minute_One" xml:space="preserve"><value>{0} minute ago</value></data>
+  <data name="Time_Minute_Many" xml:space="preserve"><value>{0} minutes ago</value></data>
+  <data name="Time_Hour_One" xml:space="preserve"><value>{0} hour ago</value></data>
+  <data name="Time_Hour_Many" xml:space="preserve"><value>{0} hours ago</value></data>
+  <data name="Time_Day_One" xml:space="preserve"><value>{0} day ago</value></data>
+  <data name="Time_Day_Many" xml:space="preserve"><value>{0} days ago</value></data>
+  <data name="Tabs_Name" xml:space="preserve"><value>Project Sections</value></data>
+  <data name="Tab_Overview" xml:space="preserve"><value>Overview</value></data>
+  <data name="Tab_Chat" xml:space="preserve"><value>Chat</value></data>
+  <data name="Tab_Terminal" xml:space="preserve"><value>Terminal</value></data>
+  <data name="Tab_Deployments" xml:space="preserve"><value>Deployments</value></data>
+  <data name="Tab_Environment" xml:space="preserve"><value>Environment Variables</value></data>
+  <data name="Tab_Domains" xml:space="preserve"><value>Domains</value></data>
+  <data name="Tab_Database" xml:space="preserve"><value>Database</value></data>
+  <data name="Tab_Analytics" xml:space="preserve"><value>Analytics</value></data>
+  <data name="Tab_Storage" xml:space="preserve"><value>Storage</value></data>
+  <data name="Tab_Payments" xml:space="preserve"><value>Payments</value></data>
+  <data name="Tab_Repository" xml:space="preserve"><value>Repository</value></data>
+  <data name="Overview_OpenPreview" xml:space="preserve"><value>Open Preview</value></data>
+  <data name="Overview_OpenChat" xml:space="preserve"><value>Open Chat</value></data>
+  <data name="Overview_Addresses" xml:space="preserve"><value>Addresses</value></data>
+  <data name="Overview_Preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="Overview_Production" xml:space="preserve"><value>Production</value></data>
+  <data name="Overview_NotDeployed" xml:space="preserve"><value>Not deployed yet. Deploy a preview to get a link.</value></data>
+  <data name="Overview_LatestDeployment" xml:space="preserve"><value>Latest Deployment</value></data>
+  <data name="Overview_NoDeployments" xml:space="preserve"><value>No deployments yet</value></data>
+  <data name="Overview_DeploymentsFailed" xml:space="preserve"><value>Couldn't load deployments</value></data>
+  <data name="Overview_Repository" xml:space="preserve"><value>Repository</value></data>
+  <data name="Overview_Branch" xml:space="preserve"><value>Branch</value></data>
+  <data name="Overview_Integrations" xml:space="preserve"><value>Integrations</value></data>
+  <data name="Overview_On" xml:space="preserve"><value>On</value></data>
+  <data name="Overview_NotSetUp" xml:space="preserve"><value>Not Set Up</value></data>
+  <data name="Overview_Details" xml:space="preserve"><value>Details</value></data>
+  <data name="Overview_Created" xml:space="preserve"><value>Created</value></data>
+  <data name="Overview_ProjectId" xml:space="preserve"><value>Project ID</value></data>
+  <data name="Overview_CopyId" xml:space="preserve"><value>Copy Project ID</value></data>
+</root>

@@ -24,6 +24,11 @@
     <!-- Sign-in and account strings (AccountStrings). -->
     <EmbeddedResource Include="..\..\src\D1V.Workbench\Strings\en-US\Account.resw" LogicalName="D1V.Workbench.Strings.en-US.Account.resw" />
     <EmbeddedResource Include="..\..\src\D1V.Workbench\Strings\zh-Hans\Account.resw" LogicalName="D1V.Workbench.Strings.zh-Hans.Account.resw" />
+    <!-- Cloud pages (CloudStrings): one Cloud<Area>.resw per area, picked up without editing this file. -->
+    <EmbeddedResource Include="..\..\src\D1V.Workbench\Strings\en-US\Cloud*.resw" LogicalName="D1V.Workbench.Strings.en-US.%(Filename).resw" />
+    <EmbeddedResource Include="..\..\src\D1V.Workbench\Strings\zh-Hans\Cloud*.resw" LogicalName="D1V.Workbench.Strings.zh-Hans.%(Filename).resw" />
+    <Compile Include="..\..\src\D1V.Workbench\Cloud\Model\*.cs" Link="Cloud\Model\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\D1V.Workbench\Cloud\Areas\*\Model\*.cs" Link="Cloud\Areas\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="$(D1VTestSdkVersion)" />

@@ -31,6 +31,9 @@
     <!-- Sign-in and account strings (AccountStrings). -->
     <EmbeddedResource Include="Strings\en-US\Account.resw" LogicalName="D1V.Workbench.Strings.en-US.Account.resw" />
     <EmbeddedResource Include="Strings\zh-Hans\Account.resw" LogicalName="D1V.Workbench.Strings.zh-Hans.Account.resw" />
+    <!-- Cloud pages (CloudStrings): one Cloud<Area>.resw per area, picked up without editing this file. -->
+    <EmbeddedResource Include="Strings\en-US\Cloud*.resw" LogicalName="D1V.Workbench.Strings.en-US.%(Filename).resw" />
+    <EmbeddedResource Include="Strings\zh-Hans\Cloud*.resw" LogicalName="D1V.Workbench.Strings.zh-Hans.%(Filename).resw" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\D1V.Core\D1V.Core.csproj" />

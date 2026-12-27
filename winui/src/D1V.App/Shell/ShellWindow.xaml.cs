@@ -1326,10 +1326,13 @@ public sealed partial class ShellWindow : Window, IShellContext
     private void OnProjects(object sender, RoutedEventArgs e) => OpenCloud(CloudPage.Projects);
     private void OnCommunity(object sender, RoutedEventArgs e) => OpenCloud(CloudPage.Community);
 
-    /// <summary>The cloud pages are d1v.ai's: online they open in the browser, offline the page says why they cannot.</summary>
+    /// <summary>
+    /// A cloud page the app has is shown here (it has its own offline state). The others are
+    /// d1v.ai's: online they open in the browser, offline the page says why they cannot.
+    /// </summary>
     private void OpenCloud(CloudPage page)
     {
-        if (AppServices.Get<D1V.Platform.SystemServices.ConnectivityMonitor>().IsOnline) OpenWeb(CloudPages.WebUrl(page));
+        if (D1V.Workbench.Cloud.CloudAreas.NativeRoute(page) is null && AppServices.Get<D1V.Platform.SystemServices.ConnectivityMonitor>().IsOnline) OpenWeb(CloudPages.WebUrl(page));
         else ShowCloudPage(page);
     }
 
@@ -1340,7 +1343,9 @@ public sealed partial class ShellWindow : Window, IShellContext
         foreach (var button in new[] { ProjectsButton, CommunityButton })
         {
             button.Opacity = online ? 1 : 0.6;
-            ToolTipService.SetToolTip(button, Loc.Get(online ? "Cloud_OpensInBrowser" : "Cloud_Offline"));
+            var page = button == ProjectsButton ? CloudPage.Projects : CloudPage.Community;
+            var native = D1V.Workbench.Cloud.CloudAreas.NativeRoute(page) is not null;
+            ToolTipService.SetToolTip(button, !online ? Loc.Get("Cloud_Offline") : native ? null : Loc.Get("Cloud_OpensInBrowser"));
         }
     }
 
