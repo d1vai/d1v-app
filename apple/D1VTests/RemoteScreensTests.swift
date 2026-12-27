@@ -201,6 +201,23 @@ final class RemoteScreensTests: XCTestCase {
         XCTAssertEqual(RemoteComputerText.symbol(name: "Box", platform: "linux"), "pc")
     }
 
+    func testOnlyAMacIsCalledAMac() {
+        func words(_ platform: String) -> [String] {
+            RemoteAccess.allCases.map { RemoteComputerText.explanation($0, platform: platform) }
+                + [RemoteComputerText.offlineMessage(platform: platform), RemoteComputerText.noSessionsMessage(platform: platform)]
+        }
+        XCTAssertTrue(words("macos").allSatisfy { $0.contains("Mac") })
+        for platform in ["windows", "linux"] {
+            XCTAssertTrue(words(platform).allSatisfy { !$0.contains("Mac") }, platform)
+        }
+    }
+
+    func testWindowsDemoHasNoMacNames() async throws {
+        let backend = await DemoRemoteBackend(showsPaused: true, windows: true)
+        let computers = try await backend.computers().computers
+        XCTAssertTrue(computers.allSatisfy { $0.platform == "windows" && !$0.name.contains("Mac") })
+    }
+
     #if os(macOS)
     func testComputersIsNotOnTheMac() {
         XCTAssertFalse(AppRoute.computers.isAvailable)

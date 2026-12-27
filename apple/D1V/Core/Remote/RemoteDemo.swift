@@ -3,7 +3,8 @@ import Foundation
 
 /// Demo computers: one online and allowed, one offline, one that needs approval (code
 /// 482 193, allowed after three seconds). Sessions are `DemoLocalDaemon`'s.
-/// `-demoRemoteScreen paused…` adds one the plan pauses.
+/// `-demoRemoteScreen paused…` adds one the plan pauses. `-demoRemoteWindows 1` makes them
+/// Windows PCs.
 @MainActor
 final class DemoRemoteBackend: RemoteBackend {
     private let approvalDelay: Duration
@@ -12,17 +13,18 @@ final class DemoRemoteBackend: RemoteBackend {
     private var limit: RemoteHostLimit?
 
     init(approvalDelay: Duration = .seconds(3),
-         showsPaused: Bool = UserDefaults.standard.string(forKey: "demoRemoteScreen")?.hasPrefix("paused") == true) {
+         showsPaused: Bool = UserDefaults.standard.string(forKey: "demoRemoteScreen")?.hasPrefix("paused") == true,
+         windows: Bool = UserDefaults.standard.bool(forKey: "demoRemoteWindows")) {
         self.approvalDelay = approvalDelay
         func computer(_ id: String, _ name: String, online: Bool, access: RemoteAccess?) -> RemoteComputer {
-            RemoteComputer(id: id, name: name, platform: "macos", isOnline: online,
+            RemoteComputer(id: id, name: name, platform: windows ? "windows" : "macos", isOnline: online,
                            lastSeenAt: Date().addingTimeInterval(online ? 0 : -86_400), access: access, publicKey: Data())
         }
-        listed = [computer("demo-macbook", "MacBook Pro", online: true, access: .control),
-                  computer("demo-studio", "Mac Studio", online: false, access: .control),
-                  computer("demo-mini", "Mac mini", online: true, access: nil)]
+        listed = [computer("demo-macbook", windows ? "Surface Laptop" : "MacBook Pro", online: true, access: .control),
+                  computer("demo-studio", windows ? "Studio PC" : "Mac Studio", online: false, access: .control),
+                  computer("demo-mini", windows ? "Mini PC" : "Mac mini", online: true, access: nil)]
         if showsPaused {
-            var air = computer("demo-air", "MacBook Air", online: true, access: .control)
+            var air = computer("demo-air", windows ? "ThinkPad" : "MacBook Air", online: true, access: .control)
             air.isPaused = true
             listed.append(air)
             limit = RemoteHostLimit(plan: "build", maxComputers: 3, enforced: true)

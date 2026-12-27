@@ -38,7 +38,7 @@ struct RemoteSessionsView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu {
                     if let access = session.access {
-                        Section(RemoteComputerText.explanation(access)) {
+                        Section(RemoteComputerText.explanation(access, platform: platform)) {
                             Label(RemoteComputerText.title(access), systemImage: "checkmark.shield")
                         }
                     }
@@ -114,7 +114,7 @@ struct RemoteSessionsView: View {
             ContentUnavailableView {
                 Label("No Sessions Yet", systemImage: "bubble.left.and.text.bubble.right")
             } description: {
-                Text("Start a session in a project folder on the Mac, then new ones can be started from here.")
+                Text(verbatim: RemoteComputerText.noSessionsMessage(platform: platform))
             }
         } else if session.isConnected {
             ProgressView("Loading…")

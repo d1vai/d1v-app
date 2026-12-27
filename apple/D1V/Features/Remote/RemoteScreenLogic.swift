@@ -8,9 +8,12 @@ import Observation
 // MARK: - Computers
 
 enum RemoteComputerText {
+    /// Whether the words say "Mac"; any other computer is a "PC".
+    static func isMac(_ platform: String) -> Bool { platform == "macos" }
+
     /// The device symbol, from the computer's name where it says which Mac it is.
     static func symbol(name: String, platform: String) -> String {
-        guard platform == "macos" else { return "pc" }
+        guard isMac(platform) else { return "pc" }
         let lower = name.lowercased()
         if lower.contains("macbook") { return "laptopcomputer" }
         if lower.contains("mac mini") || lower.contains("macmini") { return "macmini" }
@@ -53,13 +56,29 @@ enum RemoteComputerText {
         }
     }
 
-    static func explanation(_ access: RemoteAccess) -> String {
+    static func explanation(_ access: RemoteAccess, platform: String) -> String {
+        let mac = isMac(platform)
         let what = switch access {
-        case .view: String(localized: "You can view this Mac’s sessions.")
-        case .control: String(localized: "You can control this Mac.")
-        case .full: String(localized: "You have full control of this Mac.")
+        case .view: mac ? String(localized: "You can view this Mac’s sessions.")
+            : String(localized: "You can view this PC’s sessions.")
+        case .control: mac ? String(localized: "You can control this Mac.")
+            : String(localized: "You can control this PC.")
+        case .full: mac ? String(localized: "You have full control of this Mac.")
+            : String(localized: "You have full control of this PC.")
         }
-        return what + " " + String(localized: "Change it on the Mac under Settings > Cloud Computer.")
+        return what + " " + (mac ? String(localized: "Change it on the Mac under Settings > Cloud Computer.")
+            : String(localized: "Change it on the PC under Settings > Cloud Computer."))
+    }
+
+    /// Why a computer that is away cannot be opened.
+    static func offlineMessage(platform: String) -> String {
+        isMac(platform) ? String(localized: "The Mac must be awake and online, with Cloud Computer on.")
+            : String(localized: "The PC must be awake and online, with Cloud Computer on.")
+    }
+
+    static func noSessionsMessage(platform: String) -> String {
+        isMac(platform) ? String(localized: "Start a session in a project folder on the Mac, then new ones can be started from here.")
+            : String(localized: "Start a session in a project folder on the PC, then new ones can be started from here.")
     }
 }
 

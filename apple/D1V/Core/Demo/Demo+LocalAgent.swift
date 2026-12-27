@@ -349,7 +349,9 @@ public final class DemoLocalDaemon: @unchecked Sendable {
         case "remote.self":
             // `-demoRemoteAccess view|full` shows what another level allows.
             let access = UserDefaults.standard.string(forKey: "demoRemoteAccess").flatMap(RemoteAccess.init(rawValue:)) ?? .control
-            return reply(RemoteSelfInfo(access: access, name: "MacBook Pro", platform: "macos"))
+            let windows = UserDefaults.standard.bool(forKey: "demoRemoteWindows")
+            return reply(RemoteSelfInfo(access: access, name: windows ? "Surface Laptop" : "MacBook Pro",
+                                        platform: windows ? "windows" : "macos"))
         case LocalMethod.sessionsList:
             let includeArchived = params(LocalSessionsListParams.self)?.includeArchived ?? false
             return reply(LocalSessionsListResult(sessions: sessions.filter { includeArchived || $0.state != .archived }))

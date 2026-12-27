@@ -45,7 +45,7 @@ struct RemoteComputersView: View {
                 get: { offline != nil }, set: { if !$0 { offline = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("The Mac must be awake and online, with Cloud Computer on.")
+                Text(verbatim: RemoteComputerText.offlineMessage(platform: offline?.platform ?? "macos"))
             }
             .alert(paused.map { String(localized: "\($0.name) is paused by your plan") } ?? "", isPresented: Binding(
                 get: { paused != nil }, set: { if !$0 { paused = nil } }), presenting: paused) { computer in

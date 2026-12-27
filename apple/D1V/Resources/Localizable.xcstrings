@@ -1,6 +1,12 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "You can view this PC’s sessions.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"你可以查看这台电脑的会话。"}}}},
+    "You can control this PC.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"你可以操作这台电脑。"}}}},
+    "You have full control of this PC.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"你可以完全控制这台电脑。"}}}},
+    "Change it on the PC under Settings > Cloud Computer.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"可在电脑的“设置 > 云电脑”中更改。"}}}},
+    "The PC must be awake and online, with Cloud Computer on.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"这台电脑需要处于唤醒、联网状态，并已开启云电脑。"}}}},
+    "Start a session in a project folder on the PC, then new ones can be started from here.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"先在电脑上的某个项目文件夹中开始一个会话，之后就能在这里新建。"}}}},
     "The local agent on the computer is too old to plan. Update D1V there to use it." : {
       "localizations" : {
         "zh-Hans" : {
