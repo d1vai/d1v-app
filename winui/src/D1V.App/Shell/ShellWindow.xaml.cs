@@ -1045,7 +1045,9 @@ public sealed partial class ShellWindow : Window, IShellContext
         AccountMenu.Items.Add(MenuItem("Menu_Feedback", "\uED15", () => Guarded("open mail", () => AppServices.Get<IShellLauncher>().Open(FeedbackMail))));
         if (account.IsSignedIn)
         {
-            AccountMenu.Items.Add(MenuItem("Menu_PlanUsage", "\uE77B", () => App.Current?.ShowSettings("account")));
+            AccountMenu.Items.Add(MenuItem("Menu_PlanUsage", "\uE77B", () => ShowAccountPages(new D1V.Workbench.Cloud.PlanRoute(), "Account_PlanTitle")));
+            AccountMenu.Items.Add(D1V.Workbench.Common.Ui.MenuItem(D1V.Workbench.Cloud.CloudStrings.T("Account_Title"), "\uE77B",
+                () => ShowAccountPages(new D1V.Workbench.Cloud.AccountRoute(), "Account_Title")));
             AccountMenu.Items.Add(MenuItem("Menu_SignOut", "\uF3B1", () => _ = ConfirmSignOutAsync()));
         }
         else
@@ -1144,6 +1146,10 @@ public sealed partial class ShellWindow : Window, IShellContext
     }
 
     public void ShowSettings(string? page) => App.Current?.ShowSettings(page);
+
+    /// <summary>The native plan and account pages (Cloud/Areas/Account).</summary>
+    private void ShowAccountPages(D1V.Workbench.Cloud.CloudRoute route, string titleKey) =>
+        ShowPage(ShellPage.Cloud, _host.CreateCloudRoute(route), D1V.Workbench.Cloud.CloudStrings.T(titleKey));
 
     public void OpenSessionInNewWindow(string sessionId) => App.Current?.OpenSessionWindow(sessionId);
 

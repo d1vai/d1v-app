@@ -159,6 +159,8 @@ public interface IWorkbenchHost
     Task ShowSessionImportAsync(IShellContext context);
 
     UIElement CreateCloudPage(CloudPage page);
+    /// <summary>A native cloud route the sidebar has no row for (plan, account).</summary>
+    UIElement CreateCloudRoute(D1V.Workbench.Cloud.CloudRoute route);
 
     /// <summary>The sidebar's session list (folder groups, forks, rename, context menus).</summary>
     SessionListView CreateSessionList(IShellContext context);
