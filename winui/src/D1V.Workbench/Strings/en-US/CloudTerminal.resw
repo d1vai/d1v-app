@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Terminal_Workspace" xml:space="preserve"><value>Workspace</value></data>
+  <data name="Terminal_New" xml:space="preserve"><value>New shell</value></data>
+  <data name="Terminal_OpenWorkspace" xml:space="preserve"><value>Open a shell in the workspace</value></data>
+  <data name="Terminal_OpenIn" xml:space="preserve"><value>Open a shell in {0}</value></data>
+  <data name="Terminal_StartDetail" xml:space="preserve"><value>Cloud shells run in your workspace and use workspace hours while open.</value></data>
+  <data name="Terminal_Interrupt" xml:space="preserve"><value>Ctrl+C</value></data>
+  <data name="Terminal_End" xml:space="preserve"><value>End session</value></data>
+  <data name="Terminal_EndConfirm" xml:space="preserve"><value>End this session?</value></data>
+  <data name="Terminal_EndDetail" xml:space="preserve"><value>Programs still running in this shell will be stopped.</value></data>
+  <data name="Terminal_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Terminal_Reconnect" xml:space="preserve"><value>Reconnect</value></data>
+  <data name="Terminal_Starting" xml:space="preserve"><value>Starting the shell…</value></data>
+  <data name="Terminal_Connecting" xml:space="preserve"><value>Connecting…</value></data>
+  <data name="Terminal_Reconnecting" xml:space="preserve"><value>Reconnecting (attempt {0})…</value></data>
+  <data name="Terminal_Detached" xml:space="preserve"><value>Disconnected. The shell keeps running on the server.</value></data>
+  <data name="Terminal_Exited" xml:space="preserve"><value>The shell exited.</value></data>
+  <data name="Terminal_ExitCode" xml:space="preserve"><value>The shell exited with code {0}.</value></data>
+  <data name="Terminal_StoppedBy" xml:space="preserve"><value>The shell was stopped by signal {0}.</value></data>
+  <data name="Terminal_QuotaTitle" xml:space="preserve"><value>Out of workspace hours</value></data>
+  <data name="Terminal_QuotaDetail" xml:space="preserve"><value>Upgrade or buy more hours to open cloud shells.</value></data>
+  <data name="Terminal_Error_Lost" xml:space="preserve"><value>The connection was lost.</value></data>
+  <data name="Terminal_Error_Unresponsive" xml:space="preserve"><value>The server stopped responding.</value></data>
+  <data name="Terminal_Error_Insecure" xml:space="preserve"><value>The server offered an insecure connection, so it was refused.</value></data>
+  <data name="Terminal_Error_Request" xml:space="preserve"><value>The shell could not be opened.</value></data>
+  <data name="Terminal_Error_Unexpected" xml:space="preserve"><value>Something went wrong. {0}</value></data>
+  <data name="Terminal_Phase_Starting" xml:space="preserve"><value>Starting</value></data>
+  <data name="Terminal_Phase_Connecting" xml:space="preserve"><value>Connecting</value></data>
+  <data name="Terminal_Phase_Ready" xml:space="preserve"><value>Connected</value></data>
+  <data name="Terminal_Phase_Reconnecting" xml:space="preserve"><value>Reconnecting</value></data>
+  <data name="Terminal_Phase_Detached" xml:space="preserve"><value>Disconnected</value></data>
+  <data name="Terminal_Phase_Exited" xml:space="preserve"><value>Exited</value></data>
+  <data name="Terminal_Phase_Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="Terminal_Phase_QuotaExhausted" xml:space="preserve"><value>No hours left</value></data>
+  <data name="Terminal_Phase_Ended" xml:space="preserve"><value>Ended</value></data>
+</root>

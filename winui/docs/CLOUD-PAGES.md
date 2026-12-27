@@ -73,5 +73,7 @@ Two things would need that:
 
 ## Not done yet
 
-Delete, edit, transfer, deploy preview and release from the project pages (`ProjectsApi` already
-has delete, update and transfer); an offline copy of the project list across launches.
+An offline copy of the project list across launches. On the project tabs: editing environment
+variable examples and templates, database migrations, storage upload and download, payment
+products, and repository file browsing are on d1v.ai. The Terminal has no sidebar row of its own
+(a project's Terminal tab and `TerminalRoute` open it).
