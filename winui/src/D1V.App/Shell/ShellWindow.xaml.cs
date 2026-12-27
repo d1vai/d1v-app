@@ -955,6 +955,7 @@ public sealed partial class ShellWindow : Window, IShellContext
     }
 
     private static readonly Uri HelpDocs = new("https://www.d1v.ai/docs");
+    private const string FeedbackMail = "mailto:support@d1v.ai?subject=D1V%20app%20feedback";
 
     /// <summary>Cloud Computer in the account menu: its switch, and what it is doing (which opens its settings).</summary>
     private void AddCloudItems()
@@ -1040,6 +1041,7 @@ public sealed partial class ShellWindow : Window, IShellContext
         var help = MenuItem("Menu_Help", "\uE897", () => OpenWeb(HelpDocs));
         help.KeyboardAcceleratorTextOverride = "F1";
         AccountMenu.Items.Add(help);
+        AccountMenu.Items.Add(MenuItem("Menu_Feedback", "\uED15", () => Guarded("open mail", () => AppServices.Get<IShellLauncher>().Open(FeedbackMail))));
         if (account.IsSignedIn)
         {
             AccountMenu.Items.Add(MenuItem("Menu_PlanUsage", "\uE77B", () => App.Current?.ShowSettings("account")));
@@ -1547,6 +1549,8 @@ public sealed partial class ShellWindow : Window, IShellContext
         Add(VirtualKey.D, ctrlShift, () => OpenSidePane(InspectorPane.Changes));
         Add(VirtualKey.F, ctrlShift, () => OpenSidePane(InspectorPane.Files));
         Add((VirtualKey)190 /* VK_OEM_PERIOD */, ctrl, Interrupt);
+        // As Ctrl+. interrupts the turn, with Shift it stops the session's background tasks.
+        Add((VirtualKey)190 /* VK_OEM_PERIOD */, ctrlShift, () => { if (_session is { } session) _ = _host.Catalog.StopBackgroundTasksAsync(session.Id); });
         Add((VirtualKey)188 /* VK_OEM_COMMA */, ctrl, () => App.Current?.ShowSettings());
         Add(VirtualKey.B, ctrl, () => OnToggleSidebar(this, new RoutedEventArgs()));
         Add(VirtualKey.O, ctrl, PickFolder, terminalKeeps: true);

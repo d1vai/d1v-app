@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using D1V.App.Hosting;
 using D1V.App.Shell;
+using D1V.Core.Workbench;
 using D1V.Platform.Activation;
 using D1V.Platform.Notifications;
 using D1V.Platform.Settings;
@@ -123,6 +124,11 @@ public sealed class ShellCoordinator
 
     private void OnSessionEvent(SessionEvent e)
     {
+        if (e.Kind is SessionEventKind.TaskFinished or SessionEventKind.TaskFailed)
+        {
+            AnnounceTask(e);
+            return;
+        }
         var session = _host.Catalog.Find(e.SessionId);
         if (session is null) return;
         var settings = _settings.Current;
@@ -151,6 +157,23 @@ public sealed class ShellCoordinator
                 break;
         }
         UpdateAttention();
+    }
+
+    /// <summary>
+    /// A toast for a background task that finished or failed (TaskNotificationPolicy's rules, as on
+    /// macOS). "Only when inactive" turned off shows it whatever is on screen.
+    /// </summary>
+    private void AnnounceTask(SessionEvent e)
+    {
+        var settings = _settings.Current;
+        if (!settings.NotifyTurnFinished) return;
+        var failed = e.Kind == SessionEventKind.TaskFailed;
+        var active = App.Current?.Windows.Any(w => w.IsForeground) == true;
+        if (settings.NotifyOnlyWhenInactive && !TaskNotificationPolicy.ShouldNotify(failed, active, IsOnScreen(e.SessionId))) return;
+        var body = e.Summary ?? "";
+        if (_host.Catalog.Find(e.SessionId) is { } session) body = Title(session) + ": " + body;
+        _notifications.Show(new SessionNotification(e.SessionId, failed ? AttentionKind.TaskFailed : AttentionKind.TaskFinished,
+            Loc.Get(failed ? "Toast_TaskFailed" : "Toast_TaskFinished"), body, e.RequestId));
     }
 
     /// <summary>
@@ -260,17 +283,18 @@ public sealed class ShellCoordinator
                 break;
             case NotificationVerb.Approve:
             case NotificationVerb.Reject:
+            case NotificationVerb.RejectWithNote:
                 try
                 {
                     await _host.Catalog.ConnectAsync();
                     // The ticket must match the request still pending (a replaced or changed request, a
                     // toast from an earlier run or made-up arguments do not), and Approve needs a low-risk one.
                     var answered = _host.Catalog is StoreSessionCatalog catalog && action.RequestId is { } ticket
-                        && catalog.RespondFromToast(action.SessionId, ticket, action.Verb == NotificationVerb.Approve);
+                        && await catalog.RespondFromToastAsync(action.SessionId, ticket, action.Verb == NotificationVerb.Approve, action.Note);
                     if (answered) await _notifications.ClearSessionAsync(action.SessionId);
                     else
                     {
-                        Diagnostics.Log("toast answer not used: the request changed, is gone, or needs the window");
+                        Diagnostics.Log("toast answer not used: the request changed, is gone, was not verified, or needs the window");
                         App.Current?.Route(new ActivationRequest.OpenSession(action.SessionId));
                     }
                 }

@@ -73,9 +73,12 @@ public sealed class ShellSession : INotifyPropertyChanged
     private void OnPropertyChanged(string? name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
-public enum SessionEventKind { TurnStarted, TurnFinished, ApprovalRequested, ApprovalResolved, Failed }
+public enum SessionEventKind { TurnStarted, TurnFinished, ApprovalRequested, ApprovalResolved, Failed, TaskFinished, TaskFailed }
 
-/// <summary>Something happened in a session that the shell reacts to (toast, badge, progress, keep-awake).</summary>
+/// <summary>
+/// Something happened in a session that the shell reacts to (toast, badge, progress, keep-awake).
+/// For a background task, <c>Summary</c> is the task and <c>RequestId</c> its id.
+/// </summary>
 public sealed record SessionEvent(SessionEventKind Kind, string SessionId, string? Summary = null, string? RequestId = null);
 
 public enum ConnectionStatus { Connecting, Connected, Disconnected, NotInstalled }
@@ -96,6 +99,7 @@ public interface ISessionCatalog
     Task RenameAsync(string sessionId, string title);
     Task SetEmojiAsync(string sessionId, string? emoji);
     Task InterruptAsync(string sessionId);
+    Task StopBackgroundTasksAsync(string sessionId);
     Task DeleteAsync(string sessionId);
 
     /// <summary>Answers a permission request (toast buttons call this, possibly with no window open).</summary>

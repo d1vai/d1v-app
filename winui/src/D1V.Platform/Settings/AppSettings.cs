@@ -39,6 +39,10 @@ public sealed class AppSettings
     public bool FlashOnAttention { get; set; } = true;
     public bool TaskbarProgress { get; set; } = true;
 
+    // Security
+    /// <summary>Windows Hello before "Always Allow" and dangerous approvals (ApprovalAuthenticationPolicy). Off unless turned on.</summary>
+    public bool RequireHelloForRiskyApprovals { get; set; }
+
     // Integrations (all opt-in)
     public bool ExplorerContextMenu { get; set; }
     public bool StartAtLogin { get; set; }

@@ -288,6 +288,9 @@ local agent on this PC is too old for …"). Both reset when the client reconnec
   when it is installed (daemon side).
 - Bypass Permissions asks for Windows Hello (face, fingerprint or PIN) instead of Touch ID, with a
   dialog when Hello is not set up.
+- Settings > Integrations > Verify risky approvals (off by default) asks for Windows Hello before
+  Always Allow and before allowing a dangerous request; without a verification nothing is allowed.
+- Ctrl+Shift+. stops all background tasks of the session shown; Send feedback… is in the account menu.
 - File Explorer replaces Finder ("Show in File Explorer", the Explorer verb); toasts replace
   notifications, with Approve/Reject buttons; the tray icon replaces the menu bar item; the taskbar
   shows progress and a badge.

@@ -116,7 +116,7 @@
   <data name="Notify_NeedsApprovalDescription" xml:space="preserve"><value>可以直接在通知里批准或拒绝。</value></data>
   <data name="Notify_OnlyInactive" xml:space="preserve"><value>仅在 D1V 位于后台时</value></data>
   <data name="Notify_OnlyInactiveDescription" xml:space="preserve"><value>正在查看的会话不发通知。</value></data>
-  <data name="Notify_TurnFinished" xml:space="preserve"><value>一轮完成时</value></data>
+  <data name="Notify_TurnFinished" xml:space="preserve"><value>回合或后台任务结束时</value></data>
   <data name="Notify_TurnFinishedDescription" xml:space="preserve"><value>通知按会话分组，打开会话后自动清除。</value></data>
   <data name="OfflineChipText.Text" xml:space="preserve"><value>离线</value></data>
   <data name="Page_BackgroundTasks" xml:space="preserve"><value>后台任务</value></data>
@@ -285,4 +285,15 @@
   <data name="Hotkey_None" xml:space="preserve"><value>未设置</value></data>
   <data name="Hotkey_Clear" xml:space="preserve"><value>清除快捷键</value></data>
   <data name="SettingsPage_cloud" xml:space="preserve"><value>云电脑</value></data>
+  <data name="Toast_RejectWithNote" xml:space="preserve"><value>拒绝并说明</value></data>
+  <data name="Toast_NotePlaceholder" xml:space="preserve"><value>告诉智能体应该怎么做…</value></data>
+  <data name="Toast_TaskFinished" xml:space="preserve"><value>后台任务已完成</value></data>
+  <data name="Toast_TaskFailed" xml:space="preserve"><value>后台任务失败</value></data>
+  <data name="Approval_Consent" xml:space="preserve"><value>确认允许智能体执行此操作</value></data>
+  <data name="Approval_NotVerified" xml:space="preserve"><value>未批准</value></data>
+  <data name="Approval_NotVerifiedDetail" xml:space="preserve"><value>Windows Hello 未能验证你的身份，因此没有放行任何操作。该请求仍在等待处理。</value></data>
+  <data name="Approval_SettingTitle" xml:space="preserve"><value>高风险审批需验证身份</value></data>
+  <data name="Approval_SettingDescription" xml:space="preserve"><value>在“始终允许”之前，以及放行智能体标记为危险或超出项目范围的操作之前，要求通过 Windows Hello 验证。</value></data>
+  <data name="Approval_SetUpHello" xml:space="preserve"><value>请先在 Windows 设置中设置 Windows Hello。</value></data>
+  <data name="Menu_Feedback" xml:space="preserve"><value>发送反馈…</value></data>
 </root>

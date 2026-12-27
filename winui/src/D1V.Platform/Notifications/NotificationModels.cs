@@ -1,12 +1,26 @@
 namespace D1V.Platform.Activation
 {
-    public enum NotificationVerb { Open, Approve, Reject, Device }
+    public enum NotificationVerb { Open, Approve, Reject, Device, RejectWithNote }
 
     /// <summary>What a toast (or one of its buttons) asks for. Round-trips through the toast's argument string.</summary>
     public sealed record NotificationAction(NotificationVerb Verb, string SessionId, string? RequestId = null)
     {
+        /// <summary>The id of the approval toast's text box.</summary>
+        public const string NoteInputId = "note";
+
+        /// <summary>What was typed into the toast's text box; not part of the argument string.</summary>
+        public string? Note { get; init; }
+
         /// <summary>Approve/Reject are handled without showing a window.</summary>
-        public bool IsBackground => Verb is NotificationVerb.Approve or NotificationVerb.Reject;
+        public bool IsBackground => Verb is NotificationVerb.Approve or NotificationVerb.Reject or NotificationVerb.RejectWithNote;
+
+        /// <summary>This action with the toast's typed text, for a rejection (an approval takes no note).</summary>
+        public NotificationAction WithInput(IEnumerable<KeyValuePair<string, string>>? input)
+        {
+            if (Verb is not (NotificationVerb.Reject or NotificationVerb.RejectWithNote) || input is null) return this;
+            var note = input.FirstOrDefault(p => p.Key == NoteInputId).Value?.Trim();
+            return note is { Length: > 0 } ? this with { Note = note } : this;
+        }
 
         /// <summary>The toast argument string: <c>action=approve;session=…;request=…</c> (values escaped).</summary>
         public string ToArguments()
@@ -29,6 +43,7 @@ namespace D1V.Platform.Activation
                 "approve" => NotificationVerb.Approve,
                 "reject" => NotificationVerb.Reject,
                 "device" => NotificationVerb.Device,
+                "rejectwithnote" => NotificationVerb.RejectWithNote,
                 _ => null,
             };
             if (verb is null) return null;
@@ -56,9 +71,12 @@ namespace D1V.Platform.Notifications
 {
     using D1V.Platform.Activation;
 
-    public enum AttentionKind { TurnFinished, NeedsApproval, Failed, DeviceRequest }
+    public enum AttentionKind { TurnFinished, NeedsApproval, Failed, DeviceRequest, TaskFinished, TaskFailed }
 
-    /// <summary>A toast to show. One per (session, kind): a newer one replaces the older (tag + group).</summary>
+    /// <summary>
+    /// A toast to show. One per (session, kind): a newer one replaces the older (tag + group). A
+    /// background task's toast is one per task (<see cref="RequestId"/> is the task's id).
+    /// </summary>
     public sealed record SessionNotification(string SessionId, AttentionKind Kind, string Title, string Body, string? RequestId = null);
 
     public interface INotificationService

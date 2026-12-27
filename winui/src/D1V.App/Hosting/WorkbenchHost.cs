@@ -31,10 +31,13 @@ public sealed class WorkbenchHost : IWorkbenchHost
     private readonly StoreSessionCatalog _catalog;
     private readonly IUserConsentService? _consent;
 
-    public WorkbenchHost(WorkbenchServices services, IUserConsentService? consent = null)
+    public WorkbenchHost(WorkbenchServices services, IUserConsentService? consent = null, IAppSettingsStore? settings = null)
     {
         _services = services;
         _consent = consent;
+        // Every "allow" goes through the store, so this covers the card, its Enter key, side chats and toasts.
+        services.Store.ApprovalGate = new ApprovalVerification(() => settings?.Current.RequireHelloForRiskyApprovals == true,
+            VerifyApprovalAsync, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)).AllowsAsync;
         _catalog = new StoreSessionCatalog(services.Store);
         // A first message that could not be sent waits for the session's composer.
         services.Store.DraftReturned += NewSessionDrafts.Put;
@@ -60,6 +63,26 @@ public sealed class WorkbenchHost : IWorkbenchHost
     }
 
     private EntryPhase _phase;
+
+    /// <summary>
+    /// Windows Hello over the window in front (opening one for a toast's button). Anything but
+    /// "verified" refuses; when Hello itself could not ask, a dialog says why nothing happened.
+    /// </summary>
+    private async Task<bool> VerifyApprovalAsync()
+    {
+        if (App.Current is not { } app || _consent is null) return false;
+        var window = app.Windows.FirstOrDefault(w => w.IsForeground) ?? app.OpenMainWindow();
+        var result = await _consent.RequestAsync(window.WindowHandle, Loc.Get("Approval_Consent"));
+        if (result == ConsentResult.Verified) return true;
+        D1V.App.Diagnostics.Log($"approval not sent: verification {result}");
+        if (result != ConsentResult.Canceled && window.Content?.XamlRoot is { } root)
+            await D1V.Controls.UI.ShowDialogAsync(new Microsoft.UI.Xaml.Controls.ContentDialog
+            {
+                XamlRoot = root, RequestedTheme = (window.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default,
+                Title = Loc.Get("Approval_NotVerified"), Content = Loc.Get("Approval_NotVerifiedDetail"), CloseButtonText = Loc.Get("Common_OK"),
+            });
+        return false;
+    }
 
     public ISessionCatalog Catalog => _catalog;
     public WorkbenchServices Services => _services;
@@ -285,6 +308,8 @@ public sealed class StoreSessionCatalog : ISessionCatalog
 
     public Task InterruptAsync(string sessionId) { _store.Interrupt(sessionId); return Task.CompletedTask; }
 
+    public Task StopBackgroundTasksAsync(string sessionId) { _store.StopAllTasks(sessionId); return Task.CompletedTask; }
+
     /// <summary>Local sessions are archived, not deleted.</summary>
     public Task DeleteAsync(string sessionId) { _store.Archive(sessionId); return Task.CompletedTask; }
 
@@ -309,18 +334,18 @@ public sealed class StoreSessionCatalog : ISessionCatalog
     }
 
     /// <summary>
-    /// A toast's Approve or Reject. Answers only when the toast's ticket matches the request still
-    /// pending (same session, request id and content, made by this run), and approves only a
-    /// low-risk request. False when nothing was answered: the caller shows the session instead.
+    /// A toast's Approve, Reject or Reject with Note. Answers only when the toast's ticket matches
+    /// the request still pending (same session, request id and content, made by this run), and
+    /// approves only a low-risk request. False when nothing was answered: the caller shows the
+    /// session instead. <paramref name="note"/> goes with a rejection only.
     /// </summary>
-    public bool RespondFromToast(string sessionId, string ticket, bool approve)
+    public async Task<bool> RespondFromToastAsync(string sessionId, string ticket, bool approve, string? note = null)
     {
         var (requestId, _) = D1V.Platform.Notifications.ApprovalToastPolicy.ReadTicket(ticket);
         if (PendingApproval(sessionId, requestId) is not { } pending) return false;
         if (!D1V.Platform.Notifications.ApprovalToastPolicy.Matches(ticket, sessionId, pending.Approval)) return false;
         if (approve && !D1V.Platform.Notifications.ApprovalToastPolicy.IsLowRisk(pending.Approval, pending.Folder)) return false;
-        _store.Respond(pending.Approval, sessionId, approve ? LocalDecision.AllowOnce : LocalDecision.Reject);
-        return true;
+        return await _store.RespondAsync(pending.Approval, sessionId, approve ? LocalDecision.AllowOnce : LocalDecision.Reject, approve ? null : note);
     }
 
     public Task ConnectAsync(CancellationToken cancellationToken = default)
@@ -336,7 +361,11 @@ public sealed class StoreSessionCatalog : ISessionCatalog
             case nameof(LocalAgentStore.Sessions) or nameof(LocalAgentStore.ActiveTaskCountBySession) or null:
                 Sync();
                 break;
+            case nameof(LocalAgentStore.Tasks):
+                AnnounceTasks();
+                break;
             case nameof(LocalAgentStore.Connection) or nameof(LocalAgentStore.LaunchProblem):
+                AnnounceTasks();
                 var status = _store.Connection.Kind switch
                 {
                     LocalConnectionKind.Connected => ConnectionStatus.Connected,
@@ -350,6 +379,20 @@ public sealed class StoreSessionCatalog : ISessionCatalog
                     ConnectionChanged?.Invoke(status);
                 }
                 break;
+        }
+    }
+
+    private readonly TaskNotificationPolicy _tasks = new();
+
+    /// <summary>Background tasks that just finished or failed; a side chat's are its parent session's.</summary>
+    private void AnnounceTasks()
+    {
+        foreach (var (task, failed) in _tasks.Update(_store.Connection.IsConnected, _store.Tasks))
+        {
+            var origin = _store.Session(task.Origin.SessionId);
+            var text = task.ExitCode is { } code ? L.T("{0} (exit {1})", task.Title, code) : task.Title;
+            SessionEvent?.Invoke(new SessionEvent(failed ? SessionEventKind.TaskFailed : SessionEventKind.TaskFinished,
+                origin?.SideOf ?? task.Origin.SessionId, text, task.Id));
         }
     }
 

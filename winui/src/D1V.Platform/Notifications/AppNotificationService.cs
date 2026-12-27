@@ -5,7 +5,7 @@ using Microsoft.Windows.AppNotifications.Builder;
 namespace D1V.Platform.Notifications;
 
 /// <summary>Localised strings the toasts need (the app passes its resource lookup).</summary>
-public sealed record NotificationStrings(string Approve, string Reject, string Open);
+public sealed record NotificationStrings(string Approve, string Reject, string Open, string RejectWithNote, string NotePlaceholder);
 
 /// <summary>
 /// A needs-approval toast: what is asked (tool and the command or path, one cleaned line), and the
@@ -223,7 +223,8 @@ public sealed class AppNotificationService : INotificationService, IApprovalNoti
 
     /// <summary>The action of a toast activation that started this process (see Program.Main).</summary>
     public static NotificationAction? ParseActivation(AppNotificationActivatedEventArgs args) =>
-        args.Arguments is { Count: > 0 } map ? NotificationAction.Parse(map.ToDictionary(p => p.Key, p => p.Value)) : NotificationAction.Parse(args.Argument);
+        (args.Arguments is { Count: > 0 } map ? NotificationAction.Parse(map.ToDictionary(p => p.Key, p => p.Value)) : NotificationAction.Parse(args.Argument))
+            ?.WithInput(args.UserInput);
 
     private void OnInvoked(AppNotificationManager sender, AppNotificationActivatedEventArgs args)
     {
@@ -248,12 +249,14 @@ public sealed class AppNotificationService : INotificationService, IApprovalNoti
             builder.SetScenario(AppNotificationScenario.Reminder);
         }
         // A device's request has no session: its toast is grouped, and cleared, by the request.
-        Present(builder, notification.Kind, device ? "remote." + notification.RequestId : notification.SessionId);
+        var task = notification.Kind is AttentionKind.TaskFinished or AttentionKind.TaskFailed ? notification.RequestId : null;
+        Present(builder, notification.Kind, device ? "remote." + notification.RequestId : notification.SessionId, task);
     }
 
     /// <summary>
     /// A needs-approval toast that says what is asked (tool, then the command or path on one line,
-    /// then the summary). Approve only for a low-risk request; otherwise Open and Reject. The buttons
+    /// then the summary). Approve only for a low-risk request; otherwise Open and Reject, and a text
+    /// box whose button rejects with a note on what to do instead. The buttons
     /// carry <see cref="ApprovalToast.Ticket"/>, which the app checks against the pending request.
     /// </summary>
     public void ShowApproval(ApprovalToast approval)
@@ -272,14 +275,19 @@ public sealed class AppNotificationService : INotificationService, IApprovalNoti
         else
             builder.AddButton(Button(strings.Open, open));
         builder.AddButton(Button(strings.Reject, new NotificationAction(NotificationVerb.Reject, approval.SessionId, approval.Ticket)));
+        builder.AddTextBox(NotificationAction.NoteInputId, strings.NotePlaceholder, "");
+        builder.AddButton(Button(strings.RejectWithNote, new NotificationAction(NotificationVerb.RejectWithNote, approval.SessionId, approval.Ticket))
+            .SetInputId(NotificationAction.NoteInputId));
         builder.SetScenario(AppNotificationScenario.Reminder);
         Present(builder, AttentionKind.NeedsApproval, approval.SessionId);
     }
 
-    private void Present(AppNotificationBuilder builder, AttentionKind kind, string sessionId)
+    private void Present(AppNotificationBuilder builder, AttentionKind kind, string sessionId, string? subject = null)
     {
         var toast = builder.BuildNotification();
-        toast.Tag = kind.ToString();
+        // Tags are limited to 64 characters: a task's id is hashed into its own.
+        toast.Tag = subject is null ? kind.ToString()
+            : kind + "." + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(subject)))[..32];
         // A test toast has no session (and no group).
         if (sessionId.Length > 0) toast.Group = GroupFor(sessionId);
         try
