@@ -14,6 +14,47 @@ import XCTest
 /// Accessibility and `TEST_RUNNER_VOICE_LIVE=1`.
 @MainActor
 final class VoiceLiveTests: XCTestCase {
+    func testLiveWireAndVisualGrounding() throws {
+        let media = VoiceMedia()
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1))
+        let audio = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4800))
+        audio.frameLength = 4800
+        audio.floatChannelData![0].initialize(repeating: 0.25, count: 4800)
+        let data = try XCTUnwrap(media.pcm(audio))
+        // AVAudioConverter primes its filter on the first packet. Measure
+        // the continuous output, allowing up to 20 ms of resampler latency.
+        var total = data.count
+        for _ in 1..<10 { total += try XCTUnwrap(media.pcm(audio)).count }
+        XCTAssertTrue((31360...32000).contains(total), "PCM bytes per second: \(total)")
+        XCTAssertEqual(total % 2, 0)
+        let setup = VoiceWire.setup(model: "")
+        XCTAssertTrue(JSONSerialization.isValidJSONObject(setup))
+        for video in [false, true] {
+            let packet = VoiceWire.packet(data, video: video)
+            let input = try XCTUnwrap(packet["realtimeInput"] as? [String: [String: String]])
+            XCTAssertEqual(input[video ? "video" : "audio"]?["mimeType"], video ? "image/jpeg" : "audio/pcm;rate=16000")
+        }
+        let live = VoiceStream()
+        live.accept(["inputTranscription": ["text": "点这个。"], "outputTranscription": ["text": "左侧按钮"]])
+        XCTAssertTrue(live.hint("点这个").contains("左侧按钮"))
+        XCTAssertTrue(live.hint("点那个").isEmpty)
+        live.accept(["interrupted": true])
+        XCTAssertTrue(live.hint("点这个").isEmpty)
+    }
+
+    func testBrowserAndDevelopmentRoutes() {
+        let post = "打开 Chrome 帮我在 X 发帖"
+        XCTAssertEqual(VoiceCommandRouter.route(post), .agent(post))
+        XCTAssertTrue(VoiceCommandRouter.isRequest("发帖"))
+        XCTAssertEqual(VoiceCommandRouter.route("输入发帖"), .local([.type("发帖")]))
+        XCTAssertTrue(VoiceControlCenter.targetsBrowser("点击这个", bundle: "com.google.Chrome"))
+        let prompt = VoiceControlCenter.taskPrompt(post, browser: true)
+        for term in ["chrome_tabs_list", "chrome_type", "explicit confirmation", "chrome_read_page"] { XCTAssertTrue(prompt.contains(term)) }
+        XCTAssertTrue(VoiceControlCenter.taskPrompt("启动安卓模拟器", browser: false).contains("adb"))
+        XCTAssertEqual(VoiceCommandRouter.route("听一下", context: VoiceContext(agentRunning: true)), .local([.stopAgent]))
+        XCTAssertNotEqual(VoiceCommandRouter.route("听一下"), .local([.stopAgent]))
+    }
+
     func testTapBuffersSpeechBetweenRequestsExactlyOnce() throws {
         let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1))
         let audio = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 32))

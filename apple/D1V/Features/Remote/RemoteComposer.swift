@@ -15,6 +15,8 @@ struct RemoteComposer: View {
     @State private var commands: [LocalCustomCommand] = []
     @State private var showsModels = false
     @State private var showsPermissions = false
+    @State private var voice = RemoteVoiceDraft()
+    @Environment(\.scenePhase) private var scenePhase
     @State private var sending = false
     @State private var sends = 0
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -39,6 +41,14 @@ struct RemoteComposer: View {
                 .textFieldStyle(.plain)
                 .lineLimit(typeSize.isAccessibilitySize ? 1...3 : 1...6)
                 .focused($focused)
+                .disabled(voice.listening)
+                .onDisappear { voice.stop() }
+                .onChange(of: scenePhase) { _, phase in if phase != .active { voice.stop() } }
+                .onChange(of: sessionId) { _, _ in voice.stop() }
+                .onChange(of: sendReason) { _, reason in if reason != nil { voice.stop() } }
+                if voice.failed {
+                    Text("Voice input unavailable. Check microphone and speech permissions.").font(.caption)
+                }
                 let layout = typeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: DS.Spacing.m))
                     : AnyLayout(HStackLayout(spacing: DS.Spacing.s))
@@ -132,6 +142,16 @@ struct RemoteComposer: View {
         let empty = draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let canSend = !empty && sendReason == nil && !sending
         return HStack(spacing: DS.Spacing.m) {
+            Button {
+                voice.failed = false
+                voice.toggle(draft)
+            } label: {
+                Image(systemName: voice.listening ? "waveform.circle.fill" : "mic")
+                    .foregroundStyle(voice.listening ? Color.red : Color.secondary)
+                    .frame(width: 30, height: 32)
+            }
+            .disabled(sendReason != nil || sending)
+            .accessibilityLabel(voice.listening ? Text("Stop dictation") : Text("Voice draft"))
             if running {
                 Button {
                     store.interrupt(sessionId)
@@ -202,6 +222,7 @@ struct RemoteComposer: View {
 
     private func send() {
         guard session.may(.send, in: sessionId), !sending else { return }
+        voice.stop()
         sending = true
         sends += 1
         let cwd = info?.cwd ?? ""

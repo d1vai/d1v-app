@@ -79,6 +79,8 @@ public enum VoiceCommandRouter {
     public static func route(_ transcript: String, context: VoiceContext = VoiceContext()) -> VoiceIntent {
         let text = clean(transcript)
         guard !text.isEmpty else { return .empty }
+        if context.agentRunning, ["听一下", "听下", "停一停", "停一会", "停一会儿", "先停一下"].contains(text) { return .local([.stopAgent]) }
+        if webTask(text) { return .agent(text) }
         if let steps = freeText(text) { return .local(steps) }
         if (context.agentRunning || context.hasRecentTask), ["继续", "继续执行", "接着做", "continue", "resume"].contains(key(text)) {
             return .agent(text)
@@ -215,11 +217,20 @@ public enum VoiceCommandRouter {
 
     /// Whether a sentence that is not a command says enough to hand to an agent. One stray
     /// word ("Coffee", "嗯") is a misheard command or a noise, not a task.
+    static func webTask(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        if ["输入", "键入", "type ", "insert "].contains(where: lower.hasPrefix) { return false }
+        if ["发帖", "发个帖", "发一条", "发推", "发微博", "发布到", "发到", "post on ", "post to "].contains(where: lower.contains) { return true }
+        return ["浏览器", "网页", "网站", "chrome", "browser", "website"].contains(where: lower.contains)
+            && ["填写", "帮我看", "提交", "发布", "评论", "回复", "操作", "fill ", "publish"].contains(where: lower.contains)
+    }
+
     static func pointsAtCursor(_ label: String) -> Bool {
         ["这个", "这里", "它", "这儿", "鼠标这里", "鼠标下面的", "this", "here", "it"].contains(core(label))
     }
 
     public static func isRequest(_ text: String, followingUp: Bool = false) -> Bool {
+        if webTask(text) { return true }
         let phrase = core(text)
         if ["点这个", "点这里", "点它", "点击它", "点这儿"].contains(phrase) { return true }
         if followingUp && ["换一个", "下一个", "上一个", "第一个", "第二个", "第三个", "第四个", "第五个", "继续", "接着做", "就它", "那个", "这个", "再来", "重来", "左边", "右边", "continue", "resume"].contains(phrase) { return true }

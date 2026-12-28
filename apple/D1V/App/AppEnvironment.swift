@@ -281,6 +281,7 @@ public final class AppEnvironment {
         remoteComputersStore = nil
         #endif
         #if os(macOS)
+        VoiceControlCenter.shared.clearAccount()
         NewSessionCenter.shared.forgetAccount()
         var client: LocalClient?
         var clearing: Task<Void, Never>?

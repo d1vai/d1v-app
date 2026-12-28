@@ -467,6 +467,7 @@ final class VoiceSpeechRecognizer {
     }
 
     private var bridge: VoiceAudioBridge?
+    func shareAudio(with media: VoiceMedia?) { bridge?.share(media) }
     private var fileFeed: Task<Void, Never>?
     private var feed: Feed?
 
@@ -524,6 +525,12 @@ final class VoiceSpeechRecognizer {
 final class VoiceAudioBridge: @unchecked Sendable {
     private let lock = NSLock()
     private var current: Feed?
+    private weak var media: VoiceMedia?
+
+    func share(_ source: VoiceMedia?) {
+        lock.lock(); defer { lock.unlock() }
+        media = source
+    }
     private var gap = Recording(limit: 2)
 
     func detach() {
@@ -540,6 +547,7 @@ final class VoiceAudioBridge: @unchecked Sendable {
 
     func add(_ buffer: AVAudioPCMBuffer) {
         lock.lock(); defer { lock.unlock() }
+        media?.audio(buffer)
         if let current { current.add(buffer) } else { gap.add(buffer) }
     }
 }

@@ -34,9 +34,10 @@ struct VoiceControlSettingsSection: View {
                     }
                 }
                 Toggle("Hand other requests to an agent", isOn: $agent)
+                VoiceLinkSettings()
                 row(granted: microphone, title: "Microphone", detail: "Listens while the key is held, or while hands-free control is on.") { requestSpeech() }
                 row(granted: speech, title: "Speech Recognition",
-                    detail: center.recognizesOnDevice ? "Recognized on this Mac; no audio is sent anywhere." : "This language is recognized by Apple’s servers.") { requestSpeech() }
+                    detail: center.recognizesOnDevice ? "Apple speech recognition runs locally. Optional Live sharing is separate." : "This language is recognized by Apple’s servers.") { requestSpeech() }
                 row(granted: accessibility, title: "Accessibility", detail: "See the key in other apps, press keys and controls.") {
                     ComputerUsePermission.accessibility.request()
                 }
@@ -119,6 +120,67 @@ struct VoiceControlSettingsSection: View {
     /// What macOS does on a press of the globe key: 0 nothing, 1 input source, 2 emoji, 3 dictation.
     static func readGlobeKeyAction() -> Int {
         UserDefaults(suiteName: "com.apple.HIToolbox")?.object(forKey: "AppleFnUsageType") as? Int ?? 0
+    }
+}
+private struct VoiceLinkSettings: View {
+    @AppStorage(VoiceWire.enabled) private var enabled = false
+    @AppStorage(VoiceWire.model) private var model = VoiceWire.defaultModel
+    @State private var key = ""
+    @State private var failure = false
+    private var center: VoiceControlCenter { .shared }
+
+    var body: some View {
+        DisclosureGroup("Live audio and video · Gemini") {
+            Text("Optional and billed separately. After triple tap, select one window. While Live is connected, its contents and your microphone go to Google. Visual hints may reach your agent. Avoid private windows. Esc stops sharing.")
+                .font(.caption).foregroundStyle(.secondary)
+            TextField("Live model", text: $model)
+            SecureField("Gemini API key", text: $key)
+            HStack {
+                Button("Save in Keychain and enable") {
+                    do {
+                        try VoiceWire.keys.set(key.trimmingCharacters(in: .whitespacesAndNewlines), for: "apiKey")
+                        key = ""
+                        enabled = true
+                        failure = false
+                    } catch { failure = true }
+                }.disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("Remove key") {
+                    center.disableStream()
+                    enabled = false
+                    key = ""
+                    VoiceWire.keys.remove("apiKey")
+                }
+            }
+            if failure { Text("Could not save the key").foregroundStyle(.red) }
+            Toggle("Share a window during hands-free control", isOn: $enabled)
+                .onChange(of: enabled) { _, value in if !value { center.disableStream() } }
+            if !center.liveStatus.isEmpty { Text(verbatim: center.liveStatus) }
+        }
+        DisclosureGroup("Hands-free destination") {
+            Button("Refresh paired computers") { Task { await center.refreshHosts() } }
+            Picker("Computer", selection: Binding(get: { center.remoteSession?.id ?? "" }, set: { id in
+                center.chooseHost(center.hosts.first { $0.id == id })
+            })) {
+                Text("This Mac").tag("")
+                ForEach(center.hosts) { host in Text(verbatim: host.name).tag(host.id) }
+            }
+            if let remote = center.remoteSession {
+                if let message = remote.state.message { Text(verbatim: message) }
+                Picker("Session", selection: Binding(get: { center.remoteThread ?? "" }, set: { id in
+                    center.stopContinuous(quietly: true)
+                    center.remoteThread = id.isEmpty ? nil : id
+                })) {
+                    Text("Select a connected session").tag("")
+                    ForEach(remote.store.sessions.filter { $0.state != .archived }) { thread in
+                        Text(verbatim: thread.title).tag(thread.id)
+                    }
+                }
+                Text("Voice commands go to this session as text. Live window sharing is disabled.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        Text("For web tasks, share the tab with the D1V extension or drag it into the D1V tab group.")
+            .font(.caption).foregroundStyle(.secondary)
     }
 }
 #endif

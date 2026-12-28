@@ -16,6 +16,7 @@ final class VoiceHUDModel {
         case confirm
     }
 
+    var streamStatus = ""
     var phase = Phase.listening
     /// What was heard.
     var transcript = ""
@@ -200,6 +201,10 @@ struct VoiceHUDView: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
+            if !model.streamStatus.isEmpty {
+                Label(model.streamStatus, systemImage: "waveform.circle.fill")
+                    .font(.caption).foregroundStyle(Color.accentColor)
+            }
             mark
                 .frame(width: 18, height: 18)
             VoiceCaptionBox(maxWidth: 460, lines: 3, lineSpacing: 2) {
