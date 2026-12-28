@@ -11,6 +11,11 @@ struct ProfileView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(AuthStore.self) private var auth
 
+    #if os(macOS)
+    var isStandaloneSettingsWindow = false
+    @State private var accountToSignOut: SavedAccount?
+    #endif
+
     @State private var original: UserProfile?
     @State private var draft = UserProfile()
     @State private var loadError: APIError?
@@ -50,9 +55,28 @@ struct ProfileView: View {
                         }
                         .disabled(isUploading || original == nil)
                     }
+                    #if os(macOS)
+                    Spacer(minLength: DS.Spacing.m)
+                    Button {
+                        auth.beginAddingAccount(inSettingsWindow: isStandaloneSettingsWindow)
+                    } label: {
+                        Label("Add Account…", systemImage: "person.badge.plus")
+                    }
+                    .disabled(auth.isSwitching)
+                    #endif
                 }
                 .padding(.vertical, DS.Spacing.xs)
             }
+
+            #if os(macOS)
+            if !auth.otherAccounts.isEmpty {
+                Section("Saved Accounts") {
+                    ForEach(auth.otherAccounts) { account in
+                        savedAccountRow(account)
+                    }
+                }
+            }
+            #endif
 
             Section {
                 LabeledContent("Email") {
@@ -135,8 +159,41 @@ struct ProfileView: View {
             case .delete: DeleteAccountView()
             }
         }
+        #if os(macOS)
+        .confirmationDialog("Sign out of \(accountToSignOut?.name ?? "")?",
+                            isPresented: Binding(get: { accountToSignOut != nil }, set: { if !$0 { accountToSignOut = nil } }),
+                            titleVisibility: .visible, presenting: accountToSignOut) { account in
+            Button("Sign Out", role: .destructive) { Task { await auth.removeAccount(account.id) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Your other accounts stay signed in.")
+        }
+        #endif
         .errorAlert("Something Went Wrong", message: $errorMessage)
     }
+
+    #if os(macOS)
+    private func savedAccountRow(_ account: SavedAccount) -> some View {
+        HStack(spacing: DS.Spacing.s) {
+            UserAvatar(url: account.avatarURL, name: account.name, size: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: account.name).lineLimit(1)
+                if let email = account.email, !email.isEmpty, email != account.name {
+                    Text(verbatim: email).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer()
+            Button("Switch") { Task { await auth.switchAccount(to: account.id) } }
+                .accessibilityLabel(Text("Switch to \(account.name)"))
+            Button { accountToSignOut = account } label: {
+                Label("Sign out of \(account.name)", systemImage: "rectangle.portrait.and.arrow.right")
+                    .labelStyle(.iconOnly)
+            }
+            .help(Text("Sign out of \(account.name)"))
+        }
+        .disabled(auth.isSwitching)
+    }
+    #endif
 
     private var hasEmail: Bool { !(auth.user?.email ?? "").isEmpty }
 

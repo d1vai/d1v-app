@@ -107,7 +107,31 @@ if ! (set -C; echo $$ >"${LOCK}") 2>/dev/null; then
     && die "Another ${KIND} build or install is running (pid ${holder}); wait for it."
   echo $$ >"${LOCK}"
 fi
-trap 'rm -f "${LOCK}"' EXIT
+INSTALL_RECEIPT=""
+write_install_status() {
+  local state="$1" temporary
+  temporary="$(mktemp "${INSTALL_RECEIPT}.XXXXXX")" || return 1
+  if ! printf '{"state":"%s","updated_at":%s,"pid":%s}\n' "${state}" "$(date +%s)" "$$" >"${temporary}" ||
+    ! mv -f "${temporary}" "${INSTALL_RECEIPT}"; then
+    rm -f "${temporary}"
+    return 1
+  fi
+}
+finish() {
+  local result=$?
+  if [[ -n "${INSTALL_RECEIPT}" ]]; then
+    if [[ ${result} -eq 0 ]]; then
+      write_install_status installed || true
+    else
+      write_install_status failed || true
+    fi
+  fi
+  rm -f "${LOCK}"
+  return "${result}"
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 WORK_DIR="${OUT_DIR}/dmg-work-${ARCH}"
 ARCHIVE_PATH="${WORK_DIR}/${APP_NAME}-direct.xcarchive"
 DERIVED_DATA="${APPLE_DIR}/build/DerivedData-direct-${ARCH}"
@@ -115,8 +139,23 @@ APP_PATH="${WORK_DIR}/${APP_NAME}.app"
 DMG_PATH="${OUT_DIR}/${APP_NAME}-${KIND}.dmg"
 
 CLI_DIR="${D1V_CLI_DIR:-${APPLE_DIR}/../../d1v-cli}"
-BUNDLE_ID="ai.d1v.d1vaiapp"
 INSTALL_PATH="/Applications/${APP_NAME}.app"
+
+# macOS pgrep can omit detached helpers that are still visible to ps. Match the
+# executable path and user so an installed update stops only its own helper.
+installed_process_ids() {
+  ps -U "$(id -u)" -o pid=,comm= | awk -v executable="$1" '
+    {
+      pid = $1
+      sub(/^[[:space:]]*[0-9]+[[:space:]]+/, "")
+      if ($0 == executable) print pid
+    }
+  '
+}
+
+signed_code_hash() {
+  codesign --display --verbose=4 "$1" 2>&1 | awk -F= '$1 == "CDHash" {print $2}'
+}
 
 # Quit the running app, move the installed copy to the Trash (recoverable), copy the new
 # build in and open it.
@@ -126,24 +165,50 @@ install_app() {
   local host
   host="$(sysctl -n hw.optional.arm64 2>/dev/null | grep -qx 1 && echo arm64 || echo x86_64)"
   [[ "${host}" == "${ARCH}" ]] || die "This Mac is ${host}; the ${KIND} build is for ${ARCH} Macs. Copy ${DMG_PATH} to one instead."
+  codesign --verify --deep --strict "${APP_PATH}"
+  local staged_hash installed_hash
+  staged_hash="$(signed_code_hash "${APP_PATH}")"
+  installed_hash="$(signed_code_hash "${INSTALL_PATH}" || true)"
+  if [[ -n "${staged_hash}" && "${staged_hash}" == "${installed_hash}" ]] &&
+    codesign --verify --deep --strict "${INSTALL_PATH}"; then
+    echo "This D1V build is already installed."
+    return
+  fi
+
+  local state_root="${D1V_LOCAL_HOME:-${HOME}/Library/Application Support/ai.d1v/local}"
+  mkdir -p "${state_root}"
+  INSTALL_RECEIPT="${state_root}/app-install-status.json"
+  write_install_status installing || die "Could not record the installation in Background Tasks."
   log "Installing ${APP_NAME}.app into /Applications"
   # By path: D1V in the iOS Simulator is a process of the same name.
-  local app="^${INSTALL_PATH}/Contents/MacOS/${APP_NAME}"
-  if pgrep -qf "${app}"; then
-    osascript -e "tell application id \"${BUNDLE_ID}\" to quit" >/dev/null 2>&1 || true
-    for _ in $(seq 1 50); do pgrep -qf "${app}" || break; sleep 0.2; done
-    pgrep -qf "${app}" && die "${APP_NAME} is still running (it may be asking to save); quit it and run with --install-only."
+  local app="${INSTALL_PATH}/Contents/MacOS/${APP_NAME}"
+  if [[ -n "$(installed_process_ids "${app}")" ]]; then
+    osascript -e "tell application \"${INSTALL_PATH}\" to quit" >/dev/null 2>&1 || true
+    for _ in $(seq 1 50); do
+      [[ -n "$(installed_process_ids "${app}")" ]] || break
+      sleep 0.2
+    done
+    [[ -n "$(installed_process_ids "${app}")" ]] && die "${APP_NAME} is still running (it may be asking to save); quit it and run with --install-only."
   fi
   # A daemon started from the old bundle keeps running its binary from the Trash; stop only
   # that one. Builds before the signal fix could not see SIGTERM, hence the SIGKILL fallback.
-  local daemon="^${INSTALL_PATH}/Contents/Helpers/d1vd"
-  if pgrep -f "${daemon}" >/dev/null; then
-    pkill -TERM -f "${daemon}" || true
-    for _ in $(seq 1 50); do pgrep -f "${daemon}" >/dev/null || break; sleep 0.1; done
-    if pgrep -f "${daemon}" >/dev/null; then
+  local daemon="${INSTALL_PATH}/Contents/Helpers/d1vd"
+  local old_daemon_hash new_daemon_hash
+  old_daemon_hash="$(signed_code_hash "${daemon}" || true)"
+  new_daemon_hash="$(signed_code_hash "${APP_PATH}/Contents/Helpers/d1vd" || true)"
+  if [[ -z "${new_daemon_hash}" || "${new_daemon_hash}" != "${old_daemon_hash}" ]]; then
+    local daemon_pid
+    for daemon_pid in $(installed_process_ids "${daemon}"); do
+      kill -TERM "${daemon_pid}" 2>/dev/null || true
+    done
+    for _ in $(seq 1 100); do
+      [[ -n "$(installed_process_ids "${daemon}")" ]] || break
+      sleep 0.1
+    done
+    for daemon_pid in $(installed_process_ids "${daemon}"); do
       echo "the old d1vd did not stop on SIGTERM; sending SIGKILL"
-      pkill -KILL -f "${daemon}" || true
-    fi
+      kill -KILL "${daemon_pid}" 2>/dev/null || true
+    done
   fi
   if [[ -e "${INSTALL_PATH}" ]]; then
     local trashed
@@ -154,7 +219,15 @@ install_app() {
   ditto "${APP_PATH}" "${INSTALL_PATH}"
   codesign --verify --deep --strict "${INSTALL_PATH}"
   spctl -a -vv "${INSTALL_PATH}"
-  open "${INSTALL_PATH}"
+  if ! open "${INSTALL_PATH}"; then
+    # Launch Services may still be clearing the old instance after the bundle was replaced.
+    sleep 1
+    if ! open "${INSTALL_PATH}"; then
+      write_install_status installed
+      INSTALL_RECEIPT=""
+      die "D1V is installed, but macOS could not open it."
+    fi
+  fi
   echo "installed $(defaults read "${INSTALL_PATH}/Contents/Info" CFBundleShortVersionString) ($(defaults read "${INSTALL_PATH}/Contents/Info" CFBundleVersion))"
 }
 

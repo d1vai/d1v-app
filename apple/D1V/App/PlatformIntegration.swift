@@ -216,10 +216,15 @@ struct SettingsWindowContent: View {
 
     var body: some View {
         Group {
-            if auth.isSignedIn || environment.isLocalOnly {
+            if auth.addsAccountInSettingsWindow {
+                LoginView()
+                    .onDisappear {
+                        if auth.addsAccountInSettingsWindow { auth.cancelAddingAccount() }
+                    }
+            } else if auth.isSignedIn || environment.isLocalOnly {
                 // No NavigationStack: the Mac settings never push, and a stack lets the content
                 // run up under the window's title bar.
-                SettingsView()
+                SettingsView(isStandaloneWindow: true)
                     .id(auth.sessionNumber)
             } else {
                 ContentUnavailableView("Sign In to Change Settings", systemImage: "gearshape")

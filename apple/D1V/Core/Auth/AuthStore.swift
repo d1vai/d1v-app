@@ -51,6 +51,8 @@ public final class AuthStore {
     /// The sign-in screen is shown to add an account; the current one stays signed in until
     /// another sign-in succeeds.
     public private(set) var isAddingAccount = false
+    private var addsAccountInSettings = false
+    var addsAccountInSettingsWindow: Bool { isAddingAccount && addsAccountInSettings }
     public private(set) var isSwitching = false
     /// Why the last switch did not happen.
     public var switchError: String?
@@ -214,9 +216,10 @@ public final class AuthStore {
     // MARK: - Accounts
 
     /// Shows the sign-in screen while the current account stays as it is.
-    public func beginAddingAccount() {
+    public func beginAddingAccount(inSettingsWindow: Bool = false) {
         guard isSignedIn else { return }
         switchError = nil
+        addsAccountInSettings = inSettingsWindow
         isAddingAccount = true
     }
 

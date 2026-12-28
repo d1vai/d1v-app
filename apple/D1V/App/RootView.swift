@@ -23,7 +23,7 @@ struct RootView: View {
                     LoginView()
                 }
             case .signedIn:
-                if environment.auth.isAddingAccount {
+                if environment.auth.isAddingAccount && !environment.auth.addsAccountInSettingsWindow {
                     LoginView()
                 } else {
                     MainNavigationView()
@@ -451,18 +451,6 @@ struct SidebarRootView: View {
         }
         #if os(macOS)
         Divider()
-        ForEach(auth.otherAccounts) { account in
-            Button {
-                Task { await auth.switchAccount(to: account.id) }
-            } label: {
-                Label(account.name, systemImage: "person.crop.circle")
-            }
-        }
-        Button {
-            auth.beginAddingAccount()
-        } label: {
-            Label("Add Account…", systemImage: "person.badge.plus")
-        }
         Button {
             leaving = currentAccount
         } label: {
@@ -512,21 +500,29 @@ struct AccountMenuPopover: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: DS.Spacing.s) {
-                UserAvatar(url: auth.user?.picture ?? "", name: auth.user?.profileName ?? "", size: 24)
-                Text(verbatim: auth.user?.profileName ?? "")
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Spacer(minLength: DS.Spacing.s)
-                PlanBadge(membership.plan)
+            Button {
+                isPresented = false
+                SettingsTabRequest.profile()
+                router.open(.settings)
+            } label: {
+                HStack(spacing: DS.Spacing.s) {
+                    UserAvatar(url: auth.user?.picture ?? "", name: auth.user?.profileName ?? "", size: 24)
+                    Text(verbatim: auth.user?.profileName ?? "")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: DS.Spacing.s)
+                    PlanBadge(membership.plan)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            ForEach(auth.otherAccounts) { account in
-                accountRow(account)
-            }
-            row("Add Account…", systemImage: "person.badge.plus", selected: false) { auth.beginAddingAccount() }
+            .buttonStyle(.plain)
+            .hoverHighlight()
+            .help(Text("Profile"))
+            .accessibilityHint(Text("Opens Profile settings"))
+            .requiresOnline(true)
             Divider().padding(.vertical, 2)
             CloudComputerMenuRow(remote: remote) { isPresented = false }
             Divider().padding(.vertical, 2)
@@ -547,44 +543,6 @@ struct AccountMenuPopover: View {
         }
         .padding(6)
         .frame(width: AccountMenuPopover.width)
-    }
-
-    /// Another saved account: a click switches to it, the button at its end signs out of it.
-    private func accountRow(_ account: SavedAccount) -> some View {
-        HStack(spacing: 2) {
-            Button {
-                isPresented = false
-                Task { await auth.switchAccount(to: account.id) }
-            } label: {
-                HStack(spacing: DS.Spacing.s) {
-                    UserAvatar(url: account.avatarURL, name: account.name, size: 20)
-                    Text(verbatim: account.name)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 8)
-                .frame(height: 28)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .hoverHighlight()
-            .disabled(auth.isSwitching)
-            .help(Text(verbatim: account.email ?? account.name))
-            Button {
-                isPresented = false
-                onSignOut(account)
-            } label: {
-                Image(systemName: "rectangle.portrait.and.arrow.right")
-                    .foregroundStyle(.secondary)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .hoverHighlight()
-            .help(Text("Sign out of \(account.name)"))
-            .accessibilityLabel(Text("Sign out of \(account.name)"))
-        }
     }
 
     private func row(_ title: LocalizedStringKey, systemImage: String, selected: Bool, action: @escaping () -> Void) -> some View {

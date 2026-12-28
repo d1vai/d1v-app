@@ -17,10 +17,41 @@ struct AgentUsage: Decodable, Identifiable, Sendable {
             case resetAt = "reset_at"
         }
 
-        var resetText: Text? {
+        private var resetDate: Date? {
             guard let resetAt, resetAt.isFinite, resetAt > 0, resetAt < 253_402_300_800 else { return nil }
-            let date = Date(timeIntervalSince1970: resetAt)
+            return Date(timeIntervalSince1970: resetAt)
+        }
+
+        var resetText: Text? {
+            guard let date = resetDate else { return nil }
             return Text("Resets \(date.formatted(date: .abbreviated, time: .shortened))")
+        }
+
+        func quotaTitle(locale: Locale) -> String {
+            if isShort { return String(localized: "5-hour quota", locale: locale) }
+            if isWeek { return String(localized: "Weekly quota", locale: locale) }
+            return group.map { "\($0) · \(label)" } ?? label
+        }
+
+        func resetCountdown(now: Date, locale: Locale, compact: Bool = false) -> String {
+            let remaining: String
+            if let interval = resetDate?.timeIntervalSince(now) {
+                if interval <= 0 {
+                    remaining = String(localized: "Reset due", locale: locale)
+                } else if interval < 60 {
+                    remaining = compact ? String(localized: "<1 min", locale: locale)
+                        : String(localized: "Resets in less than a minute", locale: locale)
+                } else {
+                    let duration = Duration.seconds(Int(interval / 60) * 60).formatted(
+                        .units(allowed: [.days, .hours, .minutes], width: compact ? .abbreviated : .wide,
+                               maximumUnitCount: 3).locale(locale)
+                    )
+                    remaining = compact ? duration : String(localized: "Resets in \(duration)", locale: locale)
+                }
+            } else {
+                remaining = String(localized: "Reset time unavailable", locale: locale)
+            }
+            return compact ? remaining : "\(quotaTitle(locale: locale)) · \(remaining)"
         }
 
         /// The share used, 0 to 1; nil when the provider sent something that is not a percentage.
@@ -65,6 +96,7 @@ struct AgentUsage: Decodable, Identifiable, Sendable {
     let id, name, status, account: String
     var accounts: [String]
     let windows: [Window]
+    var accountUsage: [AgentUsage]?
     /// The services it is signed in to, by its own ids (OpenCode works with any of them).
     var connected: [String]?
     var week: Week?
@@ -74,6 +106,7 @@ struct AgentUsage: Decodable, Identifiable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, name, status, account, accounts, windows, connected, week
+        case accountUsage = "account_usage"
         case commandDir = "command_dir"
     }
 
@@ -228,22 +261,25 @@ final class AgentUsageCenter {
                 Task { await refresh(store, switching: next?.0, to: next?.1) }
             }
         }
-        do {
-            if let id, let account {
+        accountError = nil
+        if let id, let account {
+            do {
                 _ = try await store.client.call("account.switch", ["id": id, "account": account], as: LocalEmpty.self)
                 NewSessionCenter.shared.invalidateCatalogs()
+            } catch {
+                accountError = error.localizedDescription
             }
-            let snapshot = try await store.client.call("usage.list", LocalEmpty(), as: AgentUsageSnapshot.self, timeout: .seconds(15))
+        }
+        do {
+            let snapshot = try await store.client.call("usage.list", ["include_accounts": true], as: AgentUsageSnapshot.self, timeout: .seconds(45))
             providers = snapshot.providers.map { agent in
                 var row = agent
                 row.accounts = LocalAgentAccount.choices(for: agent)
                 return row
             }
             failed = false
-            accountError = nil
         } catch {
             failed = true
-            if id != nil { accountError = error.localizedDescription }
         }
         // Signed in: the usage takes the place of the sign-in.
         guard adding == nil, let login, let agent = providers.first(where: { $0.id == login.rawValue }) else { return }
@@ -413,9 +449,35 @@ extension UsageRings where Center == EmptyView {
 struct AgentGauge: View {
     let agent: AgentUsage
     let size: CGFloat
+    var showsUsage = true
+
+    #if os(macOS)
+    @State private var hovering = false
+    #endif
 
     var body: some View {
-        UsageRings(values: agent.rings.isEmpty ? [nil] : agent.rings, tint: AgentIcon.tint(agent.id), lineWidth: size > 50 ? 5 : 3) {
+        #if os(macOS)
+        if agent.id == "codex" || agent.id == "claude" {
+            TimelineView(.animation(minimumInterval: 15, paused: !hovering)) { _ in
+                let locale = Locale(identifier: AppLocale.languageTag)
+                let windows = showsUsage ? agent.windows : []
+                let lines = windows.map { $0.resetCountdown(now: .now, locale: locale) }
+                gauge.help(Text(verbatim: lines.isEmpty
+                    ? String(localized: "Reset time unavailable", locale: locale)
+                    : lines.joined(separator: "\n")))
+            }
+            .onHover { hovering = $0 }
+        } else {
+            gauge
+        }
+        #else
+        gauge
+        #endif
+    }
+
+    private var gauge: some View {
+        UsageRings(values: showsUsage && !agent.rings.isEmpty ? agent.rings : [nil],
+                   tint: AgentIcon.tint(agent.id), lineWidth: size > 50 ? 5 : 3) {
             AgentIcon(id: agent.id).frame(width: size * 0.34, height: size * 0.34)
         }
         .frame(width: size, height: size)
@@ -454,43 +516,122 @@ struct AgentUsageSection: View {
         .task(id: store.connection.isConnected) { await center.refresh(store) }
     }
 
+    @ViewBuilder
     private func row(_ agent: AgentUsage) -> some View {
+        if agent.accounts.count > 1 {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 12) {
+                    AgentIcon(id: agent.id).frame(width: 24, height: 24)
+                        .frame(width: 38, height: 38)
+                    Text(verbatim: agent.name)
+                    Spacer()
+                    signInButton(agent)
+                }
+                VStack(spacing: 3) {
+                    ForEach(agent.accounts, id: \.self) { name in
+                        accountRow(name, for: agent)
+                    }
+                }
+                .padding(.leading, 37)
+            }
+            .padding(.vertical, 4)
+        } else {
+            singleAccountRow(agent)
+        }
+    }
+
+    private func accountRow(_ name: String, for agent: AgentUsage) -> some View {
+        let selected = name == agent.account
+        let usage = selected ? agent : agent.accountUsage?.first { $0.account == name }
+        let title = name == "default" ? Text("System default") : Text(verbatim: name)
+        return HStack(spacing: 9) {
+            AgentGauge(agent: usage ?? agent, size: 25, showsUsage: usage != nil)
+            Button {
+                guard !selected, !center.loading, center.login == nil, store.connection.isConnected else { return }
+                Task { await center.refresh(store, switching: agent.id, to: name) }
+            } label: {
+                HStack(spacing: 9) {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        title.lineLimit(1)
+                        if selected {
+                            Text("In use").font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer(minLength: 6)
+                    if let usage, !usage.windows.isEmpty {
+                        quota(usage)
+                    } else {
+                        (usage?.detail ?? (center.loading ? Text("Loading…") : Text("Usage unavailable")))
+                            .font(.caption).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.trailing)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .help(Text("Use this account for the provider"))
+            .disabled(center.loading || center.login != nil || !store.connection.isConnected)
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 7)
+        .background(selected ? Color.accentColor.opacity(0.10) : Color.primary.opacity(0.045),
+                    in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    @ViewBuilder
+    private func signInButton(_ agent: AgentUsage) -> some View {
+        if let login = agent.login {
+            Button { center.signIn(login, installing: !agent.isInstalled) } label: {
+                if agent.isInstalled { Label(agent.signInTitle, systemImage: "terminal") }
+                else { Label("Install and Sign In", systemImage: "arrow.down.circle") }
+            }
+            .fixedSize()
+            .disabled(center.signInAccount != nil || (center.login == login && center.terminal?.hasExited == false))
+            .help(agent.isInstalled ? Text(agent.signInTitle) : Text("Runs the official installer: \(login.installer)"))
+        }
+    }
+
+    private func quota(_ agent: AgentUsage) -> some View {
+        Grid(horizontalSpacing: 8, verticalSpacing: 4) {
+            ForEach(agent.windows.indices, id: \.self) { index in
+                let window = agent.windows[index]
+                GridRow {
+                    window.title.font(.caption).foregroundStyle(.secondary).fixedSize().gridColumnAlignment(.trailing)
+                    UsageMeter(value: window.fraction, tint: AgentIcon.tint(agent.id)).frame(width: 90)
+                        .accessibilityHidden(true)
+                    Text(verbatim: window.percent).monospacedDigit().fixedSize()
+                        .frame(minWidth: 42, alignment: .trailing).gridColumnAlignment(.trailing)
+                }
+                if let reset = window.resetText {
+                    reset.font(.caption2).foregroundStyle(.secondary).gridCellColumns(3)
+                }
+            }
+            if agent.isStale {
+                Text("Could not update. These are the last numbers.")
+                    .font(.caption2).foregroundStyle(.secondary).gridCellColumns(3)
+            }
+        }
+    }
+
+    private func singleAccountRow(_ agent: AgentUsage) -> some View {
         HStack(spacing: 12) {
             AgentGauge(agent: agent, size: 38)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: agent.name)
-                let accounts = agent.accounts
-                if accounts.count > 1 {
-                    Menu {
-                        ForEach(accounts, id: \.self) { account in
-                            Button {
-                                Task { await center.refresh(store, switching: agent.id, to: account) }
-                            } label: {
-                                let title = account == "default" ? Text("System default") : Text(verbatim: account)
-                                if account == agent.account { Label { title } icon: { Image(systemName: "checkmark") } }
-                                else { title }
-                            }
-                        }
-                    } label: { agent.account == "default" ? Text("System default") : Text(verbatim: agent.account) }
-                    .disabled(center.loading || center.login != nil || !store.connection.isConnected)
-                    .frame(maxWidth: 175, alignment: .leading)
-                }
                 if agent.windows.isEmpty {
                     agent.detail.font(.caption).foregroundStyle(.secondary)
-                } else if accounts.count <= 1 || agent.isStale {
+                } else {
                     (agent.isStale ? Text("Could not update. These are the last numbers.")
                         : agent.windows.first?.creditsLeft ?? Text("System default")).font(.caption).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 8)
-            if let login = agent.login {
-                Button { center.signIn(login, installing: !agent.isInstalled) } label: {
-                    if agent.isInstalled { Label(agent.signInTitle, systemImage: "terminal") }
-                    else { Label("Install and Sign In", systemImage: "arrow.down.circle") }
-                }
-                .fixedSize()
-                .disabled(center.signInAccount != nil || (center.login == login && center.terminal?.hasExited == false))
-                .help(agent.isInstalled ? Text(agent.signInTitle) : Text("Runs the official installer: \(login.installer)"))
+            if agent.login != nil {
+                signInButton(agent)
             } else if agent.isSignedIn {
                 agent.week?.text.foregroundStyle(.secondary).monospacedDigit()
                 if agent.id != "claude", agent.id != "codex", let login = ProviderLogin(rawValue: agent.id) {
@@ -500,19 +641,7 @@ struct AgentUsageSection: View {
                         .disabled(center.signInAccount != nil || (center.login == login && center.terminal?.hasExited == false))
                 }
             } else {
-                Grid(horizontalSpacing: 8, verticalSpacing: 4) {
-                    ForEach(agent.windows.indices, id: \.self) { index in
-                        let window = agent.windows[index]
-                        GridRow {
-                            window.title.font(.caption).foregroundStyle(.secondary).fixedSize().gridColumnAlignment(.trailing)
-                            UsageMeter(value: window.fraction, tint: AgentIcon.tint(agent.id)).frame(width: 90)
-                            Text(verbatim: window.percent).monospacedDigit().fixedSize().gridColumnAlignment(.trailing)
-                        }
-                        if let reset = window.resetText {
-                            reset.font(.caption2).foregroundStyle(.secondary).gridCellColumns(3)
-                        }
-                    }
-                }
+                quota(agent).padding(.trailing, 11)
             }
         }
         .padding(.vertical, 2)
@@ -676,21 +805,33 @@ struct LocalUsageCard: View {
     }
 
     private func limits(_ agent: AgentUsage) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(agent.windows.indices, id: \.self) { index in
-                let window = agent.windows[index]
-                VStack(alignment: .leading, spacing: 1) {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            let locale = Locale(identifier: AppLocale.languageTag)
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(agent.windows.indices, id: \.self) { index in
+                    let window = agent.windows[index]
+                    let title = window.quotaTitle(locale: locale)
+                    let remaining = window.resetCountdown(now: context.date, locale: locale, compact: true)
                     HStack(spacing: 4) {
-                        Circle().fill(AgentIcon.tint(agent.id).opacity(index == 0 ? 1 : 0.55)).frame(width: 6, height: 6)
-                        window.title.foregroundStyle(.secondary)
-                        Text(verbatim: window.percent).monospacedDigit().fontWeight(.medium)
+                        Text(verbatim: title)
+                        Text(verbatim: "·")
+                        Image(systemName: "arrow.clockwise")
+                            .accessibilityHidden(true)
+                        Text(verbatim: remaining).monospacedDigit()
+                        Spacer(minLength: 3)
+                        Text(verbatim: window.percent).monospacedDigit().fontWeight(.semibold)
+                            .foregroundStyle(.primary)
                     }
-                    window.resetText?.font(.caption2).foregroundStyle(.secondary)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: window.resetCountdown(now: context.date, locale: locale)))
+                    .accessibilityValue(Text(verbatim: window.percent))
                 }
-                .accessibilityElement(children: .combine)
             }
         }
-        .font(.caption)
     }
 
     private func row(_ agent: AgentUsage) -> some View {

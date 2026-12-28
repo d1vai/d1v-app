@@ -51,6 +51,7 @@ struct BackgroundTasksView: View {
             VStack(spacing: 0) {
                 TaskFilterBar(filter: $filter, grouping: $grouping, sessions: sessions)
                 Rectangle().fill(WorkbenchTheme.divider).frame(height: 1)
+                if !filter.isActive { AppInstallationStatusRow() }
                 if groups.isEmpty {
                     PaneEmptyState(systemImage: "checklist",
                                    text: filter.isActive ? Text("No tasks match these filters.")
@@ -109,6 +110,68 @@ struct BackgroundTasksView: View {
         .foregroundStyle(WorkbenchTheme.tertiaryText)
         .buttonStyle(.ghost)
         .help(Text("Finished tasks that ended more than 24 hours ago"))
+    }
+}
+
+/// The installer can replace the daemon itself, so its status is stored on disk.
+private struct AppInstallationStatusRow: View {
+    private struct Receipt: Decodable {
+        enum State: String, Decodable { case installing, installed, failed }
+        let state: State
+        let updatedAt: TimeInterval
+        let pid: Int32
+
+        enum CodingKeys: String, CodingKey {
+            case state, pid
+            case updatedAt = "updated_at"
+        }
+
+        static func read() -> Receipt? {
+            let file = LocalDaemonPaths.root().appendingPathComponent("app-install-status.json")
+            guard let data = try? Data(contentsOf: file) else { return nil }
+            return try? JSONDecoder().decode(Receipt.self, from: data)
+        }
+    }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 4)) { _ in
+            if let receipt = Receipt.read() {
+                row(receipt)
+            }
+        }
+    }
+
+    private func row(_ receipt: Receipt) -> some View {
+        let running = receipt.state == .installing && receipt.pid > 1 && kill(receipt.pid, 0) == 0
+        return HStack(spacing: 10) {
+            Image(systemName: "arrow.down.app")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("D1V installation").font(.callout.weight(.medium))
+                if running {
+                    Text("Installing…").foregroundStyle(.secondary)
+                } else if receipt.state == .installed {
+                    Text("Installed").foregroundStyle(.secondary)
+                } else if receipt.state == .failed {
+                    Text("Installation failed").foregroundStyle(.secondary)
+                } else {
+                    Text("Installation interrupted").foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            if running { ProgressView().controlSize(.small) }
+            else {
+                Text(Date(timeIntervalSince1970: receipt.updatedAt), format: .dateTime.month().day().hour().minute())
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, DS.Spacing.l)
+        .padding(.vertical, 10)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(WorkbenchTheme.divider).frame(height: 1)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

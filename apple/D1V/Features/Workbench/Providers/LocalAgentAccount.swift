@@ -68,22 +68,44 @@ struct AddAgentAccountSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Add Account").font(.headline)
-            Picker("Provider", selection: $provider) {
-                Text(verbatim: "Codex").tag(ProviderLogin.codex)
-                Text(verbatim: "Claude Code").tag(ProviderLogin.claude)
-            }.pickerStyle(.segmented)
-            TextField("Account name", text: $name)
-            Text("Use 1–64 English letters, digits, dots, underscores or hyphens. Start with a letter or digit. “default” is reserved.")
-                .font(.caption).foregroundStyle(.secondary)
-            Text("Sign in separately on this Mac. D1V will switch to this account after sign-in.")
+        VStack(alignment: .leading, spacing: 17) {
+            Label("Add Account", systemImage: "person.crop.circle.badge.plus")
+                .font(.title3.weight(.semibold))
+                .symbolRenderingMode(.hierarchical)
+            VStack(alignment: .leading, spacing: 7) {
+                Text("Provider").font(.subheadline.weight(.medium))
+                Picker("Provider", selection: $provider) {
+                    Text(verbatim: "Codex").tag(ProviderLogin.codex)
+                    Text(verbatim: "Claude Code").tag(ProviderLogin.claude)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Account name").font(.subheadline.weight(.medium))
+                TextField("Account name", text: $name, prompt: Text("e.g. work"))
+                    .labelsHidden()
+                if !name.isEmpty && account == nil {
+                    Text("Use 1–64 English letters, digits, dots, underscores or hyphens. Start with a letter or digit. “default” is reserved.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            GroupBox {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("We recommend up to two accounts per provider, including your system default.", systemImage: "info.circle")
+                    Label("Continue to open the provider’s sign-in page in your browser. D1V will select this account after you sign in.", systemImage: "safari")
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(5)
+            }
             if let error { Text(verbatim: error).foregroundStyle(.red) }
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Sign In") {
+                Button("Continue in Browser") {
                     guard let account else { return }
                     do {
                         try account.prepare()
@@ -99,7 +121,7 @@ struct AddAgentAccountSheet: View {
         }
         .onChange(of: name) { error = nil }
         .onChange(of: provider) { error = nil }
-        .padding(22).frame(width: 410)
+        .padding(24).frame(width: 420)
     }
 }
 #endif

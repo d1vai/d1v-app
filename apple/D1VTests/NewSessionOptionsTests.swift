@@ -266,6 +266,22 @@ final class NewSessionOptionsTests: XCTestCase {
         XCTAssertEqual(LocalUsageCard.rows(agents).map(\.id), ["copilot"], "signed out is still installed")
     }
 
+    func testQuotaCountdownUsesEachWindowsResetTime() throws {
+        let now = Date(timeIntervalSince1970: 1_767_225_600)
+        let short = try decode(AgentUsage.Window.self, #"{"label":"5h","used":10,"reset_at":1767230640}"#)
+        let weekly = try decode(AgentUsage.Window.self, #"{"label":"7d","used":20,"reset_at":1767410100}"#)
+        let missing = try decode(AgentUsage.Window.self, #"{"label":"7d","used":20}"#)
+        let english = Locale(identifier: "en")
+        let chinese = Locale(identifier: "zh-Hans")
+        XCTAssertTrue(short.resetCountdown(now: now, locale: english).contains("1 hour, 24 minutes"))
+        XCTAssertEqual(short.resetCountdown(now: now, locale: english, compact: true), "1 hr, 24 min")
+        XCTAssertEqual(missing.resetCountdown(now: now, locale: english, compact: true), "Reset time unavailable")
+        XCTAssertTrue(weekly.resetCountdown(now: now, locale: english).contains("2 days, 3 hours, 15 minutes"))
+        XCTAssertTrue(weekly.resetCountdown(now: now, locale: chinese).contains("2天3小时15分钟"))
+        XCTAssertEqual(missing.resetCountdown(now: now, locale: english), "Weekly quota · Reset time unavailable")
+        XCTAssertEqual(short.resetCountdown(now: now.addingTimeInterval(5040), locale: english), "5-hour quota · Reset due")
+    }
+
     func testALittleUsageDoesNotReadAsNone() {
         XCTAssertEqual(AgentUsage.percent(0.0014), "<1%")
         XCTAssertEqual(AgentUsage.percent(0), 0.formatted(.percent))

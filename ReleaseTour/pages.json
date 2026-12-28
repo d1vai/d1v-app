@@ -1,18 +1,18 @@
 [
   {
-    "title": "Easier permissions and Chrome setup",
-    "zhTitle": "更方便的权限与 Chrome 设置",
-    "body": "Drag D1V into System Settings and install the Chrome extension from the browser connection guide.",
-    "zhBody": "将 D1V 拖入系统设置，并通过浏览器连接引导安装 Chrome 扩展。",
-    "symbol": "lock.shield",
-    "glyph": "E72E"
+    "title": "D1V accounts in Profile",
+    "zhTitle": "在个人资料中管理 D1V 账号",
+    "body": "Click your avatar in the sidebar menu to open Profile, where you can add and switch accounts.",
+    "zhBody": "点击侧栏菜单里的头像即可打开个人资料，在这里添加或切换账号。",
+    "symbol": "person.crop.circle",
+    "glyph": "E77B"
   },
   {
-    "title": "Files and changes in the side panel",
-    "zhTitle": "侧边栏文件与改动",
-    "body": "Open local links in the side panel, see Git working tree changes, and preview more file types including XMind outlines.",
-    "zhBody": "在侧边栏打开本地链接、查看 Git 工作区改动，并预览更多文件格式，包括 XMind 主题大纲。",
-    "symbol": "doc.text",
-    "glyph": "E8A5"
+    "title": "Usage and restart fixes",
+    "zhTitle": "用量与重启修复",
+    "body": "See usage for each saved Codex and Claude Code account and when its quotas reset. Checking ZCode models keeps the desktop app closed.",
+    "zhBody": "分别查看 Codex 和 Claude Code 各账号的用量及重置倒计时。读取 ZCode 模型时不会打开桌面应用。",
+    "symbol": "clock.arrow.circlepath",
+    "glyph": "E823"
   }
 ]

@@ -4,11 +4,11 @@ import SwiftUI
 /// On the Mac it is also the content of the Settings window (⌘,), so it is laid out as tabs that
 /// fit a narrow window and never push.
 struct SettingsView: View {
-    init() {}
+    var isStandaloneWindow = false
 
     var body: some View {
         #if os(macOS)
-        MacSettingsTabs()
+        MacSettingsTabs(isStandaloneWindow: isStandaloneWindow)
             .navigationTitle("Settings")
         #else
         AccountSettingsList()
@@ -21,6 +21,7 @@ struct SettingsView: View {
 /// The Mac settings: a sidebar of sections, as in System Settings, and the chosen page beside it.
 /// The same view fills the Settings window (⌘,) and the main window's Settings destination.
 private struct MacSettingsTabs: View {
+    let isStandaloneWindow: Bool
     fileprivate enum Tab: String, Hashable, CaseIterable {
         case general, profile, apiKeys = "apikeys", gitHub = "github", invites, localWorkbench = "local",
              providers, remote, about
@@ -143,7 +144,7 @@ private struct MacSettingsTabs: View {
     private func page(_ tab: Tab) -> some View {
         switch tab {
         case .general: GeneralSettingsView()
-        case .profile: ProfileView()
+        case .profile: ProfileView(isStandaloneSettingsWindow: isStandaloneWindow)
         case .apiKeys: APIKeysView()
         case .gitHub: GitHubConnectionView()
         case .invites: InvitesView()
@@ -158,6 +159,10 @@ private struct MacSettingsTabs: View {
 /// Opens Settings on a given tab.
 enum SettingsTabRequest {
     static let key = "settings.selectedTab"
+
+    static func profile() {
+        UserDefaults.standard.set(MacSettingsTabs.Tab.profile.rawValue, forKey: key)
+    }
 
     /// Settings > Model Providers.
     static func providers() {

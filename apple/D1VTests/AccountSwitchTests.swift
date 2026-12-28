@@ -151,13 +151,15 @@ final class AccountSwitchTests: XCTestCase {
 
     func testAddingCanBeAbandoned() async throws {
         let auth = try await makeStoreWithTwoAccounts()
-        auth.beginAddingAccount()
+        auth.beginAddingAccount(inSettingsWindow: true)
         XCTAssertTrue(auth.isAddingAccount)
+        XCTAssertTrue(auth.addsAccountInSettingsWindow)
         XCTAssertEqual(api.tokenBox.token, "token-2")
 
         auth.cancelAddingAccount()
 
         XCTAssertFalse(auth.isAddingAccount)
+        XCTAssertFalse(auth.addsAccountInSettingsWindow)
         XCTAssertEqual(auth.user?.id, 2)
         XCTAssertTrue(auth.isSignedIn)
     }
