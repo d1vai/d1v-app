@@ -26,7 +26,7 @@ extension ComputerUseRules {
             name: listApps,
             description: """
             Lists the apps running on the user's Mac with their windows, and whether this session may use them. \
-            Use it before the other computer_* tools. Prefer a dedicated tool when there is one: shell commands for files \
+            Use it before the other computer_* tools. When asked to teach, guide or circle a control, use computer_snapshot with guide + query and wait for the human. Never perform the step yourself. Prefer a dedicated tool when there is one: shell commands for files \
             and terminals, chrome_* tools for web pages in Chrome. Computer use is for native apps.
             """,
             parameters: .object(["type": "object", "properties": .object([:])]),
@@ -54,13 +54,18 @@ extension ComputerUseRules {
             Elements you can act on carry a ref like [e12]; pass it to computer_act. Cheaper and more exact than a \
             screenshot, so start here. `query` keeps only elements whose text matches (and the path to them). By default subsequent reads return changes. Set full=true for a complete outline. Refs stay \
             valid until the next snapshot of the same app. The app keeps running in the background; the user's cursor \
-            and focus are not touched.
+            and focus are not touched. For teaching, show me, or guide-only requests, never act or use other tools to make changes. \
+            Call computer_snapshot with guide (short localized instruction), query (exact visible control label in the focused window), \
+            optionally expect (exact new control label expected after the user acts). This draws a click-through outline and caption for up to 45s. \
+            Verify each step from a fresh snapshot; stop on cancellation or uncertainty.
             """,
             parameters: .object([
                 "type": "object",
                 "properties": .object([
                     "app": appArgument,
                     "window": windowArgument,
+                    "guide": .object(["type": "string", "description": "Guide only: one brief caption in the user's language. Requires query."]),
+                    "expect": .object(["type": "string", "description": "Optional new visible control after this step."]),
                     "full": .object(["type": "boolean"]),
                     "query": .object(["type": "string", "description": "Optional: case-insensitive text to look for."]),
                     "screenshot": .object(["type": "boolean", "description": "Also return a screenshot of the window. Default false."]),

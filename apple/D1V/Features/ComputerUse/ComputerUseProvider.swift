@@ -28,6 +28,7 @@ final class ComputerUseProvider {
             self.client = nil
             drain?.cancel()
             drain = nil
+            ScreenGuide.shared.clear()
             ComputerUseActivityCenter.shared.endAll()
             Task { await client.stop() }
         }
@@ -45,12 +46,16 @@ final class ComputerUseProvider {
             for await note in client.notifications {
                 switch note {
                 case .sessionChanged(let session):
+                    if session.state == .idle || session.state == .interrupted || session.state == .archived {
+                        ScreenGuide.shared.end(session.id)
+                    }
                     ComputerUseActivityCenter.shared.sessionChanged(session)
                     if session.state == .archived {
                         await ComputerUseProvider.grants.forget(session.id)
                         await ComputerUseProvider.driver.forget(session.id)
                     }
                 case .connection(let state) where !state.isConnected:
+                    ScreenGuide.shared.clear()
                     ComputerUseActivityCenter.shared.endAll()
                 default:
                     break
@@ -146,6 +151,14 @@ final class ComputerUseProvider {
     private static func snapshot(_ call: LocalProviderCall) async throws -> LocalProviderResult {
         let target = try await grantedTarget(call)
         let window = call.arguments["window"]?.stringValue
+        if let caption = call.arguments["guide"]?.stringValue {
+            guard let label = call.arguments["query"]?.stringValue, !VoiceControlFinder.normal(label).isEmpty,
+                  label.count <= 160, !caption.isEmpty, window == nil || window == "0" else {
+                throw ComputerUseError.refused("Use the focused window only, with an exact query and a short guide caption.")
+            }
+            return await ScreenGuide.shared.show(call.sessionId, pid: target.pid, label: label, caption: caption,
+                                                 expected: call.arguments["expect"]?.stringValue)
+        }
         _ = await begin(call, target, label: String(localized: "Reading the window"), window: window)
         let result = try await driver.snapshot(target, window: window, query: call.arguments["query"]?.stringValue,
                                                full: call.arguments["full"]?.boolValue == true)
@@ -183,6 +196,7 @@ final class ComputerUseProvider {
 
     private static func act(_ call: LocalProviderCall) async throws -> LocalProviderResult {
         let deadline = ContinuousClock.now + callBudget
+        guard !ScreenGuide.shared.blocked(call.sessionId) else { throw ComputerUseError.refused("Guide only. Use computer_snapshot with guide and query. Do not act.") }
         let actions = try ComputerAction.parse(call.arguments)
         let window = call.arguments["window"]?.stringValue
         var target: ComputerUseDriver.AppTarget
@@ -207,7 +221,7 @@ final class ComputerUseProvider {
         }
         for (index, action) in actions.enumerated() {
             ComputerUseActivityCenter.shared.setLabel(action.label(target: nil), run: run.id)
-            guard ComputerUseActivityCenter.shared.active(run.id), !Task.isCancelled else {
+            guard !ScreenGuide.shared.blocked(call.sessionId), ComputerUseActivityCenter.shared.active(run.id), !Task.isCancelled else {
                 return stopped(at: index, "Stopped by the user.")
             }
             guard ContinuousClock.now < deadline else { return stopped(at: index, "Out of time for one call.") }
@@ -221,7 +235,7 @@ final class ComputerUseProvider {
                         return try await driver.perform(action, on: current, window: window)
                     } catch let prompt as ConfirmationRequired {
                         let allowed = await ComputerUseActivityCenter.shared.confirm(prompt.action, run: run.id, within: deadline - .now)
-                        guard allowed, ComputerUseActivityCenter.shared.active(run.id) else {
+                        guard allowed, !ScreenGuide.shared.blocked(call.sessionId), ComputerUseActivityCenter.shared.active(run.id) else {
                             throw ComputerUseError.refused("The user did not allow “\(prompt.action)”. Do not try it another way; ask them.")
                         }
                         return try await ControlScope.$approved.withValue(prompt.identity) {

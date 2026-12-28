@@ -751,6 +751,9 @@ public final class LocalAgentStore {
     public func send(_ text: String, to sessionId: LocalSessionID, delivery: LocalDelivery = .queue) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        #if os(macOS)
+        ScreenGuide.shared.begin(sessionId, trimmed)
+        #endif
         perform { try await $0.send(LocalSessionsSendParams(sessionId: sessionId, text: trimmed, delivery: delivery)) }
     }
 

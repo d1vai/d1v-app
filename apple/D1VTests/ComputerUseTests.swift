@@ -5,6 +5,24 @@ import XCTest
 
 /// The pure rules of computer use: which apps, which actions, keys, coordinates and the outline.
 final class ComputerUseTests: XCTestCase {
+    @MainActor
+    func testGuideOnlyAndCaptionPlacement() {
+        let guide = ScreenGuide()
+        guide.begin("a", "教我怎么配置签名")
+        XCTAssertTrue(guide.blocked("a"))
+        XCTAssertFalse(guide.blocked("b"))
+        guide.end("a")
+        XCTAssertFalse(guide.blocked("a"))
+        XCTAssertTrue(VoiceControlCenter.taskPrompt("圈出设置按钮", browser: true).contains("Guide only"))
+        let screen = CGRect(x: -1280, y: 0, width: 1280, height: 720)
+        for x in [-1270, -650, -100] {
+            let box = CGRect(x: x, y: 640, width: 90, height: 42)
+            let tip = ScreenGuide.place(CGSize(width: 246, height: 60), near: box, in: screen)
+            XCTAssertTrue(screen.contains(tip))
+            XCTAssertFalse(tip.intersects(box))
+        }
+    }
+
     func testToolsAreNamedRegisteredAndOnlyActingOnesNeedApproval() {
         let names = ComputerUseRules.descriptors.map(\.name)
         XCTAssertEqual(Set(names), ComputerUseRules.toolNames)

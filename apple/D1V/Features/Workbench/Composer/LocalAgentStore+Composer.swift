@@ -7,6 +7,9 @@ extension LocalAgentStore {
     /// draft back when the daemon refused it.
     func sendMessage(_ text: String, attachments: [LocalAttachment] = [], mentions: [LocalMention] = [],
                      to sessionId: LocalSessionID, delivery: LocalDelivery = .queue) async throws {
+        #if os(macOS)
+        ScreenGuide.shared.begin(sessionId, text)
+        #endif
         var message = LocalSessionsSendParams(sessionId: sessionId, text: text, delivery: delivery,
                                               attachments: attachments, mentions: mentions)
         message.target = session(sessionId).map { LocalModelDefault(provider: $0.provider, model: $0.model) }

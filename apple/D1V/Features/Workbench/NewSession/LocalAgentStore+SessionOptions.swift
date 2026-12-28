@@ -36,6 +36,9 @@ extension LocalAgentStore {
             do {
                 // Before the message: without it the agent would start working.
                 if plan { try await setPlanning(true, for: session.id) }
+                #if os(macOS)
+                ScreenGuide.shared.begin(session.id, trimmed)
+                #endif
                 try await client.send(LocalSessionsSendParams(sessionId: session.id, text: trimmed, attachments: attachments,
                                                               mentions: mentions))
             } catch {
