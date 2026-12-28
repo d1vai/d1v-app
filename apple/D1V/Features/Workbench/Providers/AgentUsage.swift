@@ -63,7 +63,7 @@ struct AgentUsage: Decodable, Identifiable, Sendable {
     }
 
     let id, name, status, account: String
-    let accounts: [String]
+    var accounts: [String]
     let windows: [Window]
     /// The services it is signed in to, by its own ids (OpenCode works with any of them).
     var connected: [String]?
@@ -195,6 +195,12 @@ final class AgentUsageCenter {
     private(set) var repairing = false
     /// Something changed while a refresh was running, so its answer may already be old.
     private var refreshAgain = false
+    private var queuedSwitch: (String, String)?
+    private var adding: LocalAgentAccount?
+    private weak var accountStore: LocalAgentStore?
+    private var loginDirectory: URL?
+    var signInAccount: String? { loginDirectory?.lastPathComponent }
+    private(set) var accountError: String?
 
     /// Whether usage showing up means the sign-in worked: not when it was there before.
     private var endsWithUsage = false
@@ -203,9 +209,13 @@ final class AgentUsageCenter {
     /// Reads usage again, after switching an agent's account when one is given. Keeps the last
     /// numbers when it fails.
     func refresh(_ store: LocalAgentStore, switching id: String? = nil, to account: String? = nil) async {
-        guard store.connection.isConnected else { return }
+        guard store.connection.isConnected else {
+            if id != nil { accountError = String(localized: "Couldn't Switch Accounts") }
+            return
+        }
         guard !loading else {
-            if id == nil { refreshAgain = true }
+            if let id, let account { queuedSwitch = (id, account) }
+            refreshAgain = true
             return
         }
         loading = true
@@ -213,20 +223,30 @@ final class AgentUsageCenter {
             loading = false
             if refreshAgain {
                 refreshAgain = false
-                Task { await refresh(store) }
+                let next = queuedSwitch
+                queuedSwitch = nil
+                Task { await refresh(store, switching: next?.0, to: next?.1) }
             }
         }
         do {
             if let id, let account {
                 _ = try await store.client.call("account.switch", ["id": id, "account": account], as: LocalEmpty.self)
+                NewSessionCenter.shared.invalidateCatalogs()
             }
-            providers = try await store.client.call("usage.list", LocalEmpty(), as: AgentUsageSnapshot.self, timeout: .seconds(15)).providers
+            let snapshot = try await store.client.call("usage.list", LocalEmpty(), as: AgentUsageSnapshot.self, timeout: .seconds(15))
+            providers = snapshot.providers.map { agent in
+                var row = agent
+                row.accounts = LocalAgentAccount.choices(for: agent)
+                return row
+            }
             failed = false
+            accountError = nil
         } catch {
             failed = true
+            if id != nil { accountError = error.localizedDescription }
         }
         // Signed in: the usage takes the place of the sign-in.
-        guard let login, let agent = providers.first(where: { $0.id == login.rawValue }) else { return }
+        guard adding == nil, let login, let agent = providers.first(where: { $0.id == login.rawValue }) else { return }
         let finished = terminal?.exitCode == .some(.some(0)) && (agent.isSignedIn || !agent.windows.isEmpty)
         if finished || (endsWithUsage && !agent.windows.isEmpty) { endSignIn() }
     }
@@ -234,11 +254,37 @@ final class AgentUsageCenter {
     /// Starts a sign-in, or returns to the one already running for that agent. With `installing`,
     /// the agent's own installer runs first when its command is missing.
     func signIn(_ login: ProviderLogin, installing: Bool = false) {
+        guard adding == nil else { return }
         if self.login == login, terminal?.hasExited == false { return }
+        let agent = providers.first { $0.id == login.rawValue }
+        loginDirectory = nil
+        if login == .codex || login == .claude {
+            let folder = LocalDaemonPaths.root().appendingPathComponent("accounts").appendingPathComponent(login.rawValue)
+            let data = try? Data(contentsOf: folder.appendingPathComponent(".active"))
+            let name = data.flatMap { try? JSONDecoder().decode(String.self, from: $0) } ?? agent?.account ?? "default"
+            if name != "default" {
+                guard name != ".", name != "..", !name.contains("/"), !name.contains(":") else { return }
+                loginDirectory = folder.appendingPathComponent(name)
+            }
+        }
+        start(login, installing: installing)
+    }
+
+    func add(_ account: LocalAgentAccount, store: LocalAgentStore) {
+        adding = account
+        accountStore = store
+        loginDirectory = account.directory
+        start(account.provider, installing: true)
+    }
+
+    func retry(_ login: ProviderLogin) { start(login, installing: true) }
+
+    private func start(_ login: ProviderLogin, installing: Bool) {
         self.login = login
         repairing = false
-        endsWithUsage = !providers.contains { $0.id == login.rawValue && !$0.windows.isEmpty }
-        run(login.command(installing: installing, foundIn: providers.first { $0.id == login.rawValue }?.commandDir), for: login)
+        let agent = providers.first { $0.id == login.rawValue }
+        endsWithUsage = agent?.windows.isEmpty ?? true
+        run(login.command(installing: installing, foundIn: agent?.commandDir, accountDirectory: loginDirectory), for: login)
     }
 
     private func run(_ command: String, for login: ProviderLogin) {
@@ -247,14 +293,29 @@ final class AgentUsageCenter {
         let terminal = LocalTerminal(cwd: NSHomeDirectory(), command: command)
         self.terminal = terminal
         terminal.onExit = { [weak self, weak terminal] succeeded in
-            guard let self, !succeeded, !repairing, login.repairs else { return }
+            guard let self, let terminal, self.terminal === terminal else { return }
+            if succeeded, let account = adding, let store = accountStore {
+                do {
+                    try account.complete()
+                    // An active turn can prevent switching. Keep the completed login
+                    // available in the menu so the user can select it afterwards.
+                    if let index = providers.firstIndex(where: { $0.id == login.rawValue }) {
+                        let choices = LocalAgentAccount.choices(for: providers[index])
+                        providers[index].accounts = choices
+                    }
+                    endSignIn()
+                    Task { await self.refresh(store, switching: login.rawValue, to: account.name) }
+                } catch { accountError = error.localizedDescription }
+                return
+            }
+            guard !succeeded, !repairing, login.repairs else { return }
             Task {
                 // The end can be reported before the last lines are drawn.
                 try? await Task.sleep(for: .milliseconds(300))
-                guard let terminal, self.terminal === terminal, terminal.hasExited,
+                guard self.terminal === terminal, terminal.hasExited,
                       ProviderLogin.couldNotStart(terminal.text) else { return }
                 self.repairing = true
-                self.run(login.command(reinstalling: true), for: login)
+                self.run(login.command(reinstalling: true, accountDirectory: self.loginDirectory), for: login)
             }
         }
     }
@@ -265,6 +326,9 @@ final class AgentUsageCenter {
         terminal?.close()
         terminal = nil
         login = nil
+        loginDirectory = nil
+        adding = nil
+        accountStore = nil
         NewSessionCenter.shared.invalidateCatalogs()
     }
 }
@@ -364,8 +428,11 @@ struct AgentUsageSection: View {
     let store: LocalAgentStore
     private let center = AgentUsageCenter.shared
 
+    @State private var adding = false
+
     var body: some View {
         Section {
+            if let error = center.accountError { Text(verbatim: error).foregroundStyle(.red) }
             if center.failed || (center.providers.isEmpty && !center.loading) {
                 Text("Usage unavailable").foregroundStyle(.secondary)
             }
@@ -375,6 +442,9 @@ struct AgentUsageSection: View {
                 Text("Local agent usage")
                 Spacer()
                 if center.loading { ProgressView().controlSize(.small) }
+                Button { adding = true } label: { Label("Add Account…", systemImage: "plus") }
+                    .disabled(center.login != nil || !store.connection.isConnected)
+                    .sheet(isPresented: $adding) { AddAgentAccountSheet(store: store) }
                 Button("Refresh usage") { Task { await center.refresh(store) } }
                     .disabled(center.loading || !store.connection.isConnected)
             }
@@ -389,16 +459,25 @@ struct AgentUsageSection: View {
             AgentGauge(agent: agent, size: 38)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: agent.name)
+                let accounts = agent.accounts
+                if accounts.count > 1 {
+                    Menu {
+                        ForEach(accounts, id: \.self) { account in
+                            Button {
+                                Task { await center.refresh(store, switching: agent.id, to: account) }
+                            } label: {
+                                let title = account == "default" ? Text("System default") : Text(verbatim: account)
+                                if account == agent.account { Label { title } icon: { Image(systemName: "checkmark") } }
+                                else { title }
+                            }
+                        }
+                    } label: { agent.account == "default" ? Text("System default") : Text(verbatim: agent.account) }
+                    .disabled(center.loading || center.login != nil || !store.connection.isConnected)
+                    .frame(maxWidth: 175, alignment: .leading)
+                }
                 if agent.windows.isEmpty {
                     agent.detail.font(.caption).foregroundStyle(.secondary)
-                } else if agent.accounts.count > 1 {
-                    Menu {
-                        ForEach(agent.accounts, id: \.self) { account in
-                            Button(account) { Task { await center.refresh(store, switching: agent.id, to: account) } }
-                        }
-                    } label: { Text(verbatim: agent.account) }
-                        .fixedSize()
-                } else {
+                } else if accounts.count <= 1 || agent.isStale {
                     (agent.isStale ? Text("Could not update. These are the last numbers.")
                         : agent.windows.first?.creditsLeft ?? Text("System default")).font(.caption).foregroundStyle(.secondary)
                 }
@@ -410,15 +489,15 @@ struct AgentUsageSection: View {
                     else { Label("Install and Sign In", systemImage: "arrow.down.circle") }
                 }
                 .fixedSize()
-                .disabled(center.login == login && center.terminal?.hasExited == false)
+                .disabled(center.signInAccount != nil || (center.login == login && center.terminal?.hasExited == false))
                 .help(agent.isInstalled ? Text(agent.signInTitle) : Text("Runs the official installer: \(login.installer)"))
             } else if agent.isSignedIn {
                 agent.week?.text.foregroundStyle(.secondary).monospacedDigit()
-                if let login = ProviderLogin(rawValue: agent.id) {
+                if agent.id != "claude", agent.id != "codex", let login = ProviderLogin(rawValue: agent.id) {
                     Button { center.signIn(login) } label: { Label("Add Sign-In", systemImage: "plus") }
                         .labelStyle(.iconOnly)
                         .help(Text("Add Sign-In"))
-                        .disabled(center.login == login && center.terminal?.hasExited == false)
+                        .disabled(center.signInAccount != nil || (center.login == login && center.terminal?.hasExited == false))
                 }
             } else {
                 Grid(horizontalSpacing: 8, verticalSpacing: 4) {

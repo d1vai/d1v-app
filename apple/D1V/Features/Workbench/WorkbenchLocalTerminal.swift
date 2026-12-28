@@ -39,7 +39,7 @@ final class LocalTerminal: LocalProcessTerminalViewDelegate {
                           args: command.map {
                               ["-lic", "export PATH=\"$PATH:$HOME/.local/bin:$HOME/.opencode/bin:$HOME/.gemini/bin:/opt/homebrew/bin:/usr/local/bin\"\n" + $0]
                           } ?? [],
-                          environment: Self.environment(),
+                          environment: Self.environment(signingIn: command != nil),
                           execName: "-" + (shell as NSString).lastPathComponent,
                           currentDirectory: FileManager.default.fileExists(atPath: cwd) ? cwd : NSHomeDirectory())
     }
@@ -88,8 +88,10 @@ final class LocalTerminal: LocalProcessTerminalViewDelegate {
 
     /// The app's environment with what a terminal sets: the shell rebuilds PATH and the rest from
     /// its login files.
-    static func environment() -> [String] {
+    static func environment(signingIn: Bool = false) -> [String] {
         var env = ProcessInfo.processInfo.environment
+        // An Oh My Zsh update prompt would block the provider command before it starts.
+        if signingIn { env["DISABLE_AUTO_UPDATE"] = "true" }
         env["TERM"] = "xterm-256color"
         env["COLORTERM"] = "truecolor"
         env["TERM_PROGRAM"] = "D1V"
@@ -243,9 +245,20 @@ enum ProviderLogin: String, Identifiable {
     //
     // An agent that is missing, or that is there and cannot start, is installed first. With
     // `reinstalling` that happens without looking: the sign-in just failed to start.
-    func command(installing: Bool = false, foundIn folder: String? = nil, reinstalling: Bool = false) -> String {
+    func command(installing: Bool = false, foundIn folder: String? = nil, reinstalling: Bool = false, accountDirectory: URL? = nil) -> String {
         let path = folder.map { "PATH='\($0.replacingOccurrences(of: "'", with: "'\\''"))':\"$PATH\"\n" } ?? ""
-        return path + script(installing: installing, reinstalling: reinstalling)
+        var setup = path
+        if let accountDirectory {
+            let quoted = accountDirectory.path.replacingOccurrences(of: "'", with: "'\\''")
+            switch self {
+            case .codex:
+                setup += "unset OPENAI_API_KEY CODEX_API_KEY CODEX_SQLITE_HOME\nexport CODEX_HOME='\(quoted)'\n"
+            case .claude:
+                setup += "unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN CLAUDE_SECURESTORAGE_CONFIG_DIR\nexport CLAUDE_CONFIG_DIR='\(quoted)'\n"
+            default: break
+            }
+        }
+        return setup + script(installing: installing, reinstalling: reinstalling)
     }
 
     /// Whether D1V may install it again on its own when it cannot start: npm leaves these behind
@@ -363,12 +376,13 @@ struct ProviderLoginTerminal: View {
             HStack {
                 AgentIcon(id: login.rawValue).frame(width: 16, height: 16)
                 Text("Sign In").font(.headline)
+                if let name = center.signInAccount { Text(verbatim: name).lineLimit(1) }
                 Spacer()
                 if terminal.hasExited {
                     if login == .codebuddy {
                         Button("Install and Sign In") { center.signIn(login, installing: true) }
                     } else {
-                        Button("Try Again") { center.signIn(login, installing: true) }
+                        Button("Try Again") { center.retry(login) }
                     }
                 }
                 Button("Close", systemImage: "xmark") { center.endSignIn() }

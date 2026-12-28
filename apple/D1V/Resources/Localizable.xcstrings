@@ -1,6 +1,11 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Add Account": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"添加账号"}}}},
+    "Account name": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"账号名称"}}}},
+    "Use 1–64 English letters, digits, dots, underscores or hyphens. Start with a letter or digit. “default” is reserved.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"请输入 1–64 个英文字母、数字、点、下划线或连字符，以字母或数字开头。不能使用保留名称 default。"}}}},
+    "Sign in separately on this Mac. D1V will switch to this account after sign-in.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"此账号将在本机独立登录。登录成功后，D1V 会切换到该账号。"}}}},
+    "This account name is already in use.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"此账号名称已被使用。"}}}},
     "Resets %@": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"重置于 %@"}}}},
     "No model usage available": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"暂无模型额度数据"}}}},
     "Could not load model usage": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"无法读取模型额度"}}}},

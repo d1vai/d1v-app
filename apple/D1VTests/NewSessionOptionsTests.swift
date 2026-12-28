@@ -121,6 +121,39 @@ final class NewSessionOptionsTests: XCTestCase {
         }
     }
 
+    func testIsolatedAgentAccounts() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("it's \(UUID()) $HOME")
+        defer { try? FileManager.default.removeItem(at: root) }
+        for name in ["", "Default", "../other", ".active", "a:b", "x/y", "-flag", "x;pwd", String(repeating: "x", count: 65)] {
+            XCTAssertNil(LocalAgentAccount(.codex, name: name, root: root))
+        }
+        XCTAssertNil(LocalAgentAccount(.copilot, name: "work", root: root))
+        for provider in [ProviderLogin.codex, .claude] {
+            let account = try XCTUnwrap(LocalAgentAccount(provider, name: "work", root: root))
+            let agent = try decode(AgentUsage.self, #"{"id":"\#(provider.rawValue)","name":"","status":"signed_in","account":"default","accounts":["default"],"windows":[]}"#)
+            try account.prepare()
+            try account.prepare()
+            XCTAssertEqual(LocalAgentAccount.choices(for: agent, root: root), ["default"])
+            let bin = root.appendingPathComponent(provider.rawValue)
+            let variable = provider == .codex ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR"
+            try "#!/bin/sh\necho \"$\(variable)|$*|$OPENAI_API_KEY$ANTHROPIC_API_KEY\"\n".write(to: bin, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin.path)
+            let shell = Process(), output = Pipe()
+            shell.executableURL = URL(fileURLWithPath: "/bin/zsh")
+            shell.arguments = ["-f", "-c", provider.command(foundIn: root.path, accountDirectory: account.directory)]
+            shell.environment = [provider == .codex ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY": "inherited"]
+            shell.standardOutput = output
+            try shell.run()
+            shell.waitUntilExit()
+            let args = provider == .codex ? "login" : "auth login"
+            XCTAssertEqual(String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self),
+                           "\(root.path)/accounts/\(provider.rawValue)/work|\(args)|\n")
+            try account.complete()
+            XCTAssertThrowsError(try account.prepare())
+            XCTAssertEqual(LocalAgentAccount.choices(for: agent, root: root), ["default", "work"])
+        }
+    }
+
     /// Codex may exist only inside the ChatGPT app: the sign-in runs the copy the daemon found.
     func testSignInRunsTheCommandTheDaemonFound() throws {
         let agent = try decode(AgentUsage.self, #"{"id":"codex","name":"","status":"no_credentials","account":"default","accounts":["default"],"windows":[],"command_dir":"/x y"}"#)
