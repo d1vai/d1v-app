@@ -241,7 +241,7 @@ private struct TranscriptItemRows: View {
             let row = segment.range.lowerBound
             let followsTool = segment.id != segments.first?.id && first.isToolRow && items[row - 1].isToolRow
             Group {
-                if segment.isStepGroup {
+                if segment.isStepGroup && !(first.stepKind == .mcp && segment.range.count == 1) {
                     // The trailing group of the running turn is still growing.
                     let isLive = segment.range.upperBound == items.count && runningTurnId != nil
                         && (first.stepKind == .message || items[segment.range].lastStepTurnId == runningTurnId)
@@ -345,13 +345,17 @@ struct TranscriptItemContent: View {
                     bubble
                 }
             }
-        case let .assistant(_, text):
+        case let .assistant(turn, text):
             if let proposed = item.proposedPlan {
                 VStack(alignment: .leading, spacing: 12) {
                     if !proposed.before.isEmpty { MarkdownView(text: proposed.before).textSelection(.enabled) }
                     ProposedPlanCard(store: store, sessionId: sessionId, seq: item.seq, plan: proposed.plan)
                     if !proposed.after.isEmpty { MarkdownView(text: proposed.after).textSelection(.enabled) }
                 }
+            } else if !item.isFromSubagent, store.session(sessionId)?.engine == .codex,
+                      text.hasPrefix("::browser-complete{") || text.contains("？") || text.contains("?") {
+                CodexReplyView(store: store, sessionId: sessionId, seq: item.seq, turn: turn, text: text)
+                    .id(item.seq)
             } else {
                 MarkdownView(text: text)
                     .textSelection(.enabled)
@@ -1115,6 +1119,9 @@ private struct LiveStreamRow: View {
             if stream.key.agentPath.count > 1 { AgentTag(path: stream.key.agentPath) }
             if stream.key.channel == .reasoning {
                 LiveReasoningRow(state: state, key: stream.key, since: since)
+            } else if let note = CodexPrompt.browserNote(stream.text) {
+                CodexBrowserNote(title: note.title)
+                if !note.body.isEmpty { MarkdownView(text: note.body) }
             } else if stream.settledLength > 0 {
                 // The settled part renders the same on its own and is not parsed again while the
                 // rest streams in; as far apart as the blocks inside one `MarkdownView`.

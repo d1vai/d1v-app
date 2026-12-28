@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Send reply":{"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"发送回复"}}}},
+    "made %lld MCP calls":{"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"调用了 %lld 次 MCP"}}}},
+    "made an MCP call":{"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"调用了 1 次 MCP"}}}},
     "Add Account": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"添加账号"}}}},
     "Account name": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"账号名称"}}}},
     "Use 1–64 English letters, digits, dots, underscores or hyphens. Start with a letter or digit. “default” is reserved.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"请输入 1–64 个英文字母、数字、点、下划线或连字符，以字母或数字开头。不能使用保留名称 default。"}}}},

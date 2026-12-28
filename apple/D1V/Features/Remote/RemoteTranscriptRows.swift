@@ -269,7 +269,7 @@ struct RemoteStepGroupRow: View {
         case .browse: "globe"
         case .computer: "macwindow"
         case .todo: "checklist"
-        case .other: "wrench.and.screwdriver"
+        case .mcp, .other: "wrench.and.screwdriver"
         case .thought: "brain"
         }
     }

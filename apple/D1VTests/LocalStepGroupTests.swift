@@ -358,3 +358,47 @@ final class LocalStepGroupTests: XCTestCase {
     }
 }
 #endif
+
+#if os(macOS)
+extension LocalStepGroupTests {
+    func testConsecutiveMCPCallsKeepFailureAndBoundaries() {
+        var log = LocalTranscript(sessionId: sid)
+        log.apply([
+            call(1, "1", "mcp__cua_repl__js", ["title": "Open Chrome"]), result(2, "1", .error),
+            call(3, "2", "mcp__cua_repl__js", [:]), result(4, "2"),
+            call(5, "3", "shell", ["command": "ls"]),
+            call(6, "4", "mcp__cloudflare__list", [:]),
+            call(7, "5", "mcp__cloudflare__list", [:], turn: "next")
+        ])
+        assertShape(log, [(true, [1, 3]), (true, [5]), (true, [6]), (true, [7])])
+        XCTAssertEqual(group(log, 0).summary, "Made 2 MCP calls")
+        XCTAssertEqual(group(log, 0).failedCount, 1)
+        XCTAssertEqual(group(log, 0).steps.first?.title(), "Open Chrome")
+    }
+
+    func testCodexQuestionBeforeProgress() {
+        let text = "测试后是否允许重启安装？\n- 先保留公证包，暂不重启\n- 允许重启并安装\n\n添加入口和登录流程已接好。"
+        let prompt = CodexPrompt(text)
+        XCTAssertEqual(prompt?.choices, ["先保留公证包，暂不重启", "允许重启并安装"])
+        XCTAssertEqual(prompt?.after, "添加入口和登录流程已接好。")
+        XCTAssertEqual(CodexPrompt("Which one?\n\n1. First\n2. Second")?.choices, ["First", "Second"])
+        for other in ["Steps:\n- A\n- B", "Question?\n- A", "Question?\n- [ ] A\n- B",
+                      "Question?\n- A\n- B\n  - C", "```\nQuestion?\n- A\n- B\n```"] {
+            XCTAssertNil(CodexPrompt(other))
+        }
+        var log = LocalTranscript(sessionId: sid)
+        log.apply([ev(1, .assistantText(turnId: "t", text: text))])
+        XCTAssertTrue(CodexPrompt.isCurrent(1, turn: "t", items: log.items, running: "t"))
+        XCTAssertFalse(CodexPrompt.isCurrent(1, turn: "t", items: log.items, running: "new"))
+        log.apply([ev(2, .message(source: .user, text: "等下"))])
+        XCTAssertFalse(CodexPrompt.isCurrent(1, turn: "t", items: log.items, running: "t"))
+    }
+
+    func testBrowserNotePreservesFollowingText() {
+        let note = CodexPrompt.browserNote("::browser-complete{title=\"Opened settings\"}\n\nNext.")
+        XCTAssertEqual(note?.title, "Opened settings")
+        XCTAssertEqual(note?.body, "Next.")
+        XCTAssertNil(CodexPrompt.browserNote("::browser-complete{title=\"unfinished"))
+    }
+}
+#endif

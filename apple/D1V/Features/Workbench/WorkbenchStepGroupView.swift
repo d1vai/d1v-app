@@ -308,7 +308,7 @@ private struct StepRow: View {
         case .browse: return "globe"
         case .computer: return "macwindow.on.rectangle"
         case .todo: return "checklist"
-        case .other: return "wrench.and.screwdriver"
+        case .mcp, .other: return "wrench.and.screwdriver"
         case .thought: return "brain"
         }
     }

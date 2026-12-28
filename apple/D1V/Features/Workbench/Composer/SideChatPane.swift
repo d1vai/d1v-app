@@ -225,7 +225,7 @@ private struct SideChatTranscript: View {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(segments) { segment in
                         let first = items[segment.range.lowerBound]
-                        if segment.isStepGroup {
+                        if segment.isStepGroup && !(first.stepKind == .mcp && segment.range.count == 1) {
                             StepGroupRow(items: items[segment.range],
                                          previousAt: segment.range.lowerBound > 0 ? items[segment.range.lowerBound - 1].at : nil,
                                          isLive: segment.range.upperBound == items.count && running != nil,
@@ -238,7 +238,12 @@ private struct SideChatTranscript: View {
                         }
                     }
                     ForEach(transcript.live.filter { $0.key.channel == .text }) { stream in
-                        MarkdownView(text: stream.text)
+                        if let note = CodexPrompt.browserNote(stream.text) {
+                            CodexBrowserNote(title: note.title)
+                            if !note.body.isEmpty { MarkdownView(text: note.body) }
+                        } else {
+                            MarkdownView(text: stream.text)
+                        }
                     }
                     if running != nil, transcript.live.isEmpty, transcript.pendingApprovals.isEmpty, !transcript.endsWithLiveStepGroup {
                         ThinkingDots().padding(.vertical, 2)

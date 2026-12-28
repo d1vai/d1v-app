@@ -15,6 +15,7 @@ public enum LocalStepKind: Int, CaseIterable, Comparable, Sendable {
     case browse
     /// Operating another app on the Mac (`computer_*`).
     case computer
+    case mcp
     case todo
     case other
     case thought
@@ -47,6 +48,7 @@ public enum LocalStepKind: Int, CaseIterable, Comparable, Sendable {
     /// The kind of a tool call, nil when it is shown on its own row.
     static func of(toolName: String) -> LocalStepKind? {
         if let kind = toolKinds[toolName] { return kind }
+        if toolName.hasPrefix("mcp__"), toolName.dropFirst(5).contains("__") { return .mcp }
         if toolName.hasPrefix("chrome_") { return .browse }
         if toolName.hasPrefix("computer_") { return .computer }
         return nil
@@ -154,7 +156,10 @@ public struct LocalTranscriptSegment: Identifiable, Equatable, Sendable {
         let previousKind = index > 0 ? items[index - 1].stepKind : nil
         let opensTurn = previousKind == .message || previousKind == .task
         let joins: Bool
-        if opensTurn {
+        if previousKind == .mcp || item.stepKind == .mcp {
+            joins = previousKind == .mcp && item.stepKind == .mcp
+                && items[index - 1].agentPath == item.agentPath && items[index - 1].stepTurnId == item.stepTurnId
+        } else if opensTurn {
             joins = !item.isFromSubagent
         } else if item.stepKind == .task {
             joins = index > 0 && previousKind != nil && !items[index - 1].isFromSubagent && !item.isFromSubagent
@@ -310,6 +315,7 @@ public struct LocalStepGroup: Equatable, Sendable {
         case .task: return count == 1 ? String(localized: "a background task ended") : String(localized: "\(count) background tasks ended")
         case .browse: return count == 1 ? String(localized: "used the browser") : String(localized: "used the browser \(count) times")
         case .computer: return count == 1 ? String(localized: "used an app") : String(localized: "took \(count) steps in apps")
+        case .mcp: return count == 1 ? String(localized: "made an MCP call") : String(localized: "made \(count) MCP calls")
         case .todo: return String(localized: "updated the steps")
         case .other: return count == 1 ? String(localized: "used a tool") : String(localized: "used \(count) tools")
         case .thought: return String(localized: "thought")
@@ -362,6 +368,11 @@ extension LocalStepGroup.Step {
             return Self.computerTitle(call, running: running)
         case .todo:
             return running ? String(localized: "Updating the steps…") : String(localized: "Updated the steps")
+        case .mcp:
+            if let title = call.arguments["title"]?.stringValue, !title.isEmpty {
+                return Self.firstLine(title)
+            }
+            return String((call.name ?? "").dropFirst(5)).replacingOccurrences(of: "__", with: " · ")
         case .other, .thought, .message, .task:
             let name = call.name ?? ""
             return running ? String(localized: "Running \(name)…") : String(localized: "Used \(name)")
