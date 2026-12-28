@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import AVFoundation
 import Speech
 import SwiftUI
 import XCTest
@@ -13,6 +14,27 @@ import XCTest
 /// Accessibility and `TEST_RUNNER_VOICE_LIVE=1`.
 @MainActor
 final class VoiceLiveTests: XCTestCase {
+    func testTapBuffersSpeechBetweenRequestsExactlyOnce() throws {
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1))
+        let audio = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 32))
+        audio.frameLength = 32
+        let bridge = VoiceAudioBridge()
+        let first = Recording(), second = Recording(), third = Recording()
+        bridge.attach(Feed(recording: first, sinks: []))
+        bridge.add(audio)
+        bridge.detach()
+        audio.floatChannelData?[0][0] = 0.5
+        bridge.add(audio)
+        audio.floatChannelData?[0][0] = 1
+        bridge.attach(Feed(recording: second, sinks: []))
+        bridge.add(audio)
+        bridge.detach()
+        bridge.attach(Feed(recording: third, sinks: []))
+        XCTAssertEqual(first.buffers.count, 1)
+        XCTAssertEqual(second.buffers.map { $0.floatChannelData![0][0] }, [0.5, 1])
+        XCTAssertTrue(third.buffers.isEmpty)
+    }
+
     private static let commands: [(language: String, voice: String, said: String)] = [
         ("zh-CN", "Tingting", "打开计算器"), ("zh-CN", "Tingting", "新建标签页"), ("zh-CN", "Tingting", "向下滚动"),
         ("zh-CN", "Tingting", "关闭窗口"), ("zh-CN", "Tingting", "音量调到五十"), ("zh-CN", "Tingting", "刷新页面"),

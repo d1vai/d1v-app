@@ -160,9 +160,10 @@ final class VoiceSpeechRecognizer {
     ///
     /// With `file`, the recording is played into the recognizer at its own pace instead of the
     /// microphone (rehearsals: the same path, no sound, no microphone).
-    func start(languages: [String], hints: [String], dictation: Bool = false, file: URL? = nil) throws {
+    func start(languages: [String], hints: [String], dictation: Bool = false, file: URL? = nil, live: Bool = false) throws {
         self.dictation = dictation
-        cancel()
+        let reuse = live && file == nil && engine.isRunning && streams.isEmpty && bridge != nil
+        if !reuse { cancel() }
         guard file != nil || Self.microphoneStatus == .authorized else { throw Failure.microphoneDenied }
         guard Self.speechStatus == .authorized else { throw Failure.speechDenied }
         let available = languages.compactMap { language -> (String, SFSpeechRecognizer)? in
@@ -187,7 +188,9 @@ final class VoiceSpeechRecognizer {
         self.feed = feed
         peakLevel = 0
         errors = []
-        if let file {
+        if reuse {
+            bridge?.attach(feed)
+        } else if let file {
             let levels = LevelMeter { [weak self] level in
                 Task { @MainActor in
                     guard let self else { return }
@@ -219,8 +222,11 @@ final class VoiceSpeechRecognizer {
                 self.onLevel?(level)
             }
         }
+        let pipe = VoiceAudioBridge()
+        bridge = pipe
+        pipe.attach(feed)
         input.installTap(onBus: 0, bufferSize: 1_024, format: format) { buffer, _ in
-            feed.add(buffer)
+            pipe.add(buffer)
             levels.feed(buffer)
         }
         do {
@@ -326,9 +332,13 @@ final class VoiceSpeechRecognizer {
     /// already a complete command (`isComplete`), `quickSettle` is enough: the recognizer runs
     /// about a tenth of a second behind the microphone, so little can still change.
     func finish(settle: Duration = .milliseconds(280), quickSettle: Duration = .milliseconds(110), limit: Duration = .milliseconds(1_200),
-                isComplete: ([VoiceHeard]) -> Bool = { _ in false }) async -> [VoiceHeard] {
+                rolling: Bool = false, isComplete: ([VoiceHeard]) -> Bool = { _ in false }) async -> [VoiceHeard] {
         guard isListening else { return heard }
-        stopAudio()
+        let ticket = generation
+        if rolling, let bridge {
+            isListening = false
+            bridge.detach()
+        } else { stopAudio() }
         streams.forEach { $0.endAudio() }
         let closing = ContinuousClock.now
         defer {
@@ -341,7 +351,7 @@ final class VoiceSpeechRecognizer {
         let settle = dictation ? max(settle, .milliseconds(700)) : settle
         let limit = dictation ? max(limit, .milliseconds(2_500)) : limit
         let deadline = ContinuousClock.now + limit
-        while !allFinal, ContinuousClock.now < deadline {
+        while ticket == generation, !allFinal, ContinuousClock.now < deadline {
             // The newer model says when its last words are in: wait for that, not for silence.
             if usesAnalyzer {
                 _ = await waitForChange(upTo: deadline - ContinuousClock.now)
@@ -351,6 +361,7 @@ final class VoiceSpeechRecognizer {
             let arrived = await waitForChange(upTo: min(wait, deadline - ContinuousClock.now))
             if !arrived { break }
         }
+        guard generation == ticket else { return [] }
         let result = heard
         streams.forEach { $0.cancel() }
         streams = []
@@ -422,8 +433,19 @@ final class VoiceSpeechRecognizer {
         return heard
     }
 
+    /// Drop any in-flight words on user takeover without losing the audio tap.
+    func discardPhrase() {
+        bridge?.detach()
+        isListening = false
+        generation += 1
+        streams.forEach { $0.cancel() }
+        streams = []
+        changed?.resume()
+        changed = nil
+    }
+
     func cancel() {
-        guard isListening || !streams.isEmpty else { return }
+        guard bridge != nil || isListening || !streams.isEmpty else { return }
         stopAudio()
         streams.forEach { $0.cancel() }
         streams = []
@@ -439,10 +461,12 @@ final class VoiceSpeechRecognizer {
             self.fileFeed = nil
             return
         }
+        bridge = nil
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
     }
 
+    private var bridge: VoiceAudioBridge?
     private var fileFeed: Task<Void, Never>?
     private var feed: Feed?
 
@@ -495,10 +519,32 @@ final class VoiceSpeechRecognizer {
     }
 }
 
-/// Root-mean-square level of the microphone, reported about twelve times a second.
-/// The audio of one hold, kept for a second language. Filled on the audio thread.
-/// Where the microphone's sound goes: the recording, and whichever requests are listening.
-private final class Feed: @unchecked Sendable {
+// Keep a single tap while consecutive recognition requests exchange ownership.
+// Only buffer the gap; normal audio goes directly to the current recognizer.
+final class VoiceAudioBridge: @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: Feed?
+    private var gap = Recording(limit: 2)
+
+    func detach() {
+        lock.lock(); defer { lock.unlock() }
+        current = nil
+    }
+
+    func attach(_ next: Feed) {
+        lock.lock(); defer { lock.unlock() }
+        for buffer in gap.buffers { next.add(buffer) }
+        gap = Recording(limit: 2)
+        current = next
+    }
+
+    func add(_ buffer: AVAudioPCMBuffer) {
+        lock.lock(); defer { lock.unlock() }
+        if let current { current.add(buffer) } else { gap.add(buffer) }
+    }
+}
+
+final class Feed: @unchecked Sendable {
     private let lock = NSLock()
     private let recording: Recording
     private var sinks: [@Sendable (AVAudioPCMBuffer) -> Void]
@@ -522,10 +568,12 @@ private final class Feed: @unchecked Sendable {
     }
 }
 
-private final class Recording: @unchecked Sendable {
+final class Recording: @unchecked Sendable {
     private let lock = NSLock()
     private var stored: [AVAudioPCMBuffer] = []
     private var frames: AVAudioFrameCount = 0
+    private let limit: Double
+    init(limit: Double = 60) { self.limit = limit }
 
     func add(_ buffer: AVAudioPCMBuffer) {
         // The tap reuses its buffer, so keep a copy; a minute at most.
@@ -538,7 +586,7 @@ private final class Recording: @unchecked Sendable {
             for channel in 0..<channels { memcpy(to[channel], from[channel], Int(buffer.frameLength) * MemoryLayout<Int16>.size) }
         } else { return }
         lock.lock(); defer { lock.unlock() }
-        guard Double(frames) < buffer.format.sampleRate * 60 else { return }
+        guard Double(frames) < buffer.format.sampleRate * limit else { return }
         frames += buffer.frameLength
         stored.append(copy)
     }

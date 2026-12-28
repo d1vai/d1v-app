@@ -25,10 +25,14 @@ final class VoiceActionExecutor {
         }
     }
 
+    weak var scene: VoiceScene?
+    var onDispatch: (() -> Void)?
     private let source = CGEventSource(stateID: .hidSystemState)
 
     /// Runs one step and returns the line for the HUD.
     func run(_ step: VoiceStep) async throws -> String {
+        try Task.checkCancellation()
+        if case .click = step {} else { onDispatch?() }
         switch step {
         case .openApp(let app):
             try await open(app)
@@ -107,6 +111,7 @@ final class VoiceActionExecutor {
             // Already running with a window: bringing it forward is instant.
             if await bringForward(running) { return }
         }
+        try Task.checkCancellation()
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
         let opened: NSRunningApplication
@@ -115,6 +120,7 @@ final class VoiceActionExecutor {
         } catch {
             throw Failure.failed(String(localized: "Could not open \(app.name)"))
         }
+        try Task.checkCancellation()
         _ = await bringForward(opened)
     }
 
@@ -124,6 +130,7 @@ final class VoiceActionExecutor {
     private func bringForward(_ app: NSRunningApplication) async -> Bool {
         app.activate(options: [.activateAllWindows])
         for attempt in 0..<12 {
+            if Task.isCancelled { return false }
             if app.isActive { return true }
             if AXIsProcessTrusted() {
                 let element = AXUIElementCreateApplication(app.processIdentifier)
@@ -254,6 +261,7 @@ final class VoiceActionExecutor {
         // One character per key event: apps that read keys one at a time (Calculator, games,
         // terminals) take only the first character of a longer string.
         for (offset, character) in text.enumerated() {
+            try Task.checkCancellation()
             let units = Array(String(character).utf16)
             for down in [true, false] {
                 guard let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down) else { continue }
@@ -273,23 +281,52 @@ final class VoiceActionExecutor {
         guard let app = NSWorkspace.shared.frontmostApplication else { throw Failure.notFound(label) }
         let pid = app.processIdentifier
         let names = VoiceCommandRouter.clickNames(for: label)
-        let found = await Task.detached(priority: .userInitiated) { () -> VoiceControlFinder.Match? in
-            for name in names { if let match = VoiceControlFinder.find(name, pid: pid) { return match } }
-            return nil
-        }.value
-        guard let found else { throw Failure.notFound(label) }
-        if AXUIElementPerformAction(found.element, kAXPressAction as CFString) == .success { return found.name }
+        let pointing = VoiceCommandRouter.pointsAtCursor(label)
+        let found: VoiceControlFinder.Match
+        if pointing {
+            // Never translate a blind "this" into a coordinate click. Only use
+            // a labelled AX control still underneath the pointer.
+            guard let sample = scene?.current(pid: pid), let element = sample.hovered,
+                  ["AXButton", "AXCheckBox", "AXRadioButton", "AXTab"].contains(sample.role ?? ""),
+                  let title = Self.string(element, kAXTitleAttribute), !title.isEmpty,
+                  let frame = Self.frame(of: element), frame.contains(sample.point),
+                  !VoiceSafety.isDestructive(label: title) else { throw Failure.notFound(label) }
+            found = VoiceControlFinder.Match(element: element, name: title, frame: frame, isText: false)
+        } else {
+            let match = await Task.detached(priority: .userInitiated) { () -> VoiceControlFinder.Match? in
+                for name in names { if let match = VoiceControlFinder.find(name, pid: pid) { return match } }
+                return nil
+            }.value
+            try Task.checkCancellation()
+            guard let match else { throw Failure.notFound(label) }
+            found = match
+        }
+        guard app.isActive, !VoiceSafety.isDestructive(label: found.name) || VoiceSafety.isDestructive(label: label)
+        else { throw Failure.refused(String(localized: "Stopped")) }
+        if let frame = found.frame { scene?.indicate(frame) }
+        try Task.checkCancellation()
+        onDispatch?()
+        let press = AXUIElementPerformAction(found.element, kAXPressAction as CFString)
+        if press == .success {
+            scene?.clicked(pid: pid, name: found.name)
+            return found.name
+        }
+        // AX can time out after the app has already accepted the action.
+        // Retrying by coordinates or handing off would duplicate it.
+        if press == .cannotComplete { throw Failure.failed(String(localized: "Stopped")) }
+        if pointing { throw Failure.notFound(label) }
         if found.isText, AXUIElementSetAttributeValue(found.element, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success { return found.name }
         // No press action (a web link, a custom view): click its middle, and put the pointer back.
-        guard let frame = found.frame else { throw Failure.notFound(label) }
+        guard app.isActive, let frame = found.frame, Self.frame(of: found.element) == frame else { throw Failure.notFound(label) }
         let point = CGPoint(x: frame.midX, y: frame.midY)
         let back = CGEvent(source: nil)?.location
         for type in [CGEventType.leftMouseDown, .leftMouseUp] {
             CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
         }
+        scene?.clicked(pid: pid, name: found.name)
         if let back {
-            try? await Task.sleep(for: .milliseconds(60))
-            CGWarpMouseCursorPosition(back)
+            try await Task.sleep(for: .milliseconds(60))
+            if CGEvent(source: nil)?.location == point { CGWarpMouseCursorPosition(back) }
         }
         return found.name
     }

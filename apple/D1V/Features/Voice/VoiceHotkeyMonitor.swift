@@ -9,6 +9,29 @@ import AppKit
 @MainActor
 final class VoiceHotkeyMonitor {
     var onOutput: ((VoiceHoldRecognizer.Output) -> Void)?
+    var onPhysicalInput: (() -> Void)?
+    private var movement: [Any] = []
+    private var travel: CGFloat = 0
+
+    // Subscribe to high-rate motion only for the lifetime of a voice action.
+    func watchMovement(_ enabled: Bool) {
+        travel = 0
+        if !enabled {
+            movement.forEach(NSEvent.removeMonitor)
+            movement.removeAll()
+            return
+        }
+        guard movement.isEmpty else { return }
+        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .scrollWheel]
+        if let token = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
+            DispatchQueue.main.async { self?.handle(event) }
+        }) { movement.append(token) }
+        if let token = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
+            DispatchQueue.main.async { self?.handle(event) }
+            return event
+        }) { movement.append(token) }
+    }
+
     var onDoubleEscape: (() -> Void)?
     /// Every press of Escape.
     var onEscape: (() -> Void)?
@@ -56,6 +79,7 @@ final class VoiceHotkeyMonitor {
     }
 
     func stop() {
+        watchMovement(false)
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         timer?.cancel()
@@ -79,6 +103,15 @@ final class VoiceHotkeyMonitor {
     }
 
     func handle(_ event: NSEvent) {
+        if !movement.isEmpty, let cg = event.cgEvent, cg.getIntegerValueField(.eventSourceUnixProcessID) == 0 {
+            switch event.type {
+            case .mouseMoved, .leftMouseDragged, .rightMouseDragged:
+                travel += abs(event.deltaX) + abs(event.deltaY)
+                if travel >= 12 { onPhysicalInput?() }
+            case .scrollWheel, .keyDown, .leftMouseDown, .rightMouseDown: onPhysicalInput?()
+            default: break
+            }
+        }
         let now = event.timestamp
         switch event.type {
         case .flagsChanged:

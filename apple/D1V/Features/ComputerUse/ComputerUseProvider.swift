@@ -212,6 +212,7 @@ final class ComputerUseProvider {
             }
             guard ContinuousClock.now < deadline else { return stopped(at: index, "Out of time for one call.") }
             do {
+                if action.acts { VoiceControlCenter.shared.willPerformComputerAction(in: call.sessionId) }
                 let current = target
                 let result = try await ControlScope.$indicate.withValue({ point, typing in
                     Task { @MainActor in ComputerUseActivityCenter.shared.indicate(run.id, point, typing) }

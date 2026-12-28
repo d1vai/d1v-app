@@ -56,6 +56,7 @@ public struct VoiceContext: Sendable {
     /// Finds an installed app by its spoken name.
     public var app: @Sendable (String) -> VoiceApp?
     /// Whether a voice agent is running (so "stop" means something).
+    public var hasRecentTask = false
     public var agentRunning: Bool
 
     public init(frontBundleId: String? = nil, agentRunning: Bool = false, app: @escaping @Sendable (String) -> VoiceApp? = { _ in nil }) {
@@ -79,6 +80,9 @@ public enum VoiceCommandRouter {
         let text = clean(transcript)
         guard !text.isEmpty else { return .empty }
         if let steps = freeText(text) { return .local(steps) }
+        if (context.agentRunning || context.hasRecentTask), ["继续", "继续执行", "接着做", "continue", "resume"].contains(key(text)) {
+            return .agent(text)
+        }
         let parts = split(text)
         if parts.count > 1 {
             var all: [VoiceStep] = []
@@ -90,6 +94,8 @@ public enum VoiceCommandRouter {
                 all += steps
             }
             if !all.isEmpty { return .local(all) }
+            // Never consume a second instruction as part of a button label.
+            if click(text) != nil { return .agent(text) }
         }
         if let steps = single(text, context: context) { return .local(steps) }
         // Traditional characters and Taiwan's words for the same things, once more as Simplified.
@@ -209,7 +215,14 @@ public enum VoiceCommandRouter {
 
     /// Whether a sentence that is not a command says enough to hand to an agent. One stray
     /// word ("Coffee", "嗯") is a misheard command or a noise, not a task.
-    public static func isRequest(_ text: String) -> Bool {
+    static func pointsAtCursor(_ label: String) -> Bool {
+        ["这个", "这里", "它", "这儿", "鼠标这里", "鼠标下面的", "this", "here", "it"].contains(core(label))
+    }
+
+    public static func isRequest(_ text: String, followingUp: Bool = false) -> Bool {
+        let phrase = core(text)
+        if ["点这个", "点这里", "点它", "点击它", "点这儿"].contains(phrase) { return true }
+        if followingUp && ["换一个", "下一个", "上一个", "第一个", "第二个", "第三个", "第四个", "第五个", "继续", "接着做", "就它", "那个", "这个", "再来", "重来", "左边", "右边", "continue", "resume"].contains(phrase) { return true }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let ideographs = trimmed.unicodeScalars.filter { $0.value >= 0x3040 && $0.value <= 0x9FFF }.count
         if ideographs > 0 { return ideographs >= 4 }

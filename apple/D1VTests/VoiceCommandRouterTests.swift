@@ -393,6 +393,40 @@ final class VoiceCommandRouterTests: XCTestCase {
 
     // MARK: Chains, the agent, stop
 
+    func testLiveFollowupsAndCompoundClick() {
+        var task = VoiceContext(agentRunning: true)
+        XCTAssertEqual(VoiceCommandRouter.route("继续", context: task), .agent("继续"))
+        XCTAssertEqual(VoiceCommandRouter.route("停一下", context: task), .local([.stopAgent]))
+        task.agentRunning = false
+        task.hasRecentTask = true
+        XCTAssertEqual(VoiceCommandRouter.route("继续", context: task), .agent("继续"))
+        XCTAssertEqual(VoiceCommandRouter.route("继续播放", context: task), .local([.media(.playPause)]))
+        for phrase in ["换一个", "第二个", "继续"] {
+            XCTAssertFalse(VoiceCommandRouter.isRequest(phrase))
+            XCTAssertTrue(VoiceCommandRouter.isRequest(phrase, followingUp: true))
+        }
+        XCTAssertFalse(VoiceCommandRouter.isRequest("咖啡", followingUp: true))
+        XCTAssertTrue(VoiceCommandRouter.isRequest("点这个"))
+        XCTAssertTrue(VoiceCommandRouter.pointsAtCursor("这个"))
+        XCTAssertEqual(VoiceCommandRouter.route("点击保存然后发给小王"), .agent("点击保存然后发给小王"))
+        XCTAssertEqual(steps("点击保存然后点击取消"), [.click("保存"), .click("取消")])
+    }
+
+    func testLiveEndpointNeedsQuietAndStableWords() {
+        var end = VoiceEndpoint()
+        let now = ContinuousClock.now
+        let task = VoiceContext(agentRunning: true)
+        end.update("停", context: task, confirming: false, now: now)
+        XCTAssertTrue(end.ready(at: now + .milliseconds(90), lastSound: now))
+        end.update("刷新", context: task, confirming: false, now: now)
+        XCTAssertFalse(end.ready(at: now + .milliseconds(220), lastSound: now + .milliseconds(195)))
+        XCTAssertTrue(end.ready(at: now + .milliseconds(220), lastSound: now))
+        end.update("刷新然后", context: task, confirming: false, now: now)
+        XCTAssertFalse(end.ready(at: now + .milliseconds(500), lastSound: now))
+        end.update("把这个改成蓝色", context: task, confirming: false, now: now)
+        XCTAssertTrue(end.ready(at: now + .milliseconds(405), lastSound: now))
+    }
+
     func testChainsRunWhenEveryPartIsACommand() {
         XCTAssertEqual(steps("全选然后复制"), [.key("cmd+a", name: "Select All"), .key("cmd+c", name: "Copy")])
         XCTAssertEqual(steps("select all and then copy"), [.key("cmd+a", name: "Select All"), .key("cmd+c", name: "Copy")])

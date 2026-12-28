@@ -55,6 +55,13 @@ final class VoiceControlCenter {
     @ObservationIgnored private var mode = VoiceMode.dictation
     @ObservationIgnored private var caption = VoiceCaption()
     @ObservationIgnored private var continuousTask: Task<Void, Never>?
+    @ObservationIgnored private let scene = VoiceScene()
+    @ObservationIgnored private var action: Task<Void, Never>?
+    @ObservationIgnored private var lastSound: ContinuousClock.Instant?
+    @ObservationIgnored private var lastLocal: ContinuousClock.Instant?
+    @ObservationIgnored private var inputEpoch = 0
+    @ObservationIgnored private var liveAgent = false
+    @ObservationIgnored private var startedDispatch: ContinuousClock.Instant?
     @ObservationIgnored private var askedForAccess = false
     @ObservationIgnored private var didRehearse = false
     @ObservationIgnored private var isUnsure = false
@@ -67,6 +74,11 @@ final class VoiceControlCenter {
     private static let isRehearsal = UserDefaults.standard.bool(forKey: "local.voice.rehearsal")
 
     private init() {
+        monitor.onPhysicalInput = { [weak self] in
+            guard let self, self.isContinuous else { return }
+            self.interruptLive()
+        }
+        executor.onDispatch = { [weak self] in self?.firstDispatch() }
         monitor.onOutput = { [weak self] output in self?.handle(output) }
         monitor.onDoubleEscape = { [weak self] in self?.stopAgent(announce: true) }
         // A click on the pill closes whatever it shows. Read from the mouse monitor: the click
@@ -94,10 +106,16 @@ final class VoiceControlCenter {
                 return false
             }
             guard let pick else { return }
+            if self.isContinuous, !pick.text.isEmpty, self.pending == nil, self.hud.model.phase != .listening {
+                self.hud.show(.listening, transcript: "")
+            }
             self.caption.feed(pick.text)
             self.hud.update(transcript: self.caption.text, draft: self.caption.draft)
         }
-        speech.onLevel = { [weak self] level in self?.hud.model.level = level }
+        speech.onLevel = { [weak self] level in
+            self?.hud.model.level = level
+            if level > 0.16 { self?.lastSound = .now }
+        }
     }
 
     func attach(_ environment: AppEnvironment) {
@@ -263,16 +281,18 @@ final class VoiceControlCenter {
 
     private func context() -> VoiceContext {
         let index = self.index
-        var browser: VoiceApp?
+        let browser: VoiceApp?
         if let url = URL(string: "https://example.com"), let app = NSWorkspace.shared.urlForApplication(toOpen: url) {
             browser = VoiceApp(name: FileManager.default.displayName(atPath: app.path).replacingOccurrences(of: ".app", with: ""),
                                bundleId: Bundle(url: app)?.bundleIdentifier, path: app.path)
-        }
-        return VoiceContext(frontBundleId: NSWorkspace.shared.frontmostApplication?.bundleIdentifier, agentRunning: agentIsRunning) { spoken in
+        } else { browser = nil }
+        var result = VoiceContext(frontBundleId: NSWorkspace.shared.frontmostApplication?.bundleIdentifier, agentRunning: agentIsRunning || liveAgent || action != nil) { spoken in
             let name = VoiceAppIndex.normal(spoken)
             if ["浏览器", "默认浏览器", "browser", "webbrowser", "defaultbrowser"].contains(name), let browser { return browser }
             return index.find(spoken)
         }
+        result.hasRecentTask = isContinuous && agentUsedAt.map { ContinuousClock.now - $0 < .seconds(45) } == true
+        return result
     }
 
     /// ✕ on the pill: stop listening, drop the question, or stop the agent.
@@ -436,15 +456,22 @@ final class VoiceControlCenter {
 
     /// Closes the microphone and settles on what was said: the language that listened, or,
     /// when it found no command or doubts its words, the other one hearing the same audio.
-    private func hear(isCommand: @escaping (String) -> Bool) async -> VoiceHeard? {
+    private func hear(rolling: Bool = false, isCommand: @escaping (String) -> Bool) async -> VoiceHeard? {
         languageTask?.cancel()
-        var candidates = await speech.finish { heard in heard.contains { isCommand($0.text) } }
+        var candidates = await speech.finish(settle: .milliseconds(rolling ? 105 : 280),
+            quickSettle: .milliseconds(rolling ? 50 : 110), limit: .milliseconds(rolling ? 320 : 1200), rolling: rolling) { heard in
+            heard.contains { isCommand($0.text) }
+        }
+        guard !Task.isCancelled else { return nil }
         // A long dictation is not heard again in the other language: the replay is cut off
         // after a moment and would only offer the beginning.
         let isLong = (candidates.first?.text.count ?? 0) >= 15
-        if !isLong, VoiceLanguageChoice.needsSecondOpinion(candidates, isCommand: isCommand), speech.peakLevel > 0.15 {
+        let nativePhrase = rolling && candidates.first?.text.contains(where: { $0.unicodeScalars.first?.properties.isIdeographic == true }) == true
+        if !isLong, !nativePhrase, VoiceLanguageChoice.needsSecondOpinion(candidates, isCommand: isCommand), speech.peakLevel > 0.15 {
             for language in languages where !candidates.contains(where: { $0.language == language }) {
-                if let second = await speech.again(language: language) { candidates.append(second) }
+                if let second = await speech.again(language: language, limit: .milliseconds(rolling ? 450 : 1500)) { candidates.append(second) }
+                guard !Task.isCancelled else { return nil }
+                if rolling { break }
             }
         }
         let picked = VoiceLanguageChoice.pick(candidates, isCommand: isCommand)
@@ -492,12 +519,25 @@ final class VoiceControlCenter {
     // MARK: Commands
 
     private func finishCommand(released: ContinuousClock.Instant, continuous: Bool) async {
-        let context = listeningContext ?? context()
+        let context = continuous ? self.context() : (listeningContext ?? self.context())
         let isCommand: (String) -> Bool = { text in
             if case .local = VoiceCommandRouter.route(text, context: context) { return true }
             return false
         }
-        let picked = await hear(isCommand: isCommand)
+        let epoch = inputEpoch
+        let picked = await hear(rolling: continuous, isCommand: isCommand)
+        guard !Task.isCancelled, epoch == inputEpoch else { return }
+        if continuous {
+            guard let picked, !picked.text.isEmpty else { return }
+            dispatchLive(since: released) { [weak self] in
+                await self?.process(picked, context: context, released: released, continuous: true)
+            }
+        } else {
+            await process(picked, context: context, released: released, continuous: false)
+        }
+    }
+
+    private func process(_ picked: VoiceHeard?, context: VoiceContext, released: ContinuousClock.Instant, continuous: Bool) async {
         let transcript = picked?.text ?? ""
         let heard = ContinuousClock.now
         // A spoken yes or no to what is waiting.
@@ -510,6 +550,7 @@ final class VoiceControlCenter {
             }
             return
         }
+        if continuous { dropPending() }
         if continuous, VoiceCommandRouter.isStopListening(transcript) {
             stopContinuous()
             return
@@ -517,7 +558,7 @@ final class VoiceControlCenter {
         // English hearings come with a usable confidence (Chinese ones are near zero even when
         // right): below this the command still runs, but the pill says what was done.
         isUnsure = picked.map(VoiceLanguageChoice.isUnsure) ?? false
-        if await schedule(transcript, released: released) { return }
+        if await schedule(transcript, released: released) || Task.isCancelled { return }
         switch VoiceCommandRouter.route(transcript, context: context) {
         case .empty:
             if !continuous { hud.show(.failed, transcript: "", message: String(localized: "Didn’t catch that"), hideAfter: .milliseconds(1_200)) }
@@ -553,6 +594,7 @@ final class VoiceControlCenter {
         switch command {
         case let .run(id, name):
             let started = await store.schedules.run(id)
+            guard !Task.isCancelled else { return true }
             report(transcript, outcome: started ? String(localized: "Started “\(name)”") : store.schedules.error ?? "",
                    route: "On this Mac", since: released, failed: !started)
             if started {
@@ -575,6 +617,9 @@ final class VoiceControlCenter {
         guard !isContinuous, ensureAccess() else { return }
         dropPending()
         mode = .control
+        executor.scene = scene
+        lastSound = nil
+        lastLocal = nil
         hud.model.mode = .continuous
         log.info("voice: hands-free on")
         continuousTask = Task { [weak self] in await self?.continuousLoop() }
@@ -583,6 +628,8 @@ final class VoiceControlCenter {
     func stopContinuous(quietly: Bool = false) {
         guard let task = continuousTask else { return }
         task.cancel()
+        interruptLive()
+        executor.scene = nil
         continuousTask = nil
         speech.cancel()
         hud.model.mode = .control
@@ -594,58 +641,97 @@ final class VoiceControlCenter {
         }
     }
 
+    private func firstDispatch() {
+        guard let start = startedDispatch else { return }
+        startedDispatch = nil
+        log.info("voice: estimated speech end to first dispatch \(Self.milliseconds(start, .now)) ms")
+    }
+
+    private func interruptLive() {
+        inputEpoch &+= 1
+        action?.cancel()
+        action = nil
+        startedDispatch = nil
+        monitor.watchMovement(false)
+        dropPending()
+        scene.clear()
+        if liveAgent { stopAgent(announce: false) }
+        if isContinuous { hud.show(.listening, transcript: "") }
+    }
+
+    private func dispatchLive(since start: ContinuousClock.Instant, _ operation: @escaping @MainActor () async -> Void) {
+        action?.cancel()
+        startedDispatch = start
+        monitor.watchMovement(true)
+        action = Task {
+            guard !Task.isCancelled else { return }
+            await operation()
+            guard !Task.isCancelled else { return }
+            action = nil
+            if !liveAgent {
+                startedDispatch = nil
+                monitor.watchMovement(pending != nil)
+                if pending == nil && hud.model.phase == .working { hud.show(.listening, transcript: "") }
+            }
+        }
+    }
+
     private func continuousLoop() async {
         var quietSince = ContinuousClock.now
+        hud.show(.listening, transcript: "")
         while !Task.isCancelled {
             let context = context()
+            let epoch = inputEpoch
             listeningContext = context
             do {
                 caption.reset()
-                try speech.start(languages: languages, hints: hints, dictation: false)
+                try speech.start(languages: languages, hints: hints, live: true)
             } catch {
                 log.error("voice: could not start listening: \(String(describing: error))")
                 stopContinuous(quietly: true)
                 hud.show(.failed, transcript: "", message: String(localized: "Could not start listening"), hideAfter: .seconds(3))
                 return
             }
-            // A question that waits for "confirm" stays on screen.
-            if pending == nil { hud.show(.listening, transcript: "") }
-            // The sentence ends when the words stop changing: sooner when they already are a command.
-            var words = ""
-            var changed = ContinuousClock.now
+            if pending == nil, hud.model.phase == .listening { hud.update(transcript: "") }
+            var endpoint = VoiceEndpoint()
             let opened = ContinuousClock.now
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(60))
+                try? await Task.sleep(for: .milliseconds(endpoint.phrase.isEmpty ? 80 : 30))
+                guard !Task.isCancelled else { return }
                 let now = ContinuousClock.now
                 let text = speech.heard.first?.text ?? ""
-                if text != words {
-                    words = text
-                    changed = now
-                }
-                if !words.isEmpty {
-                    var complete = false
-                    if case .local = VoiceCommandRouter.route(words, context: context) { complete = true }
-                    if pending != nil, VoiceCommandRouter.answer(words) != nil { complete = true }
-                    if now - changed > .milliseconds(complete ? 450 : 1_000) { break }
-                } else if speech.hasEnded || now - opened > .seconds(45) {
+                if epoch != inputEpoch {
+                    speech.discardPhrase()
                     break
                 }
+                if text != endpoint.phrase {
+                    var active = context
+                    active.agentRunning = agentIsRunning || liveAgent || action != nil
+                    endpoint.update(text, context: active, confirming: pending != nil, now: now)
+                    if !Self.isRehearsal, !text.isEmpty {
+                        let click = ["点", "点击", "click", "选择"].contains { text.lowercased().hasPrefix($0) }
+                        scene.prepare(visualCheck: click)
+                    }
+                }
+                if speech.hasEnded || endpoint.ready(at: now, lastSound: lastSound) || now - opened > .seconds(45) { break }
             }
             guard !Task.isCancelled else { return }
-            if words.isEmpty {
-                speech.cancel()
+            if epoch != inputEpoch { continue }
+            if endpoint.phrase.isEmpty {
+                _ = await speech.finish(rolling: true)
+                guard !Task.isCancelled else { return }
                 if ContinuousClock.now - quietSince > .seconds(600) {
                     stopContinuous(quietly: true)
                     hud.show(.done, transcript: "", message: String(localized: "Voice control turned off after ten quiet minutes"), hideAfter: .seconds(3))
                     return
                 }
+                if ContinuousClock.now - opened < .milliseconds(250) { try? await Task.sleep(for: .milliseconds(250)) }
                 continue
             }
             quietSince = .now
-            await finishCommand(released: .now, continuous: true)
-            guard !Task.isCancelled else { return }
-            // Leave the result up for a moment before listening again.
-            try? await Task.sleep(for: .milliseconds(pending == nil ? 900 : 200))
+            let end = lastSound.flatMap { $0 >= opened ? $0 : nil } ?? endpoint.changed
+            log.info("voice: estimated speech end to boundary \(Self.milliseconds(end, .now)) ms")
+            await finishCommand(released: end, continuous: true)
         }
     }
 
@@ -657,21 +743,30 @@ final class VoiceControlCenter {
             return
         }
         var last = ""
+        if isContinuous {
+            // A new local command supersedes the active voice turn.
+            if liveAgent { stopAgent(announce: false) }
+            hud.show(.working, transcript: transcript, message: transcript)
+        }
         for (offset, step) in steps.enumerated() {
+            guard !Task.isCancelled else { return }
             if let subject = VoiceSafety.confirmation(for: step), !(confirmed && offset == 0) {
                 hold(Array(steps[offset...]), transcript: transcript, question: Self.question(for: step, subject: subject))
                 return
             }
             if step == .stopAgent {
-                stopAgent(announce: false)
+                if !isContinuous || agentIsRunning { stopAgent(announce: false) }
                 last = String(localized: "Stopped")
                 continue
             }
             do {
                 last = try await executor.run(step)
+                guard !Task.isCancelled else { return }
+                if isContinuous { lastLocal = .now }
             } catch VoiceActionExecutor.Failure.notFound(let label) {
                 // The window does not name it; an agent that can look may still find it.
-                if SystemIntegrationSettings.bool(SystemIntegrationSettings.voiceAgent) {
+                guard !Task.isCancelled else { return }
+                if offset == 0, SystemIntegrationSettings.bool(SystemIntegrationSettings.voiceAgent) {
                     await ask(transcript, released: released)
                 } else {
                     report(transcript, outcome: VoiceActionExecutor.Failure.notFound(label).message, route: "On this Mac", since: released, failed: true)
@@ -686,6 +781,7 @@ final class VoiceControlCenter {
             }
             if offset < steps.count - 1 { try? await Task.sleep(for: Self.pause(after: step)) }
         }
+        guard !Task.isCancelled else { return }
         if let heard {
             log.info("voice: recognized in \(Self.milliseconds(released, heard)) ms after key up, ran in \(Self.milliseconds(heard, .now)) ms")
         }
@@ -715,6 +811,7 @@ final class VoiceControlCenter {
             guard !Task.isCancelled, let self, self.pending != nil else { return }
             self.pending = nil
             if self.isContinuous {
+                self.monitor.watchMovement(self.liveAgent || self.action != nil)
                 self.hud.show(.listening, transcript: "")
             } else {
                 self.hud.hide()
@@ -732,10 +829,15 @@ final class VoiceControlCenter {
     private func confirmPending() {
         guard let held = pending else { return }
         dropPending()
-        Task { await run(held.steps, transcript: held.transcript, released: .now, confirmed: true) }
+        if isContinuous {
+            dispatchLive(since: .now) { [weak self] in
+                await self?.run(held.steps, transcript: held.transcript, released: .now, confirmed: true)
+            }
+        } else { Task { await run(held.steps, transcript: held.transcript, released: .now, confirmed: true) } }
     }
 
     private func report(_ transcript: String, outcome: String, route: String, since: ContinuousClock.Instant, failed: Bool = false) {
+        guard !Task.isCancelled else { return }
         let elapsed = Self.milliseconds(since, .now)
         lastReport = Report(transcript: transcript, outcome: outcome, route: route, milliseconds: elapsed)
         note("result", route, outcome, "\(elapsed) ms", failed ? "failed" : "ok", transcript)
@@ -776,7 +878,9 @@ final class VoiceControlCenter {
             report(request, outcome: String(localized: "Not a command I know"), route: "On this Mac", since: released, failed: true)
             return
         }
-        guard VoiceCommandRouter.isRequest(request) else {
+        guard !Task.isCancelled else { return }
+        let follow = isContinuous && (liveAgent || context().hasRecentTask || lastLocal.map { ContinuousClock.now - $0 < .seconds(20) } == true)
+        guard VoiceCommandRouter.isRequest(request, followingUp: follow) else {
             report(request, outcome: String(localized: "Not a command I know"), route: "On this Mac", since: released, failed: true)
             return
         }
@@ -786,18 +890,23 @@ final class VoiceControlCenter {
             return
         }
         // Every request goes to the one voice session (see `VoiceSession`).
+        guard !Task.isCancelled else { return }
         guard let sessionId = await openVoiceSession(store: store) else {
             report(request, outcome: String(localized: "Could not start a session"), route: "Agent", since: released, failed: true)
             return
         }
+        guard !Task.isCancelled else { return }
+        let hint = isContinuous ? await scene.context(for: sessionId) : ""
+        guard !Task.isCancelled else { return }
+        liveAgent = isContinuous
         agentSessionId = sessionId
         VoiceSession.storedId = sessionId
         agentUsedAt = .now
         let after = store.transcript(for: sessionId).items.last?.seq ?? 0
-        store.send(Self.prompt(request), to: sessionId, delivery: .steer)
+        store.send(Self.prompt(request) + hint, to: sessionId, delivery: .steer)
         lastReport = Report(transcript: request, outcome: String(localized: "Handed to the agent"), route: "Agent", milliseconds: Self.milliseconds(released, .now))
         log.info("voice: handed to the agent in \(Self.milliseconds(released, .now)) ms")
-        watch(sessionId, request: request, after: after)
+        watch(sessionId, request: request, after: after, released: released)
     }
 
     @ObservationIgnored private var creatingVoiceSession: Task<LocalSessionID?, Never>?
@@ -846,7 +955,7 @@ final class VoiceControlCenter {
         var lines = ["[Voice command] \(request)"]
         if let app = NSWorkspace.shared.frontmostApplication, app.bundleIdentifier != Bundle.main.bundleIdentifier {
             var front = "The app in front is \(app.localizedName ?? "unknown")"
-            if let window = VoiceActionExecutor.focusedWindow(pid: app.processIdentifier),
+            if ComputerAppPolicy.of(bundleId: app.bundleIdentifier) == .allowed, let window = VoiceActionExecutor.focusedWindow(pid: app.processIdentifier),
                let title = VoiceActionExecutor.string(window, kAXTitleAttribute), !title.isEmpty {
                 front += ", window “\(ComputerAction.preview(title, limit: 80))”"
             }
@@ -856,21 +965,39 @@ final class VoiceControlCenter {
         return lines.joined(separator: "\n")
     }
 
-    private func watch(_ sessionId: LocalSessionID, request: String, after: UInt64 = 0) {
+    private func watch(_ sessionId: LocalSessionID, request: String, after: UInt64 = 0, released: ContinuousClock.Instant) {
         agentWatch?.cancel()
         agentWatch = Task { [weak self] in
+            defer {
+                if let self, !Task.isCancelled, self.liveAgent {
+                    self.liveAgent = false
+                    self.startedDispatch = nil
+                    self.monitor.watchMovement(self.action != nil || self.pending != nil)
+                    self.log.info("voice: estimated speech end to agent watch end \(Self.milliseconds(released, .now)) ms")
+                }
+            }
             var started = false
+            var waiting = false
             let begun = ContinuousClock.now
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
-                guard let self, let store = self.environment?.localAgent else { return }
+                guard !Task.isCancelled, let self, let store = self.environment?.localAgent else { return }
                 let state = store.session(sessionId)?.state
                 if state == .running { started = true }
                 if state == .waiting {
+                    if waiting { continue }
+                    waiting = true
+                    if self.liveAgent { self.monitor.watchMovement(false) }
                     // An approval or a question: that is answered in D1V.
                     self.hud.show(.confirm, transcript: request, message: String(localized: "D1V needs your answer"), hideAfter: .seconds(5))
                     SystemIntegrationCenter.shared.openSession(sessionId)
-                    return
+                    if !self.liveAgent { return }
+                    started = true
+                    continue
+                }
+                if waiting {
+                    waiting = false
+                    if self.liveAgent { self.monitor.watchMovement(true) }
                 }
                 let waited = ContinuousClock.now - begun
                 // A turn that fails at once (no model for the folder) never shows as running.
@@ -907,9 +1034,14 @@ final class VoiceControlCenter {
         }
     }
 
+    func willPerformComputerAction(in session: LocalSessionID) {
+        if liveAgent && session == agentSessionId { firstDispatch() }
+    }
+
     private func stopAgent(announce: Bool) {
-        guard agentIsRunning, let id = agentSessionId else { return }
-        environment?.localAgent.interrupt(id)
+        guard agentIsRunning || liveAgent, let id = agentSessionId else { return }
+        liveAgent = false
+        ComputerUseActivityCenter.shared.stop(id)
         agentWatch?.cancel()
         if announce { hud.show(.failed, transcript: "", message: String(localized: "Stopped"), hideAfter: .milliseconds(1_200)) }
     }

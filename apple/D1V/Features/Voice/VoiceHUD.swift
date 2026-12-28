@@ -77,7 +77,9 @@ final class VoiceHUDController {
             hideTask = Task { [weak self] in
                 try? await Task.sleep(for: hideAfter)
                 guard !Task.isCancelled else { return }
-                self?.hide()
+                if self?.model.mode == .continuous {
+                    self?.show(.listening, transcript: "")
+                } else { self?.hide() }
             }
         }
     }
@@ -283,7 +285,9 @@ struct VoiceHUDView: View {
         case .listening:
             VoiceWave(level: model.level)
         case .working:
-            ProgressView().controlSize(.small).scaleEffect(0.8)
+            if model.mode == .continuous {
+                VoiceWave(level: model.level).foregroundStyle(Color.accentColor)
+            } else { ProgressView().controlSize(.small).scaleEffect(0.8) }
         case .done:
             Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.green)
         case .failed:
