@@ -7,6 +7,7 @@ struct RemoteSessionsView: View {
     let platform: String
 
     @State private var selected: LocalSessionID?
+    @State private var forking = false
     @State private var search = ""
     @State private var creating = false
     @State private var showingUsage = false
@@ -33,7 +34,7 @@ struct RemoteSessionsView: View {
         .navigationTitle(Text(verbatim: session.name))
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: Binding(get: { wide ? nil : selected }, set: { if !wide { selected = $0 } })) { id in
-            RemoteConversationView(session: session, sessionId: id, embedded: false)
+            RemoteConversationView(session: session, sessionId: id, embedded: false, fork: fork)
         }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -74,7 +75,7 @@ struct RemoteSessionsView: View {
     @ViewBuilder
     private var detail: some View {
         if let selected, store.session(selected) != nil {
-            RemoteConversationView(session: session, sessionId: selected, embedded: true)
+            RemoteConversationView(session: session, sessionId: selected, embedded: true, fork: fork)
                 .id(selected)
         } else {
             ContentUnavailableView("Select a Session", systemImage: "bubble.left.and.text.bubble.right")
@@ -147,6 +148,27 @@ struct RemoteSessionsView: View {
         .accessibilityAddTraits(.isHeader)
     }
 
+    private func fork(_ id: LocalSessionID, _ seq: UInt64?) {
+        guard !forking, session.may(.changeSettings, in: id) else { return }
+        forking = true
+        Task {
+            defer { forking = false }
+            do {
+                let result = try await store.forkSession(id, throughSeq: seq, select: false)
+                selected = result.id
+            } catch {
+                store.lastError = String(localized: "Fork failed. Check access and update the cloud computer.") + " " + error.localizedDescription
+            }
+        }
+    }
+
+    private func forkButton(_ info: LocalSessionInfo) -> some View {
+        Button { fork(info.id, nil) } label: {
+            Label("Fork session", systemImage: "arrow.triangle.branch")
+        }
+        .disabled(forking || !session.may(.changeSettings, in: info.id))
+    }
+
     private func row(_ info: LocalSessionInfo, needsAnswer: Bool, pending: Bool) -> some View {
         Button {
             selected = info.id
@@ -158,7 +180,9 @@ struct RemoteSessionsView: View {
         .tint(.primary)
         .listRowBackground(wide && selected == info.id ? Color.accentColor.opacity(0.14) : Color.cardBackground)
         .accessibilityAddTraits(wide && selected == info.id ? .isSelected : [])
+        .contextMenu { forkButton(info) }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            forkButton(info).tint(.blue)
             if session.may(.changeSettings, in: info.id) {
                 Button {
                     if selected == info.id { selected = nil }
