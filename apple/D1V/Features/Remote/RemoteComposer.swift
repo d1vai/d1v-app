@@ -10,6 +10,7 @@ struct RemoteComposer: View {
     /// A message left: bring the end into view.
     let didSend: () -> Void
 
+    let openSide: (String) -> Void
     @FocusState private var focused: Bool
     @State private var catalog: LocalModelsListResult?
     @State private var commands: [LocalCustomCommand] = []
@@ -31,6 +32,7 @@ struct RemoteComposer: View {
     var body: some View {
         let sendReason = session.reason(for: .send, in: sessionId)
         VStack(alignment: .leading, spacing: DS.Spacing.s) {
+            if sendReason == nil { suggestions }
             if let query = RemoteSlash.query(draft.wrappedValue) { commandList(query) }
             VStack(alignment: .leading, spacing: DS.Spacing.s) {
                 TextField(text: draft, prompt: Text("Message"), axis: .vertical) {
@@ -167,8 +169,46 @@ struct RemoteComposer: View {
         }
     }
 
+    private func token(_ item: LocalSessionInfo) -> String {
+        "@「\(item.title) · \(item.id.suffix(8))」"
+    }
+
+    @ViewBuilder private var suggestions: some View {
+        let value = draft.wrappedValue
+        if let at = value.lastIndex(of: "@"),
+           value[..<at].last.map({ !$0.isASCII || $0.isWhitespace || $0.isPunctuation }) ?? true {
+            let query = String(value[value.index(after: at)...])
+            if !query.contains(where: \.isWhitespace), !query.contains("「") {
+                let recent = store.sessions.filter { $0.id != sessionId && !$0.isSide && (query.isEmpty || $0.title.localizedCaseInsensitiveContains(query)) }
+                    .sorted { $0.updatedAt > $1.updatedAt }.prefix(6)
+                if !recent.isEmpty {
+                    RemoteCappedScroll(maxHeight: 190) {
+                        VStack(spacing: 0) {
+                            ForEach(Array(recent)) { item in
+                                Button {
+                                    draft.wrappedValue = String(value[..<at]) + token(item) + " "
+                                    focused = true
+                                } label: {
+                                    HStack {
+                                        Image(systemName: "bubble.left")
+                                        Text(verbatim: item.title).lineLimit(1)
+                                        Spacer()
+                                        Text(verbatim: String(item.id.suffix(8))).font(.caption2).foregroundStyle(.secondary)
+                                    }.padding(.horizontal).frame(minHeight: 44).contentShape(Rectangle())
+                                }.buttonStyle(.plain)
+                            }
+                        }
+                    }.background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+                }
+            }
+        }
+    }
+
     private func commandList(_ query: String) -> some View {
-        let found = RemoteSlash.matches(commands, query: query)
+        let defaults = [LocalCustomCommand(name: "goal", description: String(localized: "Describe a goal for this chat")),
+                        LocalCustomCommand(name: "btw", description: String(localized: "Ask in a side chat"))]
+        let all = defaults.filter { d in !commands.contains { $0.name == d.name } } + commands
+        let found = RemoteSlash.matches(all, query: query == "bwt" ? "btw" : query)
         return Group {
             if !found.isEmpty {
                 let rows = VStack(alignment: .leading, spacing: 0) {
@@ -211,9 +251,17 @@ struct RemoteComposer: View {
                 var message = text
                 if let call = RemoteSlash.call(text, commands: commands) {
                     message = try await store.expandCommand(cwd: cwd, name: call.name, arguments: call.arguments)
+                } else if text.hasPrefix("/btw ") || text.hasPrefix("/bwt ") {
+                    let side = try await store.askSide(String(text.dropFirst(5)), in: sessionId)
+                    openSide(side.id)
+                    return
+                } else if text.hasPrefix("/goal ") {
+                    message = String(localized: "Goal") + " — " + text.dropFirst(6)
                 }
+                let mentions = store.sessions.filter { $0.id != sessionId && text.contains(token($0)) }
+                    .map { LocalMention.session(sessionId: $0.id, title: $0.title) }
                 didSend()
-                try await store.sendMessage(message, to: sessionId)
+                try await store.sendMessage(message, mentions: mentions, to: sessionId)
             }
             if let failure { store.lastError = failure }
         }

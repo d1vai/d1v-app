@@ -23,6 +23,13 @@ import kotlinx.coroutines.launch
 /** One session: the transcript, what it is asking, and the composer. */
 @Composable internal fun Conversation(c: RemoteController, embedded: Boolean, anchor: ScrollAnchor?, onAnchor: (ScrollAnchor) -> Unit) {
     val session = c.session
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(c.forked, c.selected) {
+        if (c.forked != null && c.forked == c.selected) {
+            android.widget.Toast.makeText(context, R.string.remote_opened_fork, android.widget.Toast.LENGTH_SHORT).show()
+            c.forked = null
+        }
+    }
     var diff by remember { mutableStateOf<FileDiff?>(null) }
     var menu by remember { mutableStateOf(false) }
     var archiving by remember { mutableStateOf(false) }

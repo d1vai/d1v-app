@@ -42,16 +42,27 @@ import kotlinx.coroutines.delay
             is Segment.Edits -> EditsCard(segment.rows, waiting, openDiff)
             is Segment.Single -> Column {
                 val row = segment.row
-                TranscriptRow(row, isLast, send, openDiff)
-                if (row.kind == Kind.USER || row.kind == Kind.ASSISTANT) {
+                val message = row.kind == Kind.USER || row.kind == Kind.ASSISTANT
+                var visible by remember(row.seq) { mutableStateOf(false) }
+                Box(if (message) Modifier.clickable { visible = !visible } else Modifier) {
+                    TranscriptRow(row, isLast, send, openDiff)
+                }
+                if (message && visible) {
+                    var copied by remember { mutableStateOf(false) }
+                    LaunchedEffect(copied) { if (copied) { delay(1500); copied = false } }
                     val context = androidx.compose.ui.platform.LocalContext.current
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (row.kind == Kind.USER) Arrangement.End else Arrangement.Start) {
-                        IconAction(Icons.Outlined.ContentCopy, stringResource(android.R.string.copy)) {
+                        if (copied) Text(stringResource(R.string.ui_copied), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelSmall)
+                        IconButton(onClick = {
                             context.getSystemService(android.content.ClipboardManager::class.java)
                                 ?.setPrimaryClip(android.content.ClipData.newPlainText(null, row.text))
+                            copied = true
+                        }) {
+                            Icon(if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy, stringResource(android.R.string.copy), Modifier.size(16.dp))
                         }
-                        IconAction(Icons.Outlined.CallSplit, stringResource(R.string.remote_fork_here),
-                            enabled = fork != null && row.seq > 0) { fork?.invoke() }
+                        IconButton(onClick = { fork?.invoke() }, enabled = fork != null && row.seq > 0) {
+                            Icon(Icons.Outlined.CallSplit, stringResource(R.string.remote_fork_here), Modifier.size(16.dp))
+                        }
                     }
                 }
             }
