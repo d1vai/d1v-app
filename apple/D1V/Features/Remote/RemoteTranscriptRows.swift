@@ -7,6 +7,8 @@ struct RemoteTranscriptRow: View {
     let session: RemoteComputerSession
     let sessionId: LocalSessionID
     let item: LocalTranscriptItem
+    let fork: (LocalSessionID, UInt64?) -> Void
+    let forkEnd: UInt64?
     let isLast: Bool
     let openDiff: (RemoteDiff) -> Void
 
@@ -27,6 +29,7 @@ struct RemoteTranscriptRow: View {
                 MarkdownView(text: LocalProposedPlan.plain(text))
                     .textSelection(.enabled)
             }
+            actions(text, trailing: false)
         case let .reasoning(_, text):
             RemoteDisclosure(title: String(localized: "Thought"), symbol: "brain") {
                 Text(verbatim: text).font(.footnote).foregroundStyle(.secondary)
@@ -83,6 +86,7 @@ struct RemoteTranscriptRow: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.leading, 48)
                     .accessibilityLabel(Text("You: \(text)"))
+                actions(text, trailing: true)
             case let .session(id, title):
                 VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                     Label("From \(store.session(id)?.title ?? title ?? String(id.prefix(8)))", systemImage: "arrow.turn.down.right")
@@ -101,6 +105,22 @@ struct RemoteTranscriptRow: View {
                 }
             }
         }
+    }
+
+    private func actions(_ text: String, trailing: Bool) -> some View {
+        HStack(spacing: 4) {
+            Button { UIPasteboard.general.string = text } label: {
+                Image(systemName: "doc.on.doc").frame(width: 44, height: 44)
+            }.accessibilityLabel(Text("Copy"))
+            Button { if let forkEnd { fork(sessionId, forkEnd) } } label: {
+                Image(systemName: "arrow.triangle.branch").frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(Text("Fork from here"))
+            .disabled(!session.may(.changeSettings, in: sessionId) || forkEnd == nil)
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: trailing ? .trailing : .leading)
     }
 
     /// One line; the output or the rest of the text folds out.

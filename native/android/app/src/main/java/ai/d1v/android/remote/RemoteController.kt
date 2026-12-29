@@ -364,8 +364,40 @@ internal class RemoteController(private val backend: RemoteBackend) {
     suspend fun providerUsage(): List<ProviderUsage>? {
         val conn = rpc ?: return null
         if (!validAccount() || !ready) return null
-        val providers = optional { ProviderUsage.read(conn.call("usage.list")) }
+        val providers = optional { ProviderUsage.read(conn.call("usage.list", obj("include_accounts" to true))) }
         return providers.takeIf { rpc === conn && validAccount() && ready }
+    }
+
+    suspend fun switchProvider(id: String, account: String): Boolean {
+        val conn = rpc ?: return false
+        if (!mayCreate || id !in setOf("codex", "claude")) return false
+        val result = optional { conn.call("account.switch", obj("id" to id, "account" to account)) }
+        return result != null && rpc === conn && ready && validAccount()
+    }
+
+    fun fork(item: AgentSession, seq: Long? = null) {
+        val conn = rpc ?: return
+        if (!mayWrite(item) || creating || (seq != null && (seq <= 0 || selected != item.id))) return
+        val e = epoch
+        val previous = selected
+        creating = true
+        createError = null
+        scope.launch {
+            try {
+                val result = conn.call("sessions.fork", obj("session_id" to item.id, "through_seq" to seq))
+                if (!current(e) || rpc !== conn) return@launch
+                val made = requireNotNull(AgentSession.read(result))
+                updateSession(made)
+                if (selected == previous) openSession(made.id)
+            } catch (err: Exception) {
+                if (err !is CancellationException && current(e) && rpc === conn) {
+                    val note = Note(R.string.remote_fork_error)
+                    if (seq != null && selected == item.id) failure = note else createError = note
+                }
+            } finally {
+                if (current(e)) creating = false
+            }
+        }
     }
 
     fun retrySession() { selected?.let(::openSession) }

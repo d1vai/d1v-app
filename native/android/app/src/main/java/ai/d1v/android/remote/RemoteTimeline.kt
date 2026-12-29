@@ -59,7 +59,11 @@ internal data class Timeline(
     val runningSince: Long? = null,
     /** Results whose call is on an older page that is not loaded yet. */
     private val early: Map<String, ToolCall> = emptyMap(),
+    // A cut before turn_finished would drop the answer from the fork.
+    private val turnEnds: List<Long> = emptyList(),
 ) {
+    fun forkEnd(seq: Long): Long? = turnEnds.getOrNull(turnEnds.binarySearch(seq).let { if (it < 0) -it - 1 else it })
+
     /** Loading an older page must never resurrect an approval that has already been resolved. */
     fun prepend(id: String, events: List<JSONObject>): Timeline {
         val history = events.sortedBy { it.optLong("seq") }.fold(Timeline()) { t, ev -> t.append(id, ev) }
@@ -68,7 +72,8 @@ internal data class Timeline(
         early.values.forEach { result -> merged.finish(result) }
         // A task's note and its message can fall on different pages.
         val told = HashSet<String>()
-        return copy(rows = merged.entries.sortedBy { it.key }.filter { it.value.note == null || told.add(it.value.text) }
+        return copy(turnEnds = (history.turnEnds + turnEnds).distinct().sorted().takeLast(MAX_ROWS),
+            rows = merged.entries.sortedBy { it.key }.filter { it.value.note == null || told.add(it.value.text) }
             .takeLast(MAX_ROWS).associate { it.key to it.value })
     }
 
@@ -143,7 +148,8 @@ internal data class Timeline(
         }
         val result = next
         if (result != null) while (result.size > MAX_ROWS) result.remove(result.keys.first())
-        return Timeline(result ?: this.rows, approvals, seq, question, running, early)
+        val ends = if (type == "turn_finished" && agent == "main") (turnEnds + seq).takeLast(MAX_ROWS) else turnEnds
+        return Timeline(result ?: this.rows, approvals, seq, question, running, early, ends)
     }
 
     private fun message(seq: Long, e: JSONObject): Entry? {

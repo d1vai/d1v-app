@@ -258,8 +258,23 @@ enum ProviderLogin: String, Identifiable {
             default: break
             }
         }
-        return setup + script(installing: installing, reinstalling: reinstalling)
+        return setup + (self == .zcode ? "" : Self.ownHomeFolders + "\n") + script(installing: installing, reinstalling: reinstalling)
     }
+
+    /// The command line tools keep their state in these. One made by `sudo` belongs to root, and
+    /// then the tool fails with EACCES however often it is installed. The user types the password
+    /// for the repair in the terminal, or presses Control-C.
+    static let ownHomeFolders = """
+    blocked=()
+    for folder in "$HOME/.local" "$HOME/.local/bin" "$HOME/.local/share" "$HOME/.local/state" "$HOME/.config" "$HOME/.cache"; do
+        if [ -d "$folder" ] && [ ! -w "$folder" ]; then blocked+=("$folder"); fi
+    done
+    if [ ${#blocked[@]} -gt 0 ]; then
+        printf '%s\\n' 'Your account cannot write to these folders, so command line tools cannot start:' "${blocked[@]}"
+        printf '%s\\n' 'Enter your Mac password to make them yours again (Control-C to cancel).'
+        sudo chown -R "$(id -un)" "${blocked[@]}" && sudo chmod -R u+rwX "${blocked[@]}" || exit 1
+    fi
+    """
 
     /// Whether D1V may install it again on its own when it cannot start: npm leaves these behind
     /// as a script without the program it starts.

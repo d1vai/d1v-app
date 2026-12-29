@@ -782,8 +782,8 @@ final class NewSessionEnvironmentChoiceTests: XCTestCase {
         XCTAssertEqual(NewSessionEnvironment.defaultChoice(for: LocalEnvStatus(envFile: true, projectId: "p1", hasPaiKey: true)), .folder)
         XCTAssertEqual(NewSessionEnvironment.defaultChoice(for: LocalEnvStatus(envFile: true, projectId: "p1")), .folder, "bound")
         XCTAssertEqual(NewSessionEnvironment.defaultChoice(for: LocalEnvStatus(envFile: true, hasPaiKey: true)), .folder, "PAI key")
-        XCTAssertEqual(NewSessionEnvironment.defaultChoice(for: LocalEnvStatus(envFile: false)), .createNew, "no .env")
-        XCTAssertEqual(NewSessionEnvironment.defaultChoice(for: LocalEnvStatus(envFile: true, keys: ["PUBLIC_URL"])), .createNew,
+        XCTAssertEqual(NewSessionEnvironment.defaultChoice(for: LocalEnvStatus(envFile: false)), .withoutEnvironment, "no .env")
+        XCTAssertEqual(NewSessionEnvironment.defaultChoice(for: LocalEnvStatus(envFile: true, keys: ["PUBLIC_URL"])), .withoutEnvironment,
                        "a .env that is not a D1V environment")
     }
 
@@ -797,12 +797,13 @@ final class NewSessionEnvironmentChoiceTests: XCTestCase {
         XCTAssertNil(model.isolationWarning)
 
         model.update(env: LocalEnvStatus(envFile: false))
-        XCTAssertEqual(model.environmentChoice, .createNew, "the folder's environment went away")
-        XCTAssertEqual(model.environmentStep, .create)
+        XCTAssertEqual(model.environmentChoice, .withoutEnvironment, "the folder's environment went away")
+        XCTAssertNil(model.environmentStep, "nothing is set up unless asked for")
 
-        model.choose(.withoutEnvironment)
+        model.choose(.createNew)
         model.update(env: LocalEnvStatus(envFile: false))
-        XCTAssertEqual(model.environmentChoice, .withoutEnvironment, "an unchanged .env keeps the user's choice")
+        XCTAssertEqual(model.environmentChoice, .createNew, "an unchanged .env keeps the user's choice")
+        XCTAssertEqual(model.environmentStep, .create)
 
         model.update(env: nil)
         XCTAssertNil(model.environmentChoice, "an older daemon")
@@ -877,13 +878,14 @@ final class NewSessionEnvironmentDemoTests: XCTestCase {
         await model.select(folder: "/Users/avery/code/bloom-shop", store: store)
         XCTAssertEqual(model.environmentChoice, .folder, "bound .env")
         await model.select(folder: "/Users/avery/code/bloom-cli", store: store)
-        XCTAssertEqual(model.environmentChoice, .createNew, "no .env")
+        XCTAssertEqual(model.environmentChoice, .withoutEnvironment, "no .env")
         XCTAssertEqual(model.env?.envFile, false)
         await model.select(folder: "/Users/avery/code/bloom-docs", store: store)
-        XCTAssertEqual(model.environmentChoice, .createNew, ".env without a D1V environment")
+        XCTAssertEqual(model.environmentChoice, .withoutEnvironment, ".env without a D1V environment")
 
-        // The folder's PAI key is missing, but Send creates the environment first.
+        // The folder's PAI key is missing, but Send creates the chosen environment first.
         await model.select(folder: "/Users/avery/code/bloom-cli", store: store)
+        model.choose(.createNew)
         model.text = "Get it running"
         model.pick(LocalModelChoice(provider: nil, model: "kimi-k2.6"))
         XCTAssertEqual(model.draftState(isConnected: true).blocker, .noEnvironment)

@@ -211,4 +211,11 @@
     <string name="remote_usage_signed_in">已登录</string>
     <string name="remote_usage_credits_left">剩余 %1$s / %2$s 积分</string>
     <string name="remote_usage_refresh">刷新额度</string>
+    <string name="remote_fork">派生会话</string>
+    <string name="remote_fork_here">从这里派生</string>
+    <string name="remote_fork_error">派生失败，请检查控制权限并更新云电脑端。</string>
+    <string name="remote_current">当前账号</string>
+    <string name="remote_switch_account">切换账号</string>
+    <string name="remote_switch_error">切换失败，请等待运行中的任务结束后重试。</string>
+    <string name="remote_upgrade_accounts">请更新云电脑端以切换账号。</string>
 </resources>

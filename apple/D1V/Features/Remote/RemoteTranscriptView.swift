@@ -6,6 +6,7 @@ import SwiftUI
 struct RemoteTranscriptView: View {
     let session: RemoteComputerSession
     let sessionId: LocalSessionID
+    let fork: (LocalSessionID, UInt64?) -> Void
     /// Bumped when the user sends: their message brings the end back.
     let sent: Int
     let openDiff: (RemoteDiff) -> Void
@@ -113,7 +114,14 @@ struct RemoteTranscriptView: View {
 
     private func rows(_ segments: ArraySlice<LocalTranscriptSegment>, items: [LocalTranscriptItem],
                       running: LocalTurnID?) -> some View {
-        ForEach(segments) { segment in
+        // A fork cuts the log at a finished turn. Cutting at assistant_text drops that turn.
+        var ends: [UInt64: UInt64] = [:]
+        var end: UInt64?
+        for item in items.reversed() where !item.isFromSubagent {
+            if case .turnFinished = item.kind { end = item.seq }
+            if let end { ends[item.seq] = end }
+        }
+        return ForEach(segments) { segment in
             let first = items[segment.range.lowerBound]
             Group {
                 if segment.isStepGroup {
@@ -125,7 +133,7 @@ struct RemoteTranscriptView: View {
                 } else if segment.kind == .edits {
                     RemoteEditGroupRow(items: items[segment.range], openDiff: openDiff)
                 } else {
-                    RemoteTranscriptRow(session: session, sessionId: sessionId, item: first,
+                    RemoteTranscriptRow(session: session, sessionId: sessionId, item: first, fork: fork, forkEnd: ends[first.seq],
                                         isLast: segment.range.upperBound == items.count, openDiff: openDiff)
                 }
             }

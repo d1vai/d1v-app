@@ -84,6 +84,9 @@ final class RemoteComputersTests: XCTestCase {
         computer.drop(.removed) // 4403
         await remoteEventually("removed") { session.state == .accessRemoved }
         XCTAssertFalse(computers.computers[0].isAllowed)
+        // An answer to "what may I do" that was still on its way changes nothing.
+        session.store.onRemoteAccess?(RemoteSelfInfo(access: .control, name: "Test Mac", platform: "macos"))
+        XCTAssertFalse(computers.computers[0].isAllowed)
         let connects = relay.connectCount
         try await Task.sleep(for: .milliseconds(1200))
         XCTAssertEqual(relay.connectCount, connects, "it stops trying")

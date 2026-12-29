@@ -7,6 +7,7 @@ struct RemoteConversationView: View {
     let sessionId: LocalSessionID
     /// Beside the sessions list: the title is drawn here, not in the navigation bar.
     let embedded: Bool
+    let fork: (LocalSessionID, UInt64?) -> Void
 
     @State private var diff: RemoteDiff?
     @State private var sent = 0
@@ -25,7 +26,7 @@ struct RemoteConversationView: View {
             } else {
                 RemoteConnectionBar(session: session)
             }
-            RemoteTranscriptView(session: session, sessionId: sessionId, sent: sent, openDiff: { diff = $0 }) { text in
+            RemoteTranscriptView(session: session, sessionId: sessionId, fork: fork, sent: sent, openDiff: { diff = $0 }) { text in
                 session.drafts.restore(text, to: sessionId)
             }
             card

@@ -134,8 +134,11 @@ import kotlinx.coroutines.launch
                 }
                 items(rows.asReversed(), key = { it.key }) { segment ->
                     val isLast = segment === rows.last()
+                    val row = (segment as? Segment.Single)?.row
+                    val end = row?.takeIf { it.agent == "main" }?.let { c.timeline.forkEnd(it.seq) }
                     TranscriptSegment(segment, live = isLast && session?.state == "running", isLast = isLast,
                         send = if (c.mayWrite && !c.busy) { text -> c.send(text) } else null,
+                        fork = if (session != null && end != null && c.mayWrite && !c.creating) { { c.fork(session, end) } } else null,
                         waiting = c.timeline.approvals.isNotEmpty(), openDiff = openDiff)
                 }
                 if (c.hasOlder) item("history") {

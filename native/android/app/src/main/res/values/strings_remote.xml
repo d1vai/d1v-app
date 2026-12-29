@@ -211,4 +211,11 @@
     <string name="remote_usage_signed_in">Signed in</string>
     <string name="remote_usage_credits_left">%1$s of %2$s credits left</string>
     <string name="remote_usage_refresh">Refresh usage</string>
+    <string name="remote_fork">Fork session</string>
+    <string name="remote_fork_here">Fork from here</string>
+    <string name="remote_fork_error">Fork failed. Check access and update the cloud computer.</string>
+    <string name="remote_current">Current account</string>
+    <string name="remote_switch_account">Switch account</string>
+    <string name="remote_switch_error">Could not switch. Wait for running tasks to finish and retry.</string>
+    <string name="remote_upgrade_accounts">Update the cloud computer to switch accounts.</string>
 </resources>

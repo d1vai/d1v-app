@@ -34,13 +34,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-@Composable internal fun TranscriptSegment(segment: Segment, live: Boolean, isLast: Boolean, send: ((String) -> Unit)?, waiting: Boolean, openDiff: (FileDiff) -> Unit) {
+@Composable internal fun TranscriptSegment(segment: Segment, live: Boolean, isLast: Boolean, send: ((String) -> Unit)?, waiting: Boolean, fork: (() -> Unit)? = null, openDiff: (FileDiff) -> Unit) {
     val indent = if (segment.rows.first().agent == "main") 0.dp else Space.l
     Box(Modifier.fillMaxWidth().padding(start = indent)) {
         when (segment) {
             is Segment.Steps -> StepsRow(segment.rows, live, openDiff)
             is Segment.Edits -> EditsCard(segment.rows, waiting, openDiff)
-            is Segment.Single -> TranscriptRow(segment.row, isLast, send, openDiff)
+            is Segment.Single -> Column {
+                val row = segment.row
+                TranscriptRow(row, isLast, send, openDiff)
+                if (row.kind == Kind.USER || row.kind == Kind.ASSISTANT) {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (row.kind == Kind.USER) Arrangement.End else Arrangement.Start) {
+                        IconAction(Icons.Outlined.ContentCopy, stringResource(android.R.string.copy)) {
+                            context.getSystemService(android.content.ClipboardManager::class.java)
+                                ?.setPrimaryClip(android.content.ClipData.newPlainText(null, row.text))
+                        }
+                        IconAction(Icons.Outlined.CallSplit, stringResource(R.string.remote_fork_here),
+                            enabled = fork != null && row.seq > 0) { fork?.invoke() }
+                    }
+                }
+            }
         }
     }
 }

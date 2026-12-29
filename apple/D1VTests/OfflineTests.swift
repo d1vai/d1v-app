@@ -242,33 +242,16 @@ final class NewSessionOfflineTests: XCTestCase {
         defaults.removePersistentDomain(forName: "NewSessionOfflineTests")
     }
 
-    func testTheDefaultEnvironmentOffline() {
-        let none = LocalEnvStatus(envFile: false)
-        let own = LocalEnvStatus(envFile: true, projectId: "p1", hasPaiKey: true)
-        XCTAssertEqual(NewSessionEnvironment.defaultChoice(for: none, cloudAvailable: true), .createNew)
-        XCTAssertEqual(NewSessionEnvironment.defaultChoice(for: none, cloudAvailable: false), .withoutEnvironment)
-        XCTAssertEqual(NewSessionEnvironment.defaultChoice(for: own, cloudAvailable: false), .folder)
-    }
-
-    func testGoingOfflineDropsCloudStepsAndComingBackRestoresThem() {
+    func testAChosenNewEnvironmentIsDroppedOfflineAndComesBack() {
         let model = NewSessionModel(defaults: defaults)
         model.update(env: LocalEnvStatus(envFile: false))
-        XCTAssertEqual(model.environmentChoice, .createNew)
-        XCTAssertEqual(model.environmentStep, .create)
+        XCTAssertEqual(model.environmentChoice, .withoutEnvironment)
+        model.choose(.createNew)
 
         model.setCloudAvailable(false)
         XCTAssertEqual(model.environmentChoice, .withoutEnvironment)
         XCTAssertNil(model.environmentStep, "nothing to create or bind while offline")
 
-        model.setCloudAvailable(true)
-        XCTAssertEqual(model.environmentChoice, .createNew)
-    }
-
-    func testAFolderSeenOfflineGetsANewEnvironmentOnceOnline() {
-        let model = NewSessionModel(defaults: defaults)
-        model.setCloudAvailable(false)
-        model.update(env: LocalEnvStatus(envFile: false))
-        XCTAssertEqual(model.environmentChoice, .withoutEnvironment)
         model.setCloudAvailable(true)
         XCTAssertEqual(model.environmentChoice, .createNew)
     }

@@ -169,9 +169,8 @@ public sealed class SessionEnvironmentModel : INotifyPropertyChanged
         }
         else if (Choice is null || (changed && previous is not null))
         {
-            Choice = SessionEnvironmentRules.DefaultChoice(status, CloudAvailable);
-            var online = SessionEnvironmentRules.DefaultChoice(status, true);
-            _choiceBeforeOffline = online != Choice ? online : null;
+            Choice = SessionEnvironmentRules.DefaultChoice(status);
+            _choiceBeforeOffline = null;
         }
         Raise();
     }
@@ -434,7 +433,7 @@ public sealed class SessionEnvironmentModel : INotifyPropertyChanged
         _startAfterMerge = false;
         _createdProjectId = null;
         _choiceBeforeOffline = null;
-        Choice = Status is { } env ? SessionEnvironmentRules.DefaultChoice(env, CloudAvailable) : null;
+        Choice = Status is { } env ? SessionEnvironmentRules.DefaultChoice(env) : null;
         Projects.Reset();
         ClearMessages();
         Raise();
