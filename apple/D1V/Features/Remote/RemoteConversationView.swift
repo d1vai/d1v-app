@@ -9,6 +9,8 @@ struct RemoteConversationView: View {
     let embedded: Bool
     let fork: (LocalSessionID, UInt64?) -> Void
 
+    let openSide: (String) -> Void
+    let forked: Bool
     @State private var diff: RemoteDiff?
     @State private var sent = 0
     @State private var dismissedQuestion: String?
@@ -26,11 +28,12 @@ struct RemoteConversationView: View {
             } else {
                 RemoteConnectionBar(session: session)
             }
+            if forked { Label("Opened fork", systemImage: "checkmark.circle").font(.caption).padding(6) }
             RemoteTranscriptView(session: session, sessionId: sessionId, fork: fork, sent: sent, openDiff: { diff = $0 }) { text in
                 session.drafts.restore(text, to: sessionId)
             }
             card
-            RemoteComposer(session: session, sessionId: sessionId, focusRequest: focusRequest) { sent += 1 }
+            RemoteComposer(session: session, sessionId: sessionId, focusRequest: focusRequest, didSend: { sent += 1 }, openSide: openSide)
         }
         .background {
             GeometryReader { geometry in

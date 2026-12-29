@@ -45,8 +45,29 @@ import androidx.compose.ui.unit.dp
     val dictation = rememberDictation(session.id, { c.draft }, c::setText)
     Readable {
         Column(Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            val before = c.draft.substringBeforeLast('@', "")
+            val query = c.draft.substringAfterLast('@', " ")
+            if (c.mayWrite && query.none(Char::isWhitespace) && '「' !in query &&
+                before.lastOrNull()?.let { it.code < 128 && it.isLetterOrDigit() } != true) {
+                val recent = c.sessions.filter { it.id != session.id && it.title.contains(query, true) }
+                    .sortedByDescending { it.updatedAt }.take(6)
+                if (recent.isNotEmpty()) Card {
+                    Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState())) {
+                        recent.forEach { item ->
+                            Row(Modifier.fillMaxWidth().clickable { c.setText(before + item.mentionToken + " ") }
+                                .padding(horizontal = 14.dp, vertical = 12.dp)) {
+                                Text("@ " + item.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(item.id.takeLast(8), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
             if (c.draft.startsWith("/") && c.draft.none(Char::isWhitespace) && c.mayWrite) {
-                val found = c.commands.filter { it.name.contains(c.draft.drop(1), ignoreCase = true) }
+                val builtins = listOf(SlashCommand("goal", stringResource(R.string.remote_goal_hint)),
+                    SlashCommand("btw", stringResource(R.string.remote_btw_hint)))
+                val name = c.draft.drop(1).let { if (it == "bwt") "btw" else it }
+                val found = (c.commands + builtins).distinctBy { it.name }.filter { it.name.contains(name, true) }
                 if (found.isNotEmpty()) Card {
                     Column(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState())) {
                         found.forEachIndexed { index, command ->

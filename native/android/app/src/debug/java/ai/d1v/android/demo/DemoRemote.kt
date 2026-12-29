@@ -227,6 +227,7 @@ internal class DemoRemote(
                     .put(obj("name" to "release:notes", "description" to "Draft release notes since the last tag")))
                 "commands.expand" -> obj("text" to "Review the uncommitted changes.")
                 "account.switch" -> obj()
+                "sessions.side" -> session("ses_side", "", "Side", "/demo", "idle", "ask", 0, "main")
                 "sessions.fork" -> {
                     forkParams = params
                     session("ses_branch", "🌱", "Fork", "/demo", "idle", "ask", 0, "main")

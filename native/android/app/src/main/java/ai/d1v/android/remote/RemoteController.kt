@@ -375,6 +375,8 @@ internal class RemoteController(private val backend: RemoteBackend) {
         return result != null && rpc === conn && ready && validAccount()
     }
 
+    var forked by mutableStateOf<String?>(null)
+
     fun fork(item: AgentSession, seq: Long? = null) {
         val conn = rpc ?: return
         if (!mayWrite(item) || creating || (seq != null && (seq <= 0 || selected != item.id))) return
@@ -388,7 +390,7 @@ internal class RemoteController(private val backend: RemoteBackend) {
                 if (!current(e) || rpc !== conn) return@launch
                 val made = requireNotNull(AgentSession.read(result))
                 updateSession(made)
-                if (selected == previous) openSession(made.id)
+                if (selected == previous) { forked = made.id; openSession(made.id) }
             } catch (err: Exception) {
                 if (err !is CancellationException && current(e) && rpc === conn) {
                     val note = Note(R.string.remote_fork_error)
@@ -458,7 +460,17 @@ internal class RemoteController(private val backend: RemoteBackend) {
         val id = selected ?: return
         val sent = { if (answer == null && draft.trim() == text) clearSentDraft(id) }
         val call = slashCall(text, commands)
-        if (call == null) { act("sessions.send", obj("text" to text, "delivery" to "queue"), sent); return }
+        val mentions = org.json.JSONArray()
+        sessions.filter { it.id != id && text.contains(it.mentionToken) }.forEach {
+            mentions.put(obj("kind" to "session", "session_id" to it.id, "title" to it.title))
+        }
+        val refs = mentions.takeIf { it.length() > 0 }
+        val side = call == null && (text.startsWith("/btw ") || text.startsWith("/bwt "))
+        if (call == null && !side) {
+            val message = if (text.startsWith("/goal ")) "Goal — " + text.drop(6) else text
+            act("sessions.send", obj("text" to message, "delivery" to "queue", "mentions" to refs), sent)
+            return
+        }
         val conn = rpc ?: return; val g = slot.value; val e = epoch
         val cwd = session?.cwd ?: return; val host = computer?.id ?: return
         if (busy) return
@@ -466,10 +478,22 @@ internal class RemoteController(private val backend: RemoteBackend) {
         scope.launch {
             val here = { current(e) && slot.accept(g) && rpc === conn && selected == id }
             try {
+                if (call == null) {
+                    val result = conn.call("sessions.side", obj("session_id" to id, "text" to text.drop(5)))
+                    val made = AgentSession.read(result) ?: requireNotNull(AgentSession.read(
+                        conn.call("sessions.get", obj("session_id" to result.getString("session_id"))).getJSONObject("session")))
+                    if (here()) {
+                        sent()
+                        updateSession(made)
+                        busy = false
+                        openSession(made.id)
+                    }
+                    return@launch
+                }
                 val expanded = conn.call("commands.expand", obj("cwd" to cwd, "name" to call.first, "arguments" to call.second)).getString("text")
                 if (!here() || !mayWrite) return@launch
                 markDelivery(host, id, true)
-                conn.call("sessions.send", obj("session_id" to id, "text" to expanded, "delivery" to "queue"))
+                conn.call("sessions.send", obj("session_id" to id, "text" to expanded, "delivery" to "queue", "mentions" to refs))
                 if (here()) { markDelivery(host, id, false); sent() }
             } catch (err: Exception) {
                 if (err !is CancellationException && here()) failure = noteOf(err, R.string.remote_e_send)

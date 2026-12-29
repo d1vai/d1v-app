@@ -92,6 +92,8 @@ internal data class ModelCatalog(val providers: List<ModelProvider>, val default
     }
 }
 
+internal val AgentSession.mentionToken get() = "@「$title · ${id.takeLast(8)}」"
+
 internal data class SlashCommand(val name: String, val description: String)
 
 /** A session switch invalidates even requests that return after two quick A → B → A selections. */

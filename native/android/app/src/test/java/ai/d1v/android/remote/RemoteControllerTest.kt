@@ -132,6 +132,22 @@ class RemoteControllerTest {
         assertNull(t.forkEnd(13))
     }
 
+    @Test fun selectedMentionsAndSideQuestionsUseTheirOwnWireFields() = runTest(dispatcher) {
+        val backend = DemoRemote(Grant.CONTROL)
+        val c = opened(backend)
+        c.openSession("ses_docs"); runCurrent()
+        val other = c.sessions.first { it.id != c.selected }
+        c.setText("Read " + other.mentionToken); c.send(); runCurrent()
+        val sent = backend.requests.last().second
+        assertEquals(other.id, sent.getJSONArray("mentions").getJSONObject(0).getString("session_id"))
+        c.setText("/goal finish"); c.send(); runCurrent()
+        assertFalse(backend.requests.last().second.has("mentions"))
+        assertEquals("Goal — finish", backend.requests.last().second.getString("text"))
+        c.setText("/btw why"); c.send(); runCurrent()
+        assertEquals("ses_side", c.selected)
+        c.close()
+    }
+
     @Test fun forkSelectsTheBranchAndOnlySendsACutoffForMessages() = runTest(dispatcher) {
         val backend = DemoRemote(Grant.CONTROL)
         val c = opened(backend)

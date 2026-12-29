@@ -7,6 +7,7 @@ struct RemoteSessionsView: View {
     let platform: String
 
     @State private var selected: LocalSessionID?
+    @State private var forked: String?
     @State private var forking = false
     @State private var search = ""
     @State private var creating = false
@@ -34,7 +35,7 @@ struct RemoteSessionsView: View {
         .navigationTitle(Text(verbatim: session.name))
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: Binding(get: { wide ? nil : selected }, set: { if !wide { selected = $0 } })) { id in
-            RemoteConversationView(session: session, sessionId: id, embedded: false, fork: fork)
+            RemoteConversationView(session: session, sessionId: id, embedded: false, fork: fork, openSide: { selected = $0 }, forked: forked == id)
         }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -75,7 +76,7 @@ struct RemoteSessionsView: View {
     @ViewBuilder
     private var detail: some View {
         if let selected, store.session(selected) != nil {
-            RemoteConversationView(session: session, sessionId: selected, embedded: true, fork: fork)
+            RemoteConversationView(session: session, sessionId: selected, embedded: true, fork: fork, openSide: { self.selected = $0 }, forked: forked == selected)
                 .id(selected)
         } else {
             ContentUnavailableView("Select a Session", systemImage: "bubble.left.and.text.bubble.right")
@@ -155,7 +156,13 @@ struct RemoteSessionsView: View {
             defer { forking = false }
             do {
                 let result = try await store.forkSession(id, throughSeq: seq, select: false)
+                forked = result.id
                 selected = result.id
+                forking = false
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    if forked == result.id { forked = nil }
+                }
             } catch {
                 store.lastError = String(localized: "Fork failed. Check access and update the cloud computer.") + " " + error.localizedDescription
             }

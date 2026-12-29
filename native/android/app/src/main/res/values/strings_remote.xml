@@ -218,4 +218,7 @@
     <string name="remote_switch_account">Switch account</string>
     <string name="remote_switch_error">Could not switch. Wait for running tasks to finish and retry.</string>
     <string name="remote_upgrade_accounts">Update the cloud computer to switch accounts.</string>
+    <string name="remote_opened_fork">Opened fork</string>
+    <string name="remote_goal_hint">Describe a goal for this chat</string>
+    <string name="remote_btw_hint">Ask in a side chat</string>
 </resources>

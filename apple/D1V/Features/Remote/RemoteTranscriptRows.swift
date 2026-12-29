@@ -14,11 +14,16 @@ struct RemoteTranscriptRow: View {
 
     private var store: LocalAgentStore { session.store }
 
+    @State private var visible = false
+    @State private var copied = false
+    private var toggle: some Gesture { TapGesture().onEnded { withAnimation(.easeOut(duration: 0.15)) { visible.toggle() } } }
+
     var body: some View {
         switch item.kind {
         case let .message(source, text):
             message(source, text)
         case let .assistant(_, text):
+            VStack(alignment: .leading) {
             if let proposed = item.proposedPlan {
                 VStack(alignment: .leading, spacing: 12) {
                     if !proposed.before.isEmpty { MarkdownView(text: proposed.before).textSelection(.enabled) }
@@ -29,7 +34,8 @@ struct RemoteTranscriptRow: View {
                 MarkdownView(text: LocalProposedPlan.plain(text))
                     .textSelection(.enabled)
             }
-            actions(text, trailing: false)
+            }.contentShape(Rectangle()).simultaneousGesture(toggle)
+            if visible { actions(text, trailing: false) }
         case let .reasoning(_, text):
             RemoteDisclosure(title: String(localized: "Thought"), symbol: "brain") {
                 Text(verbatim: text).font(.footnote).foregroundStyle(.secondary)
@@ -86,7 +92,8 @@ struct RemoteTranscriptRow: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.leading, 48)
                     .accessibilityLabel(Text("You: \(text)"))
-                actions(text, trailing: true)
+                    .simultaneousGesture(toggle)
+                if visible { actions(text, trailing: true) }
             case let .session(id, title):
                 VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                     Label("From \(store.session(id)?.title ?? title ?? String(id.prefix(8)))", systemImage: "arrow.turn.down.right")
@@ -109,15 +116,22 @@ struct RemoteTranscriptRow: View {
 
     private func actions(_ text: String, trailing: Bool) -> some View {
         HStack(spacing: 4) {
-            Button { UIPasteboard.general.string = text } label: {
-                Image(systemName: "doc.on.doc").frame(width: 44, height: 44)
+            Button { UIPasteboard.general.string = text; copied = true } label: {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc").frame(width: 36, height: 36)
+                    .task(id: copied) {
+                        guard copied else { return }
+                        try? await Task.sleep(for: .seconds(1.5))
+                        copied = false
+                    }
             }.accessibilityLabel(Text("Copy"))
+            if copied { Text("Copied").font(.caption) }
             Button { if let forkEnd { fork(sessionId, forkEnd) } } label: {
-                Image(systemName: "arrow.triangle.branch").frame(width: 44, height: 44)
+                Image(systemName: "arrow.triangle.branch").frame(width: 36, height: 36)
             }
             .accessibilityLabel(Text("Fork from here"))
             .disabled(!session.may(.changeSettings, in: sessionId) || forkEnd == nil)
         }
+        .font(.system(size: 14))
         .buttonStyle(.borderless)
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: trailing ? .trailing : .leading)
@@ -307,7 +321,8 @@ struct RemoteToolDetail: View {
             if let diff = call.diff, !diff.isEmpty {
                 Button("View Changes") { openDiff(RemoteDiff(path: call.path ?? "", diff: diff)) }
                     .font(.footnote.weight(.medium))
-                    .buttonStyle(.borderless)
+                    .font(.system(size: 14))
+        .buttonStyle(.borderless)
             }
         }
     }
