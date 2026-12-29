@@ -116,9 +116,34 @@ class RemoteControllerTest {
         val backend = DemoRemote(Grant.VIEW)
         val c = opened(backend)
         c.openSession("ses_docs"); runCurrent()
-        c.send("hello"); c.interrupt(); c.archive(); runCurrent()
+        c.send("hello"); c.interrupt(); c.archive(); c.fork(c.session!!); runCurrent()
+        assertFalse(c.switchProvider("codex", "work"))
+        assertFalse(backend.calls.any { it == "sessions.fork" || it == "account.switch" })
         assertFalse(backend.calls.any { it in setOf("sessions.send", "sessions.interrupt", "sessions.archive") })
         assertFalse(c.mayCreate)
+        c.close()
+    }
+
+    @Test fun forksIncludeTheAnswerEvenAcrossPages() {
+        fun end(i: Long) = obj("session_id" to "s", "seq" to i, "type" to "turn_finished")
+        val t = Timeline().append("s", end(12)).prepend("s", listOf(end(5)))
+        assertEquals(5L, t.forkEnd(4))
+        assertEquals(12L, t.forkEnd(8))
+        assertNull(t.forkEnd(13))
+    }
+
+    @Test fun forkSelectsTheBranchAndOnlySendsACutoffForMessages() = runTest(dispatcher) {
+        val backend = DemoRemote(Grant.CONTROL)
+        val c = opened(backend)
+        c.openSession("ses_docs"); runCurrent()
+        val source = c.session!!
+        c.fork(source, 2); runCurrent()
+        assertEquals("ses_branch", c.selected)
+        assertEquals(2L, backend.forkParams!!.getLong("through_seq"))
+        c.fork(source); runCurrent()
+        assertFalse(backend.forkParams!!.has("through_seq"))
+        assertTrue(c.switchProvider("claude", "work"))
+        assertFalse(c.switchProvider("other", "work"))
         c.close()
     }
 

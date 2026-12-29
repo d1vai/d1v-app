@@ -106,7 +106,7 @@ internal class Daemon(private val wire: Wire, private val secure: RemoteCrypto.S
                     close(); throw e
                 }
             }
-            return withTimeoutOrNull(30_000) { answer.await() } ?: throw RemoteFailure("timeout")
+            return withTimeoutOrNull(if (method == "usage.list") 60_000L else 30_000L) { answer.await() } ?: throw RemoteFailure("timeout")
         } finally { pending.remove(id) }
     }
 

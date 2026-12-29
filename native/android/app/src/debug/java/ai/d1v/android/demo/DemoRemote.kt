@@ -31,6 +31,7 @@ internal class DemoRemote(
     }
     private var limit = if (showsPaused) HostLimit(3, true) else null
     /** Methods received, for tests. */
+    var forkParams: JSONObject? = null
     val calls = mutableListOf<String>()
     /** What changed a session or was sent to it, with its parameters. */
     val requests = mutableListOf<Pair<String, JSONObject>>()
@@ -225,6 +226,11 @@ internal class DemoRemote(
                     .put(obj("name" to "review", "description" to "Review the uncommitted changes"))
                     .put(obj("name" to "release:notes", "description" to "Draft release notes since the last tag")))
                 "commands.expand" -> obj("text" to "Review the uncommitted changes.")
+                "account.switch" -> obj()
+                "sessions.fork" -> {
+                    forkParams = params
+                    session("ses_branch", "🌱", "Fork", "/demo", "idle", "ask", 0, "main")
+                }
                 "sessions.create" -> session("ses_new", "🚀", "New session", params!!.getString("cwd"), "idle", params.getString("preset"), 0, "main")
                     .also { sessions += it }.let { obj("session" to it) }
                 "sessions.update" -> { params!!.keys().forEach { key -> if (key != "session_id") session?.put(key, params.get(key)) }; session ?: obj() }

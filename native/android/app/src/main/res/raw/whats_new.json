@@ -1,12 +1,12 @@
 {
   "notes": {
     "en": [
-      "Open Model usage on a connected Cloud Computer to see each provider's quota and usage rings.",
-      "See when a limit resets if the provider reports a reset time."
+      "Copy messages or fork a Cloud Computer session from a message or the session list.",
+      "View usage and switch saved Codex and Claude accounts on updated computers."
     ],
     "zh-Hans": [
-      "连接云主机后，打开「模型额度」查看各渠道的用量和双圆环。",
-      "渠道提供重置时间时，可查看每项额度何时重置。"
+      "云电脑消息底部可复制、从这里派生，长按会话可派生完整会话。",
+      "更新云电脑端后，可查看和切换已保存的 Codex 和 Claude 账号及其额度。"
     ]
   }
 }

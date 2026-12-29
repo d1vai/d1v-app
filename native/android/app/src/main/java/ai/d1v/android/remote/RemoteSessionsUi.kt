@@ -121,7 +121,7 @@ import kotlinx.coroutines.delay
                                 sessions.forEachIndexed { index, session ->
                                     if (index > 0) RowDivider(IconRowInset)
                                     SessionRow(session, session.id in pending, folder.isEmpty(), session.id == highlighted, c.ready,
-                                        open = { c.openSession(session.id) }, archive = { archiving = session }.takeIf { c.mayWrite(session) })
+                                        open = { c.openSession(session.id) }, fork = { c.fork(session) }, archive = { archiving = session }.takeIf { c.mayWrite(session) })
                                 }
                             }
                         }
@@ -152,7 +152,7 @@ import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable private fun SessionRow(session: AgentSession, pending: Boolean, showFolder: Boolean, selected: Boolean, enabled: Boolean,
-    open: () -> Unit, archive: (() -> Unit)?) {
+    open: () -> Unit, fork: () -> Unit, archive: (() -> Unit)?) {
     var menu by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val state = if (pending) "waiting" else session.state
@@ -186,6 +186,8 @@ import kotlinx.coroutines.delay
             Chevron()
         }
         DropdownMenu(menu, { menu = false }) {
+            DropdownMenuItem({ Text(stringResource(R.string.remote_fork)) }, { menu = false; fork() },
+                leadingIcon = { Icon(Icons.Outlined.CallSplit, null) })
             DropdownMenuItem({ Text(stringResource(R.string.remote_archive)) }, { menu = false; archive?.invoke() },
                 leadingIcon = { Icon(Icons.Outlined.Archive, null) })
         }

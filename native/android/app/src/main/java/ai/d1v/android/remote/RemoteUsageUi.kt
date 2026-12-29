@@ -25,7 +25,8 @@ import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
 
-internal data class ProviderUsage(val id: String, val name: String, val status: String, val windows: List<Limit>) {
+internal data class ProviderUsage(val id: String, val name: String, val status: String, val windows: List<Limit>,
+    val account: String = "", val current: Boolean = true, val legacy: Boolean = false) {
     data class Limit(val label: String, val group: String?, val used: Double, val resetAt: Long?, val left: Double?, val total: Double?) {
         val fraction: Float? get() = used.takeIf { it in 0.0..100.0 }?.div(100)?.toFloat()
     }
@@ -36,14 +37,21 @@ internal data class ProviderUsage(val id: String, val name: String, val status: 
     companion object {
         fun read(body: JSONObject): List<ProviderUsage> = body.getJSONArray("providers").objects()
             .filter { it.optString("status") != "not_installed" }
-            .map { provider ->
+            .flatMap { provider ->
+                val multiple = provider.optString("id") in setOf("codex", "claude") &&
+                    (provider.optJSONArray("accounts")?.length() ?: 0) > 1
+                val others = if (multiple) provider.optJSONArray("account_usage")?.objects().orEmpty() else emptyList()
+                listOf(parse(provider, multiple, true, multiple && others.isEmpty())) +
+                    others.map { parse(it, true, false, false) }
+            }
+
+        private fun parse(provider: JSONObject, multiple: Boolean, current: Boolean, legacy: Boolean) =
                 ProviderUsage(provider.getString("id"), provider.getString("name"), provider.getString("status"),
                     provider.getJSONArray("windows").objects().map { window ->
                         Limit(window.getString("label"), window.text("group").takeIf(String::isNotEmpty), window.getDouble("used"),
                             window.optLong("reset_at").takeIf { it in 1L until 253_402_300_800L },
                             window.optDouble("left").takeIf(Double::isFinite), window.optDouble("total").takeIf(Double::isFinite))
-                    })
-            }
+                    }, if (multiple) provider.text("account") else "", current, legacy)
     }
 }
 
@@ -51,8 +59,13 @@ internal data class ProviderUsage(val id: String, val name: String, val status: 
     var attempt by remember { mutableIntStateOf(0) }
     var providers by remember(controller.computer?.id) { mutableStateOf<List<ProviderUsage>?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var target by remember(controller.computer?.id) { mutableStateOf<ProviderUsage?>(null) }
+    var failed by remember(controller.computer?.id) { mutableStateOf(false) }
     LaunchedEffect(controller.computer?.id, controller.ready, attempt) {
+        val selected = target
+        target = null
         loading = true
+        failed = selected != null && !controller.switchProvider(selected.id, selected.account)
         providers = controller.providerUsage()
         loading = false
     }
@@ -68,7 +81,10 @@ internal data class ProviderUsage(val id: String, val name: String, val status: 
             ) {
                 if (providers == null) item { Text(stringResource(R.string.remote_usage_unavailable)) }
                 else if (providers?.isEmpty() == true) item { Text(stringResource(R.string.remote_usage_empty)) }
-                items(providers.orEmpty(), key = { it.id }) { provider -> ProviderQuotaRow(provider) }
+                if (failed) item { Text(stringResource(R.string.remote_switch_error), color = MaterialTheme.colorScheme.error) }
+                items(providers.orEmpty(), key = { it.id + "/" + it.account }) { provider ->
+                    ProviderQuotaRow(provider, controller.mayCreate) { target = provider; attempt++ }
+                }
                 item {
                     TextButton({ attempt++ }, enabled = controller.ready) {
                         Text(stringResource(if (providers == null) R.string.ui_retry else R.string.remote_usage_refresh))
@@ -79,7 +95,7 @@ internal data class ProviderUsage(val id: String, val name: String, val status: 
     }
 }
 
-@Composable private fun ProviderQuotaRow(provider: ProviderUsage) {
+@Composable private fun ProviderQuotaRow(provider: ProviderUsage, canSwitch: Boolean, switch: () -> Unit) {
     val tint = when (provider.id) {
         "codex" -> Color(0xFF1AA887)
         "claude" -> Color(0xFFD9734D)
@@ -109,6 +125,12 @@ internal data class ProviderUsage(val id: String, val name: String, val status: 
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 Text(provider.name, style = MaterialTheme.typography.titleSmall)
+                if (provider.account.isNotEmpty()) {
+                    Text(provider.account, style = MaterialTheme.typography.bodyMedium)
+                    if (provider.current) Text(stringResource(R.string.remote_current), color = colors.primary)
+                    else TextButton(onClick = switch, enabled = canSwitch) { Text(stringResource(R.string.remote_switch_account)) }
+                    if (provider.legacy) Text(stringResource(R.string.remote_upgrade_accounts), style = MaterialTheme.typography.bodySmall)
+                }
                 if (provider.windows.isEmpty()) {
                     Text(stringResource(if (provider.status == "signed_in") R.string.remote_usage_signed_in else R.string.remote_usage_empty),
                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)

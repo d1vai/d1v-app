@@ -6,6 +6,17 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ProviderUsageTest {
+    @Test fun separatesTheCurrentAndSavedAccounts() {
+        val rows = ProviderUsage.read(JSONObject("""
+            {"providers":[{"id":"codex","name":"Codex","status":"ok","windows":[],
+              "account":"home","accounts":["home","work"],"account_usage":[
+              {"id":"codex","name":"Codex","account":"work","status":"ok","windows":[{"label":"5h","used":33}]}]}]}
+        """))
+        assertEquals(listOf("home", "work"), rows.map { it.account })
+        assertEquals(listOf(true, false), rows.map { it.current })
+        assertEquals(33.0, rows.last().windows.single().used, 0.0)
+    }
+
     @Test fun keepsQuotaWindowsAndSupportsHostsWithoutResetTimes() {
         val data = JSONObject("""
             {"providers":[
