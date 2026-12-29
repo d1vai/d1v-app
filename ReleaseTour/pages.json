@@ -1,18 +1,18 @@
 [
   {
-    "title": "D1V accounts in Profile",
-    "zhTitle": "在个人资料中管理 D1V 账号",
-    "body": "Click your avatar in the sidebar menu to open Profile, where you can add and switch accounts.",
-    "zhBody": "点击侧栏菜单里的头像即可打开个人资料，在这里添加或切换账号。",
-    "symbol": "person.crop.circle",
-    "glyph": "E77B"
+    "title": "Switch accounts from your phone",
+    "zhTitle": "在手机上切换账号",
+    "body": "With this Mac as a cloud computer, your phone can fork sessions, see each saved Codex and Claude Code account's quota and switch between them.",
+    "zhBody": "这台 Mac 作为云电脑时，手机可以派生会话，查看各个 Codex 和 Claude Code 账号的额度并切换。",
+    "symbol": "iphone",
+    "glyph": "E8EA"
   },
   {
-    "title": "Usage and restart fixes",
-    "zhTitle": "用量与重启修复",
-    "body": "See usage for each saved Codex and Claude Code account and when its quotas reset. Checking ZCode models keeps the desktop app closed.",
-    "zhBody": "分别查看 Codex 和 Claude Code 各账号的用量及重置倒计时。读取 ZCode 模型时不会打开桌面应用。",
-    "symbol": "clock.arrow.circlepath",
-    "glyph": "E823"
+    "title": "Guidance on your screen",
+    "zhTitle": "屏幕上的操作引导",
+    "body": "Ask D1V how to do something in a Mac app and it circles the control to click, with a short caption beside it.",
+    "zhBody": "问 D1V 某个 Mac 应用怎么操作，它会圈出要点击的控件，并在旁边给出简短提示。",
+    "symbol": "viewfinder",
+    "glyph": "E7C9"
   }
 ]
