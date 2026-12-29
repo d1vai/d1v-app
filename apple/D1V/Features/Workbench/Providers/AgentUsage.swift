@@ -28,8 +28,8 @@ struct AgentUsage: Decodable, Identifiable, Sendable {
         }
 
         func quotaTitle(locale: Locale) -> String {
-            if isShort { return String(localized: "5-hour quota", locale: locale) }
-            if isWeek { return String(localized: "Weekly quota", locale: locale) }
+            if isShort { return String(localized: "5h", locale: locale) }
+            if isWeek { return String(localized: "Weekly", locale: locale) }
             return group.map { "\($0) · \(label)" } ?? label
         }
 

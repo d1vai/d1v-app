@@ -28,7 +28,7 @@ final class ComputerUseProvider {
             self.client = nil
             drain?.cancel()
             drain = nil
-            ScreenGuide.shared.clear()
+            ScreenGuide.shared.reset()
             ComputerUseActivityCenter.shared.endAll()
             Task { await client.stop() }
         }
@@ -55,7 +55,7 @@ final class ComputerUseProvider {
                         await ComputerUseProvider.driver.forget(session.id)
                     }
                 case .connection(let state) where !state.isConnected:
-                    ScreenGuide.shared.clear()
+                    ScreenGuide.shared.reset()
                     ComputerUseActivityCenter.shared.endAll()
                 default:
                     break
@@ -151,22 +151,32 @@ final class ComputerUseProvider {
     private static func snapshot(_ call: LocalProviderCall) async throws -> LocalProviderResult {
         let target = try await grantedTarget(call)
         let window = call.arguments["window"]?.stringValue
-        if let caption = call.arguments["guide"]?.stringValue {
-            guard let label = call.arguments["query"]?.stringValue, !VoiceControlFinder.normal(label).isEmpty,
-                  label.count <= 160, !caption.isEmpty, window == nil || window == "0" else {
-                throw ComputerUseError.refused("Use the focused window only, with an exact query and a short guide caption.")
+        if call.arguments["guide"] != nil || call.arguments["guideRect"] != nil {
+            let query = call.arguments["query"]?.stringValue
+            let expected = call.arguments["expect"]?.stringValue
+            let rect = call.arguments["guideRect"].flatMap(VisualGuide.rect)
+            func valid(_ label: String?) -> Bool {
+                guard let label else { return false }
+                return label.count <= 160 && !VoiceControlFinder.normal(label).isEmpty
             }
-            return await ScreenGuide.shared.show(call.sessionId, pid: target.pid, label: label, caption: caption,
-                                                 expected: call.arguments["expect"]?.stringValue)
+            guard let caption = call.arguments["guide"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !caption.isEmpty, call.arguments["window"] == nil || window?.isEmpty == false,
+                  call.arguments["expect"] == nil || valid(expected),
+                  (call.arguments["guideRect"] == nil && valid(query)) || (rect != nil && call.arguments["query"] == nil) else {
+                throw ComputerUseError.refused("Use the focused window with a guide caption and either an exact query or guideRect [x,y,width,height].")
+            }
+            return await ScreenGuide.shared.show(call.sessionId, appTarget: target, label: query ?? "", caption: caption,
+                                                 expected: expected, rect: rect, windowTitle: window == "0" ? nil : window)
         }
-        _ = await begin(call, target, label: String(localized: "Reading the window"), window: window)
+        let includePicture = call.arguments["screenshot"]?.boolValue == true
+        let run = await begin(call, target, label: String(localized: "Reading the window"), window: window, includesPicture: includePicture)
         let result = try await driver.snapshot(target, window: window, query: call.arguments["query"]?.stringValue,
                                                full: call.arguments["full"]?.boolValue == true)
         var output = ComputerUseRules.wrap(app: target.name, text: result.text)
         var image: String?
-        if call.arguments["screenshot"]?.boolValue == true {
+        if includePicture {
             if ComputerUseDriver.hasScreenRecording {
-                let shot = try await driver.capture(target, window: window)
+                let shot = try await picture(call, target, window: window, run: run)
                 image = shot.jpeg.base64EncodedString()
                 output += "\n" + describe(shot.geometry)
             } else {
@@ -184,8 +194,8 @@ final class ComputerUseProvider {
             await reportMissing(.screenRecording, call: call, appName: target.name)
             throw ComputerUseError.refused(ComputerUseDriver.screenRecordingMissing)
         }
-        _ = await begin(call, target, label: String(localized: "Looking at the window"), window: window)
-        let shot = try await driver.capture(target, window: window)
+        let run = await begin(call, target, label: String(localized: "Looking at the window"), window: window, includesPicture: true)
+        let shot = try await picture(call, target, window: window, run: run)
         return LocalProviderResult(ok: true, output: "Screenshot of \(target.name) — “\(shot.info.title)”. " + describe(shot.geometry),
                                    image: shot.jpeg.base64EncodedString(), imageMime: "image/jpeg")
     }
@@ -196,7 +206,7 @@ final class ComputerUseProvider {
 
     private static func act(_ call: LocalProviderCall) async throws -> LocalProviderResult {
         let deadline = ContinuousClock.now + callBudget
-        guard !ScreenGuide.shared.blocked(call.sessionId) else { throw ComputerUseError.refused("Guide only. Use computer_snapshot with guide and query. Do not act.") }
+        guard !ScreenGuide.shared.blocked(call.sessionId) else { throw ComputerUseError.refused("Guide only. Use computer_snapshot with guide and either query or guideRect. Do not act.") }
         let actions = try ComputerAction.parse(call.arguments)
         let window = call.arguments["window"]?.stringValue
         var target: ComputerUseDriver.AppTarget
@@ -301,26 +311,47 @@ final class ComputerUseProvider {
         return target
     }
 
-    private struct RunToken: Sendable { let id: UUID }
+    @MainActor private struct RunToken: Sendable {
+        let id: UUID
+        let isNew: Bool
 
-    /// Records the step for the card and the halo; the first step of a run also takes the one
-    /// picture the card shows.
-    private static func begin(_ call: LocalProviderCall, _ target: ComputerUseDriver.AppTarget, label: String,
-                              window: String?) async -> RunToken {
-        let info = try? await driver.windowInfo(target, window: window)
-        let step = await MainActor.run {
-            ComputerUseActivityCenter.shared.step(session: call.sessionId, appName: target.name, bundleId: target.bundleId,
-                                                  pid: target.pid, label: label, windowID: info?.windowID)
+        var active: Bool { !Task.isCancelled && ComputerUseActivityCenter.shared.active(id) }
+
+        func display(_ jpeg: Data, window: CGWindowID?) {
+            if isNew, let image = NSImage(data: jpeg) {
+                ComputerUseActivityCenter.shared.setFirstShot(image, run: id)
+            }
+            ComputerUseActivityCenter.shared.setWindow(window, run: id)
         }
-        if step.isNew, ComputerUseDriver.hasScreenRecording,
-           let shot = try? await driver.capture(target, window: window, quality: 0.8, maxSide: 960),
-           let image = NSImage(data: shot.jpeg) {
-            await MainActor.run {
-                ComputerUseActivityCenter.shared.setFirstShot(image, run: step.id)
-                ComputerUseActivityCenter.shared.setWindow(shot.info.windowID, run: step.id)
+    }
+
+    /// Only explicit screenshots seed guideRect. Reuse the same image for the card.
+    private static func picture(_ call: LocalProviderCall, _ target: ComputerUseDriver.AppTarget, window: String?,
+                                run: RunToken) async throws -> (jpeg: Data, geometry: ComputerImageGeometry, info: ComputerUseDriver.WindowInfo) {
+        guard run.active else { throw CancellationError() }
+        let shot = try await driver.capture(target, window: window)
+        guard run.active else { throw CancellationError() }
+        run.display(shot.jpeg, window: shot.info.windowID)
+        ScreenGuide.shared.remember(VisualGuide.Picture(shot.jpeg, shot.geometry, shot.info.windowID), for: call.sessionId, pid: target.pid)
+        return shot
+    }
+
+    private static func begin(_ call: LocalProviderCall, _ target: ComputerUseDriver.AppTarget, label: String,
+                              window: String?, includesPicture: Bool = false) async -> RunToken {
+        let info = includesPicture ? nil : try? await driver.windowInfo(target, window: window)
+        let step = ComputerUseActivityCenter.shared.step(session: call.sessionId, appName: target.name, bundleId: target.bundleId,
+                                                         pid: target.pid, label: label, windowID: info?.windowID)
+        let run = RunToken(id: step.id, isNew: step.isNew)
+        if step.isNew, !includesPicture, !Task.isCancelled, ComputerUseDriver.hasScreenRecording {
+            // A decorative thumbnail must not delay the requested read or action.
+            Task(priority: .utility) {
+                guard await grants.allows(call.sessionId, target), run.active, ComputerUseDriver.hasScreenRecording,
+                      let shot = try? await driver.capture(target, window: window, quality: 0.8, maxSide: 960),
+                      run.active else { return }
+                run.display(shot.jpeg, window: nil)
             }
         }
-        return RunToken(id: step.id)
+        return run
     }
 
     private static func reportMissing(_ permission: ComputerUsePermission, call: LocalProviderCall, appName: String) async {
@@ -331,7 +362,7 @@ final class ComputerUseProvider {
 
     private static func describe(_ geometry: ComputerImageGeometry) -> String {
         let size = geometry.imageSize
-        return "The picture is \(Int(size.width))×\(Int(size.height)) pixels; x,y for computer_act are in these pixels from the window's top-left."
+        return "The picture is \(Int(size.width))×\(Int(size.height)) pixels; x,y for guideRect or computer_act are in these pixels from the window's top-left."
     }
 }
 

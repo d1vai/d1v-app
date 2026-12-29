@@ -278,8 +278,8 @@ final class NewSessionOptionsTests: XCTestCase {
         XCTAssertEqual(missing.resetCountdown(now: now, locale: english, compact: true), "Reset time unavailable")
         XCTAssertTrue(weekly.resetCountdown(now: now, locale: english).contains("2 days, 3 hours, 15 minutes"))
         XCTAssertTrue(weekly.resetCountdown(now: now, locale: chinese).contains("2天3小时15分钟"))
-        XCTAssertEqual(missing.resetCountdown(now: now, locale: english), "Weekly quota · Reset time unavailable")
-        XCTAssertEqual(short.resetCountdown(now: now.addingTimeInterval(5040), locale: english), "5-hour quota · Reset due")
+        XCTAssertEqual(missing.resetCountdown(now: now, locale: english), "Weekly · Reset time unavailable")
+        XCTAssertEqual(short.resetCountdown(now: now.addingTimeInterval(5040), locale: english), "5h · Reset due")
     }
 
     func testALittleUsageDoesNotReadAsNone() {

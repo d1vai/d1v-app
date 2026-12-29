@@ -26,7 +26,7 @@ extension ComputerUseRules {
             name: listApps,
             description: """
             Lists the apps running on the user's Mac with their windows, and whether this session may use them. \
-            Use it before the other computer_* tools. When asked to teach, guide or circle a control, use computer_snapshot with guide + query and wait for the human. Never perform the step yourself. Prefer a dedicated tool when there is one: shell commands for files \
+            List first unless guiding a known focused app with an exact label: directly call computer_snapshot(app,query,guide), omitting window. When asked to teach, guide or circle a control, use computer_snapshot with guide + query or guide + guideRect and wait for the human. Never perform the step yourself. Prefer a dedicated tool when there is one: shell commands for files \
             and terminals, chrome_* tools for web pages in Chrome. Computer use is for native apps.
             """,
             parameters: .object(["type": "object", "properties": .object([:])]),
@@ -55,8 +55,10 @@ extension ComputerUseRules {
             screenshot, so start here. `query` keeps only elements whose text matches (and the path to them). By default subsequent reads return changes. Set full=true for a complete outline. Refs stay \
             valid until the next snapshot of the same app. The app keeps running in the background; the user's cursor \
             and focus are not touched. For teaching, show me, or guide-only requests, never act or use other tools to make changes. \
-            Call computer_snapshot with guide (short localized instruction), query (exact visible control label in the focused window), \
-            optionally expect (exact new control label expected after the user acts). This draws a click-through outline and caption for up to 45s. \
+            Call computer_snapshot with guide (short localized instruction), query (exact focused-window label, Accessibility then on-device OCR), \
+            or replace query for an unlabeled icon with guideRect [x,y,width,height] in top-left pixels of a fresh \
+            computer_screenshot or computer_snapshot(screenshot:true) of that window. Never guess coordinates. Use \
+            optional expect (exact new control label expected after the user acts). This draws a click-through outline and caption for up to 45s. \
             Verify each step from a fresh snapshot; stop on cancellation or uncertainty.
             """,
             parameters: .object([
@@ -64,7 +66,9 @@ extension ComputerUseRules {
                 "properties": .object([
                     "app": appArgument,
                     "window": windowArgument,
-                    "guide": .object(["type": "string", "description": "Guide only: one brief caption in the user's language. Requires query."]),
+                    "guide": .object(["type": "string", "description": "Guide only: one brief caption in the user's language. Requires either query or guideRect."]),
+                    "guideRect": .object(["type": "array", "items": .object(["type": "number"]), "minItems": 4, "maxItems": 4,
+                                          "description": "Guide only: [x,y,width,height] from the last screenshot in this session (within 60s)."]),
                     "expect": .object(["type": "string", "description": "Optional new visible control after this step."]),
                     "full": .object(["type": "boolean"]),
                     "query": .object(["type": "string", "description": "Optional: case-insensitive text to look for."]),
@@ -90,7 +94,9 @@ extension ComputerUseRules {
             name: act,
             description: """
             Acts in an app window in the background: one action, or up to 20 in `actions` (run in order, stopping at the \
-            first failure). Actions:
+            first failure). Respect the user's explicit order. When asked to check, validate or preview first, do that before editing, \
+            then inspect the result in the relevant window before dependent actions. Batch only steps whose prerequisites and \
+            outcomes are already known; do not batch across a check, decision or verification. Actions:
             - click / double_click: `ref` from computer_snapshot (preferred), or `x`,`y` in screenshot pixels.
             - type: `text`, into `ref` (at its caret, or at the end of a one-line field) or into the focused element, \
             replacing any selected text. Never into password fields.

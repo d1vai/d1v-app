@@ -6,6 +6,14 @@ import XCTest
 /// The pure rules of computer use: which apps, which actions, keys, coordinates and the outline.
 final class ComputerUseTests: XCTestCase {
     @MainActor
+    func testComputerActionGuidancePreservesUserOrderAcrossChecks() throws {
+        let tool = try XCTUnwrap(ComputerUseRules.descriptors.first { $0.name == ComputerUseRules.act })
+        XCTAssertTrue(tool.description.contains("Respect the user's explicit order"))
+        XCTAssertTrue(tool.description.contains("inspect the result in the relevant window"))
+        XCTAssertTrue(tool.description.contains("do not batch across a check"))
+    }
+
+    @MainActor
     func testGuideOnlyAndCaptionPlacement() {
         let guide = ScreenGuide()
         guide.begin("a", "教我怎么配置签名")
@@ -21,6 +29,17 @@ final class ComputerUseTests: XCTestCase {
             XCTAssertTrue(screen.contains(tip))
             XCTAssertFalse(tip.intersects(box))
         }
+    }
+
+    @MainActor
+    func testGuideRoutesAndBatchPlanning() {
+        let guide = VoiceControlCenter.taskPrompt("教我在 Chrome 网页上找到上传", browser: true)
+        XCTAssertTrue(guide.contains("chrome_guide"))
+        XCTAssertTrue(guide.contains("guideRect"))
+        XCTAssertFalse(guide.contains("chrome_click"))
+        let act = VoiceControlCenter.taskPrompt("在浏览器查找最新资料", browser: true)
+        XCTAssertTrue(act.contains("chrome_batch"))
+        XCTAssertTrue(act.contains("Re-read"))
     }
 
     func testToolsAreNamedRegisteredAndOnlyActingOnesNeedApproval() {

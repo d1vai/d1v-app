@@ -42,13 +42,27 @@ public struct VoiceAppIndex: Sendable {
         String(name.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) })
     }
 
+    // CFStringTransform is comparatively expensive. Spoken phrases are often
+    // looked up repeatedly while recognition updates; bound the shared cache.
+    private final class SoundCache: @unchecked Sendable {
+        let values: NSCache<NSString, NSString> = {
+            let cache = NSCache<NSString, NSString>()
+            cache.countLimit = 256
+            return cache
+        }()
+    }
+    private static let soundCache = SoundCache()
+
     /// Pinyin without tones for Chinese, the same letters for Latin.
     public static func sound(_ name: String) -> String {
         guard name.unicodeScalars.contains(where: { !$0.isASCII }) else { return name }
+        if let cached = soundCache.values.object(forKey: name as NSString) { return cached as String }
         let mutable = NSMutableString(string: name)
         CFStringTransform(mutable, nil, kCFStringTransformToLatin, false)
         CFStringTransform(mutable, nil, kCFStringTransformStripDiacritics, false)
-        return normal(mutable as String)
+        let result = normal(mutable as String)
+        soundCache.values.setObject(result as NSString, forKey: name as NSString)
+        return result
     }
 
     /// Names people say for apps whose own name is different (or in another language).

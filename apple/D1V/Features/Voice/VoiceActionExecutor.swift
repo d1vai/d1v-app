@@ -316,19 +316,9 @@ final class VoiceActionExecutor {
         if press == .cannotComplete { throw Failure.failed(String(localized: "Stopped")) }
         if pointing { throw Failure.notFound(label) }
         if found.isText, AXUIElementSetAttributeValue(found.element, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success { return found.name }
-        // No press action (a web link, a custom view): click its middle, and put the pointer back.
-        guard app.isActive, let frame = found.frame, Self.frame(of: found.element) == frame else { throw Failure.notFound(label) }
-        let point = CGPoint(x: frame.midX, y: frame.midY)
-        let back = CGEvent(source: nil)?.location
-        for type in [CGEventType.leftMouseDown, .leftMouseUp] {
-            CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
-        }
-        scene?.clicked(pid: pid, name: found.name)
-        if let back {
-            try await Task.sleep(for: .milliseconds(60))
-            if CGEvent(source: nil)?.location == point { CGWarpMouseCursorPosition(back) }
-        }
-        return found.name
+        // No reliable AX action. Let the computer-use agent address the target
+        // window in the background instead of moving the user's pointer.
+        throw Failure.notFound(label)
     }
 
     // MARK: Volume
