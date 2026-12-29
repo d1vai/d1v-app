@@ -1,6 +1,86 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Lets the agent see the screen when it controls apps." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让 agent 在控制应用时能看到屏幕。"
+          }
+        }
+      }
+    },
+    "In System Settings, turn on D1V under Screen Recording. If macOS offers to quit and reopen D1V, accept: this guide continues." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在系统设置的“录屏与系统录音”中打开 D1V。如果 macOS 提示退出并重新打开 D1V，请同意：本引导会继续。"
+          }
+        }
+      }
+    },
+    "Finish Setting Up Cloud Computer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成云电脑设置"
+          }
+        }
+      }
+    },
+    "Your phone can now run tasks without macOS stopping them." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在手机发起的任务不会再被 macOS 拦下。"
+          }
+        }
+      }
+    },
+    "Nobody is at this Mac to answer macOS while you work from your phone. Turn these on so tasks are not stopped." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你用手机工作时，这台 Mac 前没有人回应 macOS 的弹窗。请打开这些权限，避免任务被拦下。"
+          }
+        }
+      }
+    },
+    "You can turn these on later in Settings > Cloud Computer." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "之后也可以在“设置 > 云电脑”中打开。"
+          }
+        }
+      }
+    },
+    "System access is incomplete" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系统权限不完整"
+          }
+        }
+      }
+    },
+    "Set Up…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去设置…"
+          }
+        }
+      }
+    },
     "Saved Accounts": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"已保存的账号"}}}},
     "Switch": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"切换"}}}},
     "Opens Profile settings": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"打开个人资料设置"}}}},

@@ -32,11 +32,9 @@ public static class SessionEnvironmentRules
 {
     public static bool HasOwnEnvironment(LocalEnvStatus env) => env.EnvFile && (env.IsBound || env.HasPaiKey);
 
-    /// <summary>A folder with its own environment keeps it; any other is offered a new one, unless the cloud is unavailable.</summary>
-    public static SessionEnvironmentChoice DefaultChoice(LocalEnvStatus env, bool cloudAvailable) =>
-        HasOwnEnvironment(env) ? SessionEnvironmentChoice.Folder
-        : cloudAvailable ? SessionEnvironmentChoice.CreateNew
-        : SessionEnvironmentChoice.WithoutEnvironment;
+    /// <summary>A folder with its own environment keeps it; any other starts with none until the user asks for one.</summary>
+    public static SessionEnvironmentChoice DefaultChoice(LocalEnvStatus env) =>
+        HasOwnEnvironment(env) ? SessionEnvironmentChoice.Folder : SessionEnvironmentChoice.WithoutEnvironment;
 }
 
 /// <summary>

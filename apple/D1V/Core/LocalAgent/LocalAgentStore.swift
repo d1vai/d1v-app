@@ -284,7 +284,9 @@ public final class LocalAgentStore {
                 throw error
             }
         })
-        return LocalAgentStore(client: client, launchPolicy: policy)
+        let store = LocalAgentStore(client: client, launchPolicy: policy)
+        store.isStaleDaemon = { policy.mayLaunch && LocalDaemonStaleness.isStale(pid: $0, lacksFeatures: $1) }
+        return store
     }
     #endif
 
@@ -493,6 +495,9 @@ public final class LocalAgentStore {
             case .sessionChanged(let session):
                 if session.state != .running, session.state != .waiting { stoppingSessions.remove(session.id) }
                 receive(session)
+                #if os(macOS)
+                if staleDaemonWaiting, session.state != .running, session.state != .waiting { Task { await replaceStaleDaemon() } }
+                #endif
             case .taskChanged(let task):
                 board.upsert(task)
             case .inboxChanged(let changed):
@@ -509,7 +514,12 @@ public final class LocalAgentStore {
                 #if os(macOS)
                 // The first list is the baseline that later finished runs are compared with.
                 if state.isConnected { Task { await schedules.refresh() } }
-                if state.isConnected { Task { await remote.refresh() } }
+                if state.isConnected {
+                    Task {
+                        await remote.refresh()
+                        await replaceStaleDaemon()
+                    }
+                }
                 #endif
                 if !state.isConnected { warmPages.removeAll() }
                 #if os(macOS)
@@ -533,6 +543,27 @@ public final class LocalAgentStore {
         refreshDerived()
         for sessionId in gaps where openedSessions.contains(sessionId) { backfill(sessionId) }
     }
+
+    #if os(macOS)
+    /// Says whether the daemon behind a pid should give way to the bundled one (`live` sets it).
+    @ObservationIgnored var isStaleDaemon: ((_ pid: pid_t, _ lacksFeatures: Bool) -> Bool)?
+    @ObservationIgnored var stopDaemon: (pid_t) -> Void = { _ = kill($0, SIGTERM) }
+    /// A stale daemon is left alone while something runs in it.
+    @ObservationIgnored private(set) var staleDaemonWaiting = false
+    /// Once per run of the app, so a mistaken verdict cannot restart the daemon over and over.
+    @ObservationIgnored private var replacedDaemon = false
+
+    /// Ends an outdated daemon once it is idle; reconnecting then starts the bundled one.
+    func replaceStaleDaemon() async {
+        guard !replacedDaemon, let isStaleDaemon, let pid = await client.daemon?.pid,
+              isStaleDaemon(pid_t(pid), !remote.isSupported) else { return }
+        guard let listed = try? await client.listSessions(includeArchived: true) else { return }
+        staleDaemonWaiting = listed.contains { $0.state == .running || $0.state == .waiting }
+        guard !staleDaemonWaiting, !replacedDaemon else { return }
+        replacedDaemon = true
+        stopDaemon(pid_t(pid))
+    }
+    #endif
 
     /// Reads the lists again and the live text of opened sessions (deltas are not replayed).
     func reload() async {

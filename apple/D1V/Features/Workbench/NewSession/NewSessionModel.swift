@@ -14,12 +14,13 @@ enum NewSessionEnvironmentChoice: Equatable {
     /// The folder's own `.env` (bound to a project, or holding a PAI key).
     case folder
     /// A new project environment for the folder, created when the session starts (or from the
-    /// menu). The suggested default for a folder without an environment of its own.
+    /// menu).
     case createNew
     /// An existing cloud project, picked for a folder without an environment and not bound yet:
     /// it is bound when the user keeps it or starts the session.
     case existing(Project)
-    /// No environment: the account's default environment or a provider profile stands in.
+    /// No environment, the default for a folder without one of its own: the account's default
+    /// environment or a provider profile stands in.
     case withoutEnvironment
 }
 
@@ -36,17 +37,10 @@ enum NewSessionEnvironment {
         env.envFile && (env.isBound || env.hasPaiKey)
     }
 
-    /// A folder with its own environment keeps using it; any other folder is offered a new one,
-    /// so projects do not share databases, storage and keys.
+    /// A folder with its own environment keeps using it; any other folder starts with none. A
+    /// new or existing project environment is the user's choice.
     static func defaultChoice(for env: LocalEnvStatus) -> NewSessionEnvironmentChoice {
-        hasOwnEnvironment(env) ? .folder : .createNew
-    }
-
-    /// The default when the cloud may be unavailable: offline (or without an account) a folder
-    /// without an environment starts with none, since a new one cannot be created.
-    static func defaultChoice(for env: LocalEnvStatus, cloudAvailable: Bool) -> NewSessionEnvironmentChoice {
-        let choice = defaultChoice(for: env)
-        return !cloudAvailable && choice == .createNew ? .withoutEnvironment : choice
+        hasOwnEnvironment(env) ? .folder : .withoutEnvironment
     }
 
     /// The projects a folder can be bound to, filtered by `query` (name or summary, every word,
@@ -299,9 +293,8 @@ final class NewSessionModel {
         let changed = previous?.envFile != newEnv.envFile || previous?.projectId != newEnv.projectId
             || previous?.hasPaiKey != newEnv.hasPaiKey
         if environmentChoice == nil || changed {
-            environmentChoice = NewSessionEnvironment.defaultChoice(for: newEnv, cloudAvailable: cloudAvailable)
-            let online = NewSessionEnvironment.defaultChoice(for: newEnv)
-            choiceBeforeOffline = online != environmentChoice ? online : nil
+            environmentChoice = NewSessionEnvironment.defaultChoice(for: newEnv)
+            choiceBeforeOffline = nil
         }
     }
 

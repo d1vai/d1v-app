@@ -184,7 +184,9 @@ public sealed class ProjectEnvironmentTests
     public async Task CreatesAndWritesIntoAFolderWithoutEnvThenStarts()
     {
         using var f = await Fixture.InFolder();
-        Assert.Equal(SessionEnvironmentKind.CreateNew, f.Model.Choice?.Kind);
+        Assert.Equal(SessionEnvironmentKind.None, f.Model.Choice?.Kind);
+        Assert.Equal(SessionStartStep.None, f.Model.StartStep);
+        f.Model.Choose(SessionEnvironmentChoice.CreateNew);
         Assert.Equal(SessionStartStep.Create, f.Model.StartStep);
         Assert.True(f.Model.ShowsCreatesOnStartNote);
 
@@ -367,7 +369,7 @@ public sealed class ProjectEnvironmentTests
 
         Assert.Equal(new EnvironmentOutcome(EnvironmentOutcomeKind.Written, StartSession: false), await work);
         Assert.Equal(Folder, Assert.Single(f.Files.Merges).Folder);
-        Assert.Equal(SessionEnvironmentKind.CreateNew, f.Model.Choice?.Kind);
+        Assert.Equal(SessionEnvironmentKind.None, f.Model.Choice?.Kind);
     }
 
     [Fact]
@@ -425,6 +427,7 @@ public sealed class ProjectEnvironmentTests
         var pai = new LocalModelProvider { Id = null, Name = "D1V PAI", Kind = LocalProviderKind.Pai, Available = false, Protocol = LocalWireProtocol.Chat, Models = [] };
         var state = new NewSessionDraftState { IsConnected = true, Folder = Folder, Text = "hi", Env = f.Model.Status, Provider = pai };
         Assert.NotNull(state.Blocker);
+        f.Model.Choose(SessionEnvironmentChoice.CreateNew);
         Assert.Null(f.Model.ForSend(state).Blocker);
         f.Model.Choose(SessionEnvironmentChoice.WithoutEnvironment);
         Assert.NotNull(f.Model.ForSend(state).Blocker);

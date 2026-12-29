@@ -152,6 +152,8 @@ public final class RemoteComputerSession: Identifiable {
     }
 
     private func apply(_ info: RemoteSelfInfo) {
+        // A reply still on its way when the computer removed this device must not let it in again.
+        guard failure != .removed, failure != .notPaired else { return }
         access = info.access
         if !info.name.isEmpty { name = info.name }
         onAccess?(info.access)

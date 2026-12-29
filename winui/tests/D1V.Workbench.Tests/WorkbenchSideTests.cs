@@ -405,8 +405,10 @@ public sealed class ProvidersAndEntryTests
         Assert.True(model.HasOwnEnvironment);
         Assert.Equal(SessionEnvironmentKind.Folder, model.EnvironmentChoice);
 
-        // bloom-docs has a .env without a D1V key: a new environment by default, none while the cloud is unavailable.
+        // bloom-docs has a .env without a D1V key: none by default; a chosen new one is dropped while the cloud is unavailable.
         await model.SelectFolderAsync(DemoFiles.Docs);
+        Assert.Equal(SessionEnvironmentKind.None, model.EnvironmentChoice);
+        model.ChooseEnvironment(SessionEnvironmentChoice.CreateNew);
         Assert.Equal(SessionEnvironmentKind.CreateNew, model.EnvironmentChoice);
         model.SetCloudAvailable(false);
         Assert.Equal(SessionEnvironmentKind.None, model.EnvironmentChoice);

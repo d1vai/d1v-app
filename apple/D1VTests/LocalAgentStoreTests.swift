@@ -23,6 +23,59 @@ final class LocalAgentStoreTests: XCTestCase {
         XCTAssertNotEqual(store.session(running.id)?.state, .running)
     }
 
+    /// A daemon left from an older copy of the app is ended, but never under a running session.
+    func testAStaleDaemonIsReplacedOnlyWhenIdle() async throws {
+        let (store, _) = makeStore()
+        await eventually { !store.sessions.isEmpty }
+        var stopped: [pid_t] = []
+        store.stopDaemon = { stopped.append($0) }
+        store.isStaleDaemon = { _, _ in true }
+
+        await store.replaceStaleDaemon()
+        XCTAssertTrue(stopped.isEmpty)
+        XCTAssertTrue(store.staleDaemonWaiting)
+
+        for session in store.sessions where session.state == .running || session.state == .waiting {
+            store.interrupt(session.id)
+        }
+        await eventually { !stopped.isEmpty }
+        await store.replaceStaleDaemon()
+        XCTAssertEqual(stopped.count, 1, "once per run")
+    }
+
+    func testOnlyAnOutdatedBundledDaemonIsStale() {
+        // This test process: started after its own executable arrived, and not a D1V helper.
+        XCTAssertFalse(LocalDaemonStaleness.isStale(pid: getpid(), lacksFeatures: false, helper: URL(fileURLWithPath: "/usr/bin/true")))
+        XCTAssertTrue(LocalDaemonStaleness.isStale(pid: getpid(), lacksFeatures: true, helper: URL(fileURLWithPath: "/usr/bin/true")))
+        XCTAssertFalse(LocalDaemonStaleness.isStale(pid: getpid(), lacksFeatures: true, helper: URL(fileURLWithPath: "/nonexistent")))
+    }
+
+    /// A folder `sudo` left to root stops a command line tool whatever is installed.
+    func testSignInFirstRepairsFoldersTheAccountCannotWrite() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let state = home.appendingPathComponent(".local/state")
+        try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: state.path)
+            try? FileManager.default.removeItem(at: home)
+        }
+        func run() throws -> String {
+            let shell = Process(), output = Pipe()
+            shell.executableURL = URL(fileURLWithPath: "/bin/zsh")
+            shell.arguments = ["-fc", "sudo() { echo \"sudo $*\"; }\n" + ProviderLogin.ownHomeFolders]
+            shell.environment = ["HOME": home.path, "PATH": "/usr/bin:/bin"]
+            shell.standardOutput = output
+            try shell.run()
+            shell.waitUntilExit()
+            return String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        }
+        XCTAssertEqual(try run(), "", "nothing to do")
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: state.path)
+        let repaired = try run()
+        XCTAssertTrue(repaired.contains("sudo chown -R \(NSUserName()) \(state.path)\n"), repaired)
+        XCTAssertTrue(ProviderLogin.opencode.command().hasPrefix(ProviderLogin.ownHomeFolders))
+    }
+
     func testHoverPageOpensSynchronouslyWithoutSpeculativeSubscription() async {
         let (store, _) = makeStore()
         await eventually { store.isLoaded("ses_checkout") }

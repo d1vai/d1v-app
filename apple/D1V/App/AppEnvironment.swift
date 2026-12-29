@@ -131,6 +131,7 @@ public final class AppEnvironment {
         #endif
         remote.onRequest = { SystemIntegrationCenter.shared.announce($0) }
         remote.onRequestGone = { SystemIntegrationCenter.shared.withdrawRemoteRequest($0) }
+        remote.onTurnedOn = { BypassSystemAccess.shared.offer(.cloudComputer) }
     }
 
     /// The signed-in user became known or changed: a computer turned on by another account is

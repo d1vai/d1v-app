@@ -215,7 +215,8 @@ public sealed class NewSessionComposerTests
         var (model, composer) = Page(f, new ComposerCenter(), api, files);
         await model.SelectFolderAsync(DemoFiles.Docs);
         composer.TypeText("Explain the layout");
-        Assert.Equal(SessionEnvironmentKind.CreateNew, model.EnvironmentChoice);
+        Assert.Equal(SessionEnvironmentKind.None, model.EnvironmentChoice);
+        model.ChooseEnvironment(SessionEnvironmentChoice.CreateNew);
         Assert.True(model.CanStart, model.Blocker?.Message);
         Assert.Null(await model.StartAsync());
         Assert.Equal(SendStep.NeedsCreate, (await model.SendAsync()).Step);
@@ -279,7 +280,8 @@ public sealed class NewSessionComposerTests
         Assert.False(model.Environment.CanCreateOrChoose);
 
         model.SetAccount(signedIn: true, cloudAvailable: true);
-        Assert.Equal(SessionEnvironmentKind.CreateNew, model.EnvironmentChoice);
+        Assert.Equal(SessionEnvironmentKind.None, model.EnvironmentChoice);
+        Assert.True(model.Environment.CanCreateOrChoose);
         model.SetAccount(signedIn: false, cloudAvailable: false);
         Assert.Equal(SessionEnvironmentKind.None, model.EnvironmentChoice);
         Assert.Equal(SendStep.Started, (await model.SendAsync()).Step);

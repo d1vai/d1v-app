@@ -355,6 +355,8 @@ public final class LocalRemoteControl {
     /// A device started asking, and a request went away.
     @ObservationIgnored var onRequest: (LocalRemoteRequest) -> Void = { _ in }
     @ObservationIgnored var onRequestGone: (String) -> Void = { _ in }
+    /// The user turned it on here.
+    @ObservationIgnored var onTurnedOn: () -> Void = {}
     @ObservationIgnored private var announced: Set<String> = []
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var forgettingOtherAccount = false
@@ -481,6 +483,7 @@ public final class LocalRemoteControl {
                                                      name: await deviceName())
                 apply(try await client.remoteEnable(params))
                 turnedOnCount += 1
+                onTurnedOn()
             } else {
                 apply(try await client.remoteDisable(forget: false))
             }

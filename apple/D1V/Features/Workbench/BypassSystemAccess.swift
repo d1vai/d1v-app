@@ -3,10 +3,12 @@ import AppKit
 import ApplicationServices
 import SwiftUI
 
-/// A macOS privacy permission that Bypass Permissions works best with. Commands the agent
-/// runs are attributed to D1V, so without these macOS stops them with its own prompts.
+/// A macOS privacy permission that unattended work needs: Bypass Permissions and Cloud Computer.
+/// Commands the agent runs are attributed to D1V, so without these macOS stops them with its own
+/// prompts.
 enum BypassSystemPermission: String, CaseIterable, Identifiable {
     case accessibility
+    case screenRecording
     case fullDiskAccess
 
     var id: String { rawValue }
@@ -14,6 +16,7 @@ enum BypassSystemPermission: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .accessibility: return String(localized: "Accessibility")
+        case .screenRecording: return String(localized: "Screen Recording")
         case .fullDiskAccess: return String(localized: "Full Disk Access")
         }
     }
@@ -21,6 +24,7 @@ enum BypassSystemPermission: String, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .accessibility: return String(localized: "Lets commands control apps and windows.")
+        case .screenRecording: return String(localized: "Lets the agent see the screen when it controls apps.")
         case .fullDiskAccess: return String(localized: "Lets commands read and write files anywhere, such as Desktop and Documents.")
         }
     }
@@ -28,6 +32,7 @@ enum BypassSystemPermission: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .accessibility: return "accessibility"
+        case .screenRecording: return "rectangle.dashed.badge.record"
         case .fullDiskAccess: return "internaldrive"
         }
     }
@@ -35,6 +40,7 @@ enum BypassSystemPermission: String, CaseIterable, Identifiable {
     var isGranted: Bool {
         switch self {
         case .accessibility: return AXIsProcessTrusted()
+        case .screenRecording: return CGPreflightScreenCaptureAccess()
         case .fullDiskAccess: return Self.seenFullDiskAccess || Self.hasFullDiskAccess()
         }
     }
@@ -43,6 +49,7 @@ enum BypassSystemPermission: String, CaseIterable, Identifiable {
     var instruction: LocalizedStringKey {
         switch self {
         case .accessibility: "In System Settings, turn on D1V under Accessibility."
+        case .screenRecording: "In System Settings, turn on D1V under Screen Recording. If macOS offers to quit and reopen D1V, accept: this guide continues."
         case .fullDiskAccess: "In System Settings, turn on D1V under Full Disk Access. If macOS offers to quit and reopen D1V, accept: this guide continues."
         }
     }
@@ -54,6 +61,10 @@ enum BypassSystemPermission: String, CaseIterable, Identifiable {
             let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
             if !AXIsProcessTrustedWithOptions(options) {
                 Self.open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+            }
+        case .screenRecording:
+            if !CGRequestScreenCaptureAccess() {
+                Self.open("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
             }
         case .fullDiskAccess:
             // There is no system prompt for it. Probing a protected file lists D1V in the pane.
@@ -83,8 +94,8 @@ enum BypassSystemPermission: String, CaseIterable, Identifiable {
 
     /// The permissions still missing. Asks a command too, as that is what needs them.
     @MainActor
-    static func missing() async -> Set<BypassSystemPermission> {
-        var missing = Set(allCases.filter { !$0.isGranted })
+    static func missing(of purpose: SystemAccessPurpose = .bypass) async -> Set<BypassSystemPermission> {
+        var missing = Set(purpose.permissions.filter { !$0.isGranted })
         if missing.contains(.fullDiskAccess), await Task.detached(operation: commandHasFullDiskAccess).value {
             seenFullDiskAccess = true
             missing.remove(.fullDiskAccess)
@@ -109,6 +120,19 @@ enum BypassSystemPermission: String, CaseIterable, Identifiable {
     }
 }
 
+/// Why the guide is shown, which decides what it asks for and says.
+enum SystemAccessPurpose: String {
+    case bypass
+    case cloudComputer
+
+    var permissions: [BypassSystemPermission] {
+        switch self {
+        case .bypass: [.accessibility, .fullDiskAccess]
+        case .cloudComputer: [.accessibility, .screenRecording, .fullDiskAccess]
+        }
+    }
+}
+
 /// Guides the user through the system permissions whenever Bypass Permissions is chosen or a
 /// message is sent with it while one is missing, until they are on or the user asks to stop.
 @MainActor
@@ -119,6 +143,8 @@ final class BypassSystemAccess: NSObject, NSWindowDelegate {
     private var panel: NSWindow?
     private var checking = false
     private let memory = PermissionPresetMemory()
+    private var purpose = SystemAccessPurpose.bypass
+    private static let purposeKey = "systemAccess.purpose"
 
     private override init() { super.init() }
 
@@ -132,7 +158,10 @@ final class BypassSystemAccess: NSObject, NSWindowDelegate {
             DispatchQueue.main.async { self?.offer() }
         }
         // macOS reopened the app for a permission: go on where the user was, or say it worked.
-        if !isTestHost, memory.systemAccessPending { DispatchQueue.main.async { self.present() } }
+        if !isTestHost, memory.systemAccessPending {
+            let pending = UserDefaults.standard.string(forKey: Self.purposeKey).flatMap(SystemAccessPurpose.init) ?? .bypass
+            DispatchQueue.main.async { self.present(pending) }
+        }
     }
 
     /// Whether the guide should be shown: when something is missing, unless the user asked not
@@ -142,24 +171,34 @@ final class BypassSystemAccess: NSObject, NSWindowDelegate {
     }
 
     /// Shows the guide if a permission is missing. The message being sent does not wait for it.
-    func offer() {
-        guard !isTestHost, !memory.systemAccessMuted, !checking else { return }
-        if let panel { return panel.orderFront(nil) }
+    /// Turning Cloud Computer on always asks: the user just asked for work nobody will watch.
+    func offer(_ purpose: SystemAccessPurpose = .bypass) {
+        let muted = purpose == .bypass && memory.systemAccessMuted
+        guard !isTestHost, !muted, !checking else { return }
+        if let panel, purpose == self.purpose { return panel.orderFront(nil) }
         checking = true
         Task {
-            let missing = await BypassSystemPermission.missing()
+            let missing = await BypassSystemPermission.missing(of: purpose)
             checking = false
-            if panel == nil, Self.shouldOffer(memory: memory, isTestHost: isTestHost, missing: missing) { present() }
+            guard !missing.isEmpty else { return }
+            if panel != nil, purpose != self.purpose {
+                // The narrower guide gives way; its permissions are among Cloud Computer's.
+                guard purpose == .cloudComputer else { return }
+                panel?.close()
+            }
+            if panel == nil { present(purpose) }
         }
     }
 
     /// System Settings is optional here. A separate window keeps the workbench interactive
     /// even when another alert or sheet is already being dismissed.
     @discardableResult
-    func present() -> NSWindow {
+    func present(_ purpose: SystemAccessPurpose = .bypass) -> NSWindow {
         if let panel { return panel }
-        let guide = SystemAccessGuide()
-        guide.canMute = memory.systemAccessOffered
+        self.purpose = purpose
+        if !isTestHost { UserDefaults.standard.set(purpose.rawValue, forKey: Self.purposeKey) }
+        let guide = SystemAccessGuide(purpose: purpose)
+        guide.canMute = purpose == .bypass && memory.systemAccessOffered
         guide.onRequest = { [weak self] in
             guard let self, !isTestHost else { return }
             memory.systemAccessPending = true
@@ -170,7 +209,7 @@ final class BypassSystemAccess: NSObject, NSWindowDelegate {
             NSApp.activate()
             self?.panel?.makeKeyAndOrderFront(nil)
         }
-        if !isTestHost { memory.systemAccessOffered = true }
+        if !isTestHost, purpose == .bypass { memory.systemAccessOffered = true }
         let hosting = NSHostingController(rootView: BypassSystemAccessView(guide: guide) { [weak self] muted in
             if muted { self?.memory.systemAccessMuted = true }
             self?.panel?.close()
@@ -205,19 +244,23 @@ final class SystemAccessGuide {
     /// A step the user picked out of order.
     private var picked: BypassSystemPermission?
     var canMute = false
+    let purpose: SystemAccessPurpose
+    var permissions: [BypassSystemPermission] { purpose.permissions }
     @ObservationIgnored var onRequest: () -> Void = {}
     @ObservationIgnored var onGranted: () -> Void = {}
 
-    init(granted: Set<BypassSystemPermission>? = nil, requested: Set<BypassSystemPermission> = []) {
-        self.granted = granted ?? Set(BypassSystemPermission.allCases.filter(\.isGranted))
+    init(purpose: SystemAccessPurpose = .bypass, granted: Set<BypassSystemPermission>? = nil,
+         requested: Set<BypassSystemPermission> = []) {
+        self.purpose = purpose
+        self.granted = granted ?? Set(purpose.permissions.filter(\.isGranted))
         self.requested = requested
     }
 
-    var isComplete: Bool { granted.count == BypassSystemPermission.allCases.count }
+    var isComplete: Bool { granted.count == permissions.count }
 
     var current: BypassSystemPermission? {
         if let picked, !granted.contains(picked) { return picked }
-        return BypassSystemPermission.allCases.first { !granted.contains($0) }
+        return permissions.first { !granted.contains($0) }
     }
 
     func pick(_ permission: BypassSystemPermission) { picked = permission }
@@ -230,7 +273,7 @@ final class SystemAccessGuide {
 
     /// Takes a new reading. Turning one on brings the guide back to the front with the next step.
     func update(missing: Set<BypassSystemPermission>) {
-        let now = Set(BypassSystemPermission.allCases).subtracting(missing)
+        let now = Set(permissions).subtracting(missing)
         guard now != granted else { return }
         let new = now.subtracting(granted)
         granted = now
@@ -257,7 +300,7 @@ struct BypassSystemAccessView: View {
         VStack(alignment: .leading, spacing: 18) {
             header
             VStack(spacing: 8) {
-                ForEach(Array(BypassSystemPermission.allCases.enumerated()), id: \.element) { index, permission in
+                ForEach(Array(guide.permissions.enumerated()), id: \.element) { index, permission in
                     SystemAccessStep(guide: guide, permission: permission, number: index + 1)
                 }
             }
@@ -270,7 +313,7 @@ struct BypassSystemAccessView: View {
         .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: guide.requested)
         .task {
             while watches, !Task.isCancelled {
-                guide.update(missing: await BypassSystemPermission.missing())
+                guide.update(missing: await BypassSystemPermission.missing(of: guide.purpose))
                 if guide.isComplete { return }
                 try? await Task.sleep(for: .seconds(1))
             }
@@ -286,11 +329,9 @@ struct BypassSystemAccessView: View {
                 .frame(width: 36)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
-                Text(guide.isComplete ? "You're All Set" : "Finish Setting Up Bypass Permissions")
+                Text(title)
                     .font(.title3.weight(.semibold))
-                Text(guide.isComplete
-                     ? "Commands can now run without macOS stopping them."
-                     : "D1V no longer asks before running a command, but macOS still does. Turn on both permissions so commands are not interrupted.")
+                Text(explanation)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -299,14 +340,28 @@ struct BypassSystemAccessView: View {
         }
     }
 
+    private var title: LocalizedStringKey {
+        if guide.isComplete { return "You're All Set" }
+        return guide.purpose == .bypass ? "Finish Setting Up Bypass Permissions" : "Finish Setting Up Cloud Computer"
+    }
+
+    private var explanation: LocalizedStringKey {
+        switch (guide.purpose, guide.isComplete) {
+        case (.bypass, true): "Commands can now run without macOS stopping them."
+        case (.bypass, false): "D1V no longer asks before running a command, but macOS still does. Turn on both permissions so commands are not interrupted."
+        case (.cloudComputer, true): "Your phone can now run tasks without macOS stopping them."
+        case (.cloudComputer, false): "Nobody is at this Mac to answer macOS while you work from your phone. Turn these on so tasks are not stopped."
+        }
+    }
+
     private var progress: some View {
         HStack(spacing: 5) {
-            ForEach(BypassSystemPermission.allCases.indices, id: \.self) { index in
+            ForEach(guide.permissions.indices, id: \.self) { index in
                 Capsule()
                     .fill(index < guide.granted.count ? AnyShapeStyle(.green) : AnyShapeStyle(.quaternary))
                     .frame(width: 44, height: 4)
             }
-            Text("\(guide.granted.count) of \(BypassSystemPermission.allCases.count) on")
+            Text("\(guide.granted.count) of \(guide.permissions.count) on")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .contentTransition(.numericText())
@@ -323,7 +378,8 @@ struct BypassSystemAccessView: View {
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
             } else {
-                Text("You will be reminded when you send a message with Bypass Permissions.")
+                Text(guide.purpose == .bypass ? "You will be reminded when you send a message with Bypass Permissions."
+                     : "You can turn these on later in Settings > Cloud Computer.")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -414,7 +470,7 @@ private struct SystemAccessStep: View {
                 Text("D1V is not in the list? Drag this icon into it.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                if permission == .fullDiskAccess {
+                if permission != .accessibility {
                     HStack(spacing: 4) {
                         Text("It is on, but nothing happens here?")
                         Button("Reopen D1V") { AppLanguage.relaunch() }.buttonStyle(.link)

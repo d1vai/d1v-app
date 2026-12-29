@@ -8,11 +8,13 @@ struct CloudComputerSettingsView: View {
     @Environment(AppRouter.self) private var router
     @State private var granting: LocalRemoteDevice?
     @State private var removing: LocalRemoteDevice?
+    @State private var missingAccess: Set<BypassSystemPermission> = []
 
     var body: some View {
         Form {
             if remote.isPaused { pausedSection }
             switchSection
+            if remote.isOn, !missingAccess.isEmpty { accessSection }
             if !remote.requests.isEmpty { requestsSection }
             devicesSection
             if remote.isOn, let others = remote.status?.signedIn, !others.isEmpty { signedInSection(others) }
@@ -21,10 +23,14 @@ struct CloudComputerSettingsView: View {
         .task {
             await remote.refresh()
             await remote.refreshPlan()
+            missingAccess = await BypassSystemPermission.missing(of: .cloudComputer)
         }
         // Back from buying a plan in the browser.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            Task { await remote.refreshPlan() }
+            Task {
+                await remote.refreshPlan()
+                missingAccess = await BypassSystemPermission.missing(of: .cloudComputer)
+            }
         }
         .alert(Text("Give “\(granting?.name ?? "")” full control?"), isPresented: presenting($granting), presenting: granting) { device in
             Button("Give Full Control", role: .destructive) {
@@ -105,6 +111,21 @@ struct CloudComputerSettingsView: View {
                 Text("This Mac cannot reach the relay service. It keeps trying.")
             } else if remote.state == .rejected {
                 Text("The relay service no longer accepts this Mac. Turn Cloud Computer off and on again.")
+            }
+        }
+    }
+
+    private var accessSection: some View {
+        Section {
+            HStack(spacing: DS.Spacing.s) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("System access is incomplete")
+                    Text(verbatim: missingAccess.map(\.title).sorted().formatted(.list(type: .and)))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Set Up…") { BypassSystemAccess.shared.offer(.cloudComputer) }
             }
         }
     }
