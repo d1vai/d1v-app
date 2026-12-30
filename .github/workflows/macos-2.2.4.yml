@@ -64,9 +64,15 @@ jobs:
           test "${sdk%%.*}" -ge 26
       - name: Install XcodeGen
         timeout-minutes: 5
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-        run: brew install xcodegen
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/xcodegen.zip"
+          curl --fail --silent --show-error --location --retry 2 --max-time 60 \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip -o "$bundle"
+          printf '%s  %s\n' ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53 "$bundle" | LC_ALL=C shasum -a 256 -c
+          unzip -q "$bundle" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" --version
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
       - name: Build, notarize and verify DMG
         env:
           ASC_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
