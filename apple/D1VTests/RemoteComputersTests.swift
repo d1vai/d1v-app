@@ -170,6 +170,18 @@ final class RemoteComputersTests: XCTestCase {
         XCTAssertEqual(computers.computers.map(\.isPaused), [false, false, true, false])
     }
 
+    func testQuickReturnKeepsOriginalSocketAndCancelsSuspension() async throws {
+        let computers = make(grace: .milliseconds(100))
+        let session = try await paired(computers)
+        let socket = try XCTUnwrap(computer.connections.first)
+        computers.enterBackground()
+        computers.enterForeground()
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertTrue(session.isConnected)
+        XCTAssertTrue(computer.connections.first === socket)
+        computers.close()
+    }
+
     func testBackgroundClosesAfterTheGraceAndForegroundReconnects() async throws {
         let computers = make()
         let session = try await paired(computers)

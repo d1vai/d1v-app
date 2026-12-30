@@ -370,6 +370,17 @@ public actor LocalClient {
         try await call(LocalMethod.hello, LocalHelloParams(client: clientName, clientVersion: clientVersion), timeout: helloTimeout)
     }
 
+    /// Let the existing reader restore subscriptions if this exact socket went stale.
+    func probeRemoteConnection() async {
+        guard !Task.isCancelled, case .connected = state, let original = transport else { return }
+        do {
+            _ = try await call("remote.self", Optional<LocalEmpty>.none, as: RemoteSelfInfo.self, timeout: .seconds(3))
+        } catch {
+            guard !Task.isCancelled, transport === original else { return }
+            drop(original)
+        }
+    }
+
     /// What this connection may do; only a remote connection asks.
     public func remoteSelf() async throws -> RemoteSelfInfo {
         try await call("remote.self", Optional<LocalEmpty>.none, as: RemoteSelfInfo.self)

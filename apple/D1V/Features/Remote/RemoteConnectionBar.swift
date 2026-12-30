@@ -7,7 +7,24 @@ struct RemoteConnectionBar: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    @State private var showProgress = false
+
     var body: some View {
+        let working = RemoteConnectionBarModel(session.state)?.isWorking == true
+        bar
+            .frame(height: working && !showProgress ? 0 : nil)
+            .clipped()
+            .accessibilityHidden(working && !showProgress)
+            .allowsHitTesting(!working || showProgress)
+            .task(id: working) {
+                showProgress = false
+                guard working else { return }
+                do { try await Task.sleep(for: .milliseconds(1500)) } catch { return }
+                showProgress = true
+            }
+    }
+
+    @ViewBuilder private var bar: some View {
         if let model = RemoteConnectionBarModel(session.state) {
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: DS.Spacing.s))

@@ -98,7 +98,7 @@ public final class RemoteComputers {
     /// Only the latest list is taken.
     @ObservationIgnored private var listing = 0
 
-    init(backend: any RemoteBackend, backgroundGrace: Duration = .seconds(20)) {
+    init(backend: any RemoteBackend, backgroundGrace: Duration = .seconds(120)) {
         self.backend = backend
         self.backgroundGrace = backgroundGrace
     }
@@ -106,7 +106,7 @@ public final class RemoteComputers {
     /// Over the relay. `account` is the signed-in user's id.
     public convenience init(relay: any RemoteRelaying, account: @escaping @MainActor () -> String?,
                             identities: RemoteIdentityStore = RemoteIdentityStore(), device: RemoteDeviceInfo? = nil,
-                            backgroundGrace: Duration = .seconds(20)) {
+                            backgroundGrace: Duration = .seconds(120)) {
         self.init(backend: LiveRemoteBackend(relay: relay, account: account, identities: identities, device: device ?? .current()),
                   backgroundGrace: backgroundGrace)
     }
@@ -240,19 +240,27 @@ public final class RemoteComputers {
 
     /// Back in the foreground: reconnect.
     public func enterForeground() {
+        let returning = suspension != nil
         suspension?.cancel()
         suspension = nil
-        sessions.values.forEach { $0.resume() }
+        if returning { sessions.values.forEach { $0.resume() } }
         if hasLoaded { Task { await refresh() } }
     }
 
     /// Closes the connections after a short grace, so a quick app switch keeps them.
     public func enterBackground() {
         suspension?.cancel()
+        sessions.values.forEach { $0.background() }
         suspension = Task { [weak self, backgroundGrace] in
             let done = RemoteBackgroundTime.begin()
-            defer { done() }
+            // Release the execution allowance independently of the socket lifetime.
+            let allowance = Task {
+                try? await Task.sleep(for: .seconds(20))
+                done()
+            }
+            defer { allowance.cancel(); done() }
             do { try await Task.sleep(for: backgroundGrace) } catch { return }
+            guard !Task.isCancelled else { return }
             self?.sessions.values.forEach { $0.suspend() }
         }
     }

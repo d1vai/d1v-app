@@ -117,6 +117,14 @@ public final class RemoteComputerSession: Identifiable {
         store.resumeConnection()
     }
 
+    @ObservationIgnored private var probe: Task<Void, Never>?
+    private var inBackground = false
+
+    func background() {
+        inBackground = true
+        probe?.cancel()
+    }
+
     func suspend() {
         guard !isSuspended else { return }
         isSuspended = true
@@ -124,12 +132,19 @@ public final class RemoteComputerSession: Identifiable {
     }
 
     func resume() {
-        guard isSuspended else { return }
+        inBackground = false
+        guard isSuspended else {
+            if isConnected {
+                probe = Task { [client = store.client] in await client.probeRemoteConnection() }
+            }
+            return
+        }
         isSuspended = false
         if failure?.stopsRetrying != true { store.resumeConnection() }
     }
 
     func close() {
+        probe?.cancel()
         store.disconnect()
     }
 
@@ -139,6 +154,8 @@ public final class RemoteComputerSession: Identifiable {
         if error.stopsRetrying {
             store.suspendConnection()
             onEnded?(error)
+        } else if inBackground {
+            suspend()
         }
     }
 
