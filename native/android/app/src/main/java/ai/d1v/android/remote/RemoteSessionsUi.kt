@@ -65,6 +65,11 @@ import kotlinx.coroutines.delay
 @Composable internal fun ConnectionBar(c: RemoteController) {
     val phase = c.phase
     if (phase == Phase.CONNECTED || phase == Phase.IDLE) return
+    if (c.selected != null && phase != Phase.STOPPED) {
+        var visible by remember(c, c.selected) { mutableStateOf(false) }
+        LaunchedEffect(c, c.selected) { kotlinx.coroutines.delay(1_500); visible = true }
+        if (!visible) return
+    }
     val fault = c.fault
     val working = phase == Phase.CONNECTING || phase == Phase.SECURING || phase == Phase.SUSPENDED ||
         (phase == Phase.RECONNECTING && fault != "offline")
