@@ -151,11 +151,76 @@ class RemoteControllerTest {
         c.close()
     }
 
-    private fun TestScope.opened(backend: DemoRemote): RemoteController {
+    private fun TestScope.opened(backend: RemoteBackend): RemoteController {
         val c = RemoteController(backend)
         c.refresh(); runCurrent()
         c.open(c.hosts.first { it.id == "demo-macbook" }); runCurrent()
         return c
+    }
+
+    @Test fun stalledProbeReconnectsOnceAndReplaysFromLastEvent() = runTest(dispatcher) {
+        val demo = DemoRemote()
+        var attempts = 0
+        var checks = 0
+        var cursor = 0L
+        val backend = object : RemoteBackend by demo {
+            override suspend fun connect(host: Computer, events: LinkEvents) {
+                attempts++
+                demo.connect(host, object : LinkEvents by events {
+                    override suspend fun ready(rpc: Rpc) {
+                        events.ready(object : Rpc {
+                            override suspend fun call(method: String, params: org.json.JSONObject?): org.json.JSONObject {
+                                if (method == "remote.self" && ++checks == 2) kotlinx.coroutines.awaitCancellation()
+                                if (method == "events.subscribe" && params?.has("session_id") == true) {
+                                    cursor = params.getLong("after_seq")
+                                    if (attempts == 2) for (offset in listOf(2L, 1L, 2L)) {
+                                        events.notify(this, "event", obj("session_id" to "ses_checkout",
+                                            "seq" to cursor + offset, "type" to "message", "role" to "user", "text" to "new"))
+                                    }
+                                }
+                                return rpc.call(method, params)
+                            }
+                        })
+                    }
+                })
+            }
+        }
+        val c = opened(backend)
+        c.openSession("ses_checkout"); runCurrent()
+        val seen = c.timeline.seen
+        c.suspendScreen(); c.resumeScreen()
+        advanceTimeBy(2_999); assertEquals(1, attempts)
+        advanceTimeBy(2); runCurrent()
+        assertEquals(2, attempts)
+        assertEquals(seen, cursor)
+        assertEquals(seen + 2, c.timeline.seen)
+        assertTrue(c.timeline.rows.keys.containsAll(listOf(seen + 1, seen + 2)))
+        assertTrue(c.loaded)
+        c.close()
+    }
+
+    @Test fun shortSwitchProbesAndLongSwitchReplaysWithoutReloadingHistory() = runTest(dispatcher) {
+        val backend = DemoRemote()
+        val c = opened(backend)
+        c.openSession("ses_checkout"); runCurrent()
+        c.setText("unfinished")
+        val seen = c.timeline.seen
+        assertTrue(seen > 0)
+        val calls = backend.calls.size
+        c.suspendScreen(); advanceTimeBy(60_000)
+        c.resumeScreen(); runCurrent()
+        assertTrue(c.ready)
+        assertEquals(listOf("remote.self"), backend.calls.drop(calls))
+        advanceTimeBy(61_000)
+        assertTrue(c.ready)
+        c.suspendScreen(); advanceTimeBy(120_001)
+        assertEquals(Phase.SUSPENDED, c.phase)
+        c.resumeScreen(); runCurrent()
+        assertTrue(c.loaded)
+        assertEquals("unfinished", c.draft)
+        assertTrue(c.timeline.seen >= seen)
+        assertEquals(1, backend.calls.count { it == "events.list" })
+        c.close()
     }
 
     @Test fun approvalsAreAnsweredOnceAndAlwaysAllowNeedsFullControl() = runTest(dispatcher) {
