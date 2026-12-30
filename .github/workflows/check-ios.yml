@@ -1,0 +1,22 @@
+name: Verify iOS session resume
+on:
+  push:
+    branches: [verify/ios-session-resume]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - working-directory: apple
+        run: |
+          set -eo pipefail
+          which xcodegen || brew install xcodegen
+          xcodegen generate
+          xcodebuild -version
+          xcodebuild build -quiet -project D1V.xcodeproj -scheme D1V -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+          xcodebuild test -quiet -project D1V.xcodeproj -scheme D1V -destination 'platform=macOS' -only-testing:D1VTests/RemoteComputersTests CODE_SIGNING_ALLOWED=NO
