@@ -1,0 +1,70 @@
+name: Build notarized D1V macOS 2.2.4
+on:
+  push:
+    branches: [release/macos-2.2.4-build]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            architecture: arm64
+            asset: AppleSilicon
+          - runner: macos-15-intel
+            architecture: x86_64
+            asset: Intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: d1vai/d1v-cli
+          ref: 46eef09411aba6bad9c5f55253d3df564957d620
+          path: .release-deps/d1v-cli
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Import signing identity and notarization credentials
+        env:
+          CERTIFICATE_BASE64: ${{ secrets.APPLE_SIGNING_CERT_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_SIGNING_CERT_PASSWORD }}
+          NOTARY_KEY_BASE64: ${{ secrets.APPLE_NOTARY_API_KEY_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keychain_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$keychain_password"
+          keychain="$RUNNER_TEMP/d1v-signing.keychain-db"
+          certificate="$RUNNER_TEMP/developer-id.p12"
+          key="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s' "$CERTIFICATE_BASE64" | base64 --decode > "$certificate"
+          printf '%s' "$NOTARY_KEY_BASE64" | base64 --decode > "$key"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$certificate" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          security find-identity -v -p codesigning "$keychain" | grep -qF 'Developer ID Application: HASH CLOUD LIMITED (UYKKNPYQCG)'
+          printf 'ASC_KEY_PATH=%s\n' "$key" >> "$GITHUB_ENV"
+          rm -f "$certificate"
+      - name: Build, notarize and verify DMG
+        env:
+          ASC_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          D1V_CLI_DIR: ${{ github.workspace }}/.release-deps/d1v-cli
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: apple/scripts/build_dmg.sh --arch "$ARCHITECTURE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: D1V-${{ matrix.asset }}
+          path: apple/build/release/D1V-${{ matrix.asset }}.dmg
+          if-no-files-found: error
