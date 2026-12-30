@@ -13,10 +13,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          - runner: macos-26-intel
             architecture: arm64
             asset: AppleSilicon
-          - runner: macos-15-intel
+          - runner: macos-26-intel
             architecture: x86_64
             asset: Intel
     runs-on: ${{ matrix.runner }}
@@ -57,6 +57,11 @@ jobs:
           security find-identity -v -p codesigning "$keychain" | grep -qF 'Developer ID Application: HASH CLOUD LIMITED (UYKKNPYQCG)'
           printf 'ASC_KEY_PATH=%s\n' "$key" >> "$GITHUB_ENV"
           rm -f "$certificate"
+      - name: Verify macOS 26 SDK
+        run: |
+          xcodebuild -version
+          sdk="$(xcrun --sdk macosx --show-sdk-version)"
+          test "${sdk%%.*}" -ge 26
       - name: Install XcodeGen
         timeout-minutes: 5
         env:
