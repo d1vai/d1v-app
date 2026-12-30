@@ -4,13 +4,16 @@ on:
     branches: [release/macos-2.2.4-build]
 permissions:
   contents: read
+concurrency:
+  group: d1v-macos-2.2.4
+  cancel-in-progress: true
 jobs:
   package:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-26
+          - runner: macos-15
             architecture: arm64
             asset: AppleSilicon
           - runner: macos-15-intel
@@ -28,8 +31,6 @@ jobs:
           ref: 46eef09411aba6bad9c5f55253d3df564957d620
           path: .release-deps/d1v-cli
           persist-credentials: false
-      - name: Install XcodeGen
-        run: brew install xcodegen
       - name: Import signing identity and notarization credentials
         env:
           CERTIFICATE_BASE64: ${{ secrets.APPLE_SIGNING_CERT_BASE64 }}
@@ -56,6 +57,11 @@ jobs:
           security find-identity -v -p codesigning "$keychain" | grep -qF 'Developer ID Application: HASH CLOUD LIMITED (UYKKNPYQCG)'
           printf 'ASC_KEY_PATH=%s\n' "$key" >> "$GITHUB_ENV"
           rm -f "$certificate"
+      - name: Install XcodeGen
+        timeout-minutes: 5
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: brew install xcodegen
       - name: Build, notarize and verify DMG
         env:
           ASC_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
