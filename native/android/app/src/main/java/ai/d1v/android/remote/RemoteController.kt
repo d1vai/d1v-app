@@ -52,7 +52,10 @@ private fun noteOf(error: Throwable, @StringRes fallback: Int = R.string.remote_
 }
 
 /** All state transitions and RPCs run on Main; the generation guards also cover delayed login/switch callbacks. */
-internal class RemoteController(private val backend: RemoteBackend) {
+internal class RemoteController(
+    private val backend: RemoteBackend,
+    private val keepPairingAlive: (Boolean) -> Unit = {},
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var accessRevision = 0L
     private var sessionRevision = 0L
@@ -63,6 +66,14 @@ internal class RemoteController(private val backend: RemoteBackend) {
     private var epoch = 0L
     private val slot = Selection()
     private var active = true
+    private var background = false
+    private val waiting get() = pairing is Pairing.Connecting || pairing is Pairing.Code
+
+    private fun setPairingState(next: Pairing?) {
+        val wasWaiting = waiting
+        pairing = next
+        if (waiting != wasWaiting) keepPairingAlive(waiting)
+    }
     private var pendingEvents: MutableMap<Long, JSONObject>? = null
     private val drafts = mutableMapOf<Pair<String, String>, String>()
     private val unconfirmed = linkedSetOf<Pair<String, String>>()
@@ -210,19 +221,27 @@ internal class RemoteController(private val backend: RemoteBackend) {
     fun open(host: Computer) {
         if (!validAccount() || host.paused || !host.online || hosts.none { it == host }) return
         disconnect(clear = true); computer = host
-        pairing = if (host.allowed) null else Pairing.Connecting
+        setPairingState(if (host.allowed) null else Pairing.Connecting)
         connect(host)
     }
     fun retry() {
         val host = computer ?: return refresh()
         disconnect(clear = false)
-        if (pairing != null) pairing = Pairing.Connecting
+        if (pairing != null && pairing !is Pairing.Approved) setPairingState(Pairing.Connecting)
         connect(host)
     }
     /** The sheet's "allowed" state has been seen: go on into the sessions. */
     fun finishPairing() { if (pairing is Pairing.Approved) pairing = null }
-    fun suspendScreen() { active = false; disconnect(clear = false); phase = Phase.SUSPENDED }
+    fun suspendScreen() {
+        background = true
+        // Keep the exact pending socket. A reconnect creates a different approval code.
+        if (waiting || pairing is Pairing.Failed) return
+        active = false
+        disconnect(clear = false)
+        phase = Phase.SUSPENDED
+    }
     fun resumeScreen() {
+        background = false
         if (active) return
         active = true
         if (computer == null) { phase = Phase.IDLE; refresh() } else retry()
@@ -248,7 +267,7 @@ internal class RemoteController(private val backend: RemoteBackend) {
                     fault = reason
                     // An attempt to be let in is not repeated by itself: each one asks the owner again.
                     if (pairing != null && pairing !is Pairing.Approved) {
-                        pairing = Pairing.Failed(reason); phase = Phase.STOPPED; return@launch
+                        setPairingState(Pairing.Failed(reason)); phase = Phase.STOPPED; return@launch
                     }
                     if ((err as? RemoteFailure)?.retryable != true) {
                         if (reason in distrust) { leaveSession(); sessions = emptyList(); sessionsListed = false }
@@ -263,8 +282,8 @@ internal class RemoteController(private val backend: RemoteBackend) {
     }
 
     private fun events(host: Computer, e: Long, connected: () -> Unit) = object : LinkEvents {
-        override fun pairing() { check(current(e)); if (pairing !is Pairing.Code) pairing = Pairing.Connecting }
-        override fun code(code: String) { if (current(e)) pairing = Pairing.Code(code) }
+        override fun pairing() { check(current(e)); if (pairing !is Pairing.Code) setPairingState(Pairing.Connecting) }
+        override fun code(code: String) { if (current(e)) setPairingState(Pairing.Code(code)) }
         override fun securing() { check(current(e)); phase = Phase.SECURING }
         override fun notify(rpc: Rpc, method: String, params: JSONObject) {
             if (current(e) && this@RemoteController.rpc === rpc) notification(method, params)
@@ -277,13 +296,20 @@ internal class RemoteController(private val backend: RemoteBackend) {
             val revision = accessRevision
             val initial = Grant.parse(rpc.call("remote.self").getString("access"))
             if (revision == accessRevision) access(initial)
+            if (background && waiting) {
+                // Trust is now persisted. Wait for the user before fetching sessions.
+                setPairingState(Pairing.Approved(requireNotNull(grant)))
+                suspendScreen()
+                return
+            }
             val items = rpc.call("sessions.list", obj("include_archived" to false)).getJSONArray("sessions")
             check(current(e))
             sessions = items.objects().filter { it.isNull("side_of") }.mapNotNull(AgentSession::read)
             sessionsListed = true
             rpc.call("events.subscribe", obj("after_seq" to 0))
             check(current(e)); fault = null; phase = Phase.CONNECTED; connected()
-            if (pairing != null) pairing = grant?.let { Pairing.Approved(it) }
+            if (pairing != null) setPairingState(grant?.let { Pairing.Approved(it) })
+            if (background) { suspendScreen(); return }
             selected?.let { if (sessions.any { s -> s.id == it }) openSession(it) else leaveSession() }
         }
     }
@@ -292,6 +318,7 @@ internal class RemoteController(private val backend: RemoteBackend) {
         grant = level
         val id = computer?.id ?: return
         backend.remember(id, level)
+        computer = computer?.copy(allowed = true, access = level)
         hosts = hosts.map { if (it.id == id) it.copy(allowed = true, access = level) else it }
     }
 
@@ -643,7 +670,7 @@ internal class RemoteController(private val backend: RemoteBackend) {
         rpc = null; grant = null; busy = false; creating = false; switching = false; loading = false
         loaded = false; pendingEvents = null; replaceLive(); phase = Phase.IDLE; fault = null
         if (clear) {
-            leaveSession(); sessions = emptyList(); sessionsListed = false; computer = null; pairing = null; createError = null
+            leaveSession(); sessions = emptyList(); sessionsListed = false; computer = null; setPairingState(null); createError = null
         }
     }
     fun close() { active = false; disconnect(clear = true); hosts = emptyList(); drafts.clear(); unconfirmed.clear(); scope.cancel() }

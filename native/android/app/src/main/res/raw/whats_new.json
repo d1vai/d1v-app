@@ -1,12 +1,12 @@
 {
   "notes": {
     "en": [
-      "Copy messages or fork a Cloud Computer session from a message or the session list.",
-      "View usage and switch saved Codex and Claude accounts on updated computers."
+      "Switch apps while waiting for Cloud Computer approval without restarting pairing or changing the code.",
+      "If your computer approves while D1V is in the background, return to D1V to continue."
     ],
     "zh-Hans": [
-      "云电脑消息底部可复制、从这里派生，长按会话可派生完整会话。",
-      "更新云电脑端后，可查看和切换已保存的 Codex 和 Claude 账号及其额度。"
+      "等待云电脑批准时，切换到其他应用会保留当前配对请求和验证码。",
+      "电脑在后台等待期间批准后，返回 D1V 即可继续连接。"
     ]
   }
 }

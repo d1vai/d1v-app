@@ -16,6 +16,78 @@ class RemoteControllerTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
+    private fun TestScope.startPairing(backend: RemoteBackend, service: MutableList<Boolean>): RemoteController {
+        val c = RemoteController(backend) { service.add(it) }
+        c.refresh(); runCurrent()
+        c.open(c.hosts.first { !it.allowed && it.online })
+        return c
+    }
+
+    @Test fun leavingBeforeCodeAndReturningKeepsTheSameAttempt() = runTest(dispatcher) {
+        val service = mutableListOf<Boolean>()
+        val c = startPairing(DemoRemote(holdsPairing = true), service)
+        c.suspendScreen()
+        runCurrent()
+        val code = c.pairing as Pairing.Code
+        repeat(3) {
+            advanceTimeBy(60_000)
+            c.resumeScreen()
+            assertSame(code, c.pairing)
+            c.suspendScreen()
+        }
+        assertEquals(listOf(true), service)
+        c.resumeScreen()
+        c.leaveHost(); runCurrent()
+        assertNull(c.pairing)
+        assertEquals(listOf(true, false), service)
+        c.close()
+    }
+
+    @Test fun approvalInBackgroundDoesNotLoadSessionsOrPairAgain() = runTest(dispatcher) {
+        val service = mutableListOf<Boolean>()
+        val backend = DemoRemote()
+        val c = startPairing(backend, service)
+        runCurrent()
+        c.suspendScreen()
+        advanceTimeBy(4_000); runCurrent()
+        assertEquals(Pairing.Approved(Grant.CONTROL), c.pairing)
+        assertEquals(Phase.SUSPENDED, c.phase)
+        assertFalse("sessions.list" in backend.calls)
+        assertEquals(listOf(true, false), service)
+        c.resumeScreen(); runCurrent()
+        assertTrue(c.ready)
+        assertTrue(c.sessionsListed)
+        c.finishPairing()
+        c.suspendScreen()
+        assertEquals(Phase.SUSPENDED, c.phase)
+        assertEquals(listOf(true, false), service)
+        c.close()
+    }
+
+    @Test fun backgroundRefusalAndExpiryNeedExplicitRetry() = runTest(dispatcher) {
+        for (reason in listOf("declined", "expired", "network")) {
+            val service = mutableListOf<Boolean>()
+            val c = startPairing(DemoRemote(refusal = reason), service)
+            c.suspendScreen(); runCurrent()
+            c.resumeScreen(); runCurrent()
+            assertEquals(Pairing.Failed(reason), c.pairing)
+            assertEquals(listOf(true, false), service)
+            c.retry(); runCurrent()
+            assertEquals(listOf(true, false, true, false), service)
+            c.close()
+        }
+    }
+
+    @Test fun closingWhileWaitingEndsBackgroundWork() = runTest(dispatcher) {
+        val service = mutableListOf<Boolean>()
+        val c = startPairing(DemoRemote(holdsPairing = true), service)
+        runCurrent()
+        c.suspendScreen()
+        c.close(); runCurrent()
+        assertNull(c.pairing)
+        assertEquals(listOf(true, false), service)
+    }
+
     /** A backend whose connections all fail with one reason. */
     private class Refusing(private val reason: String) : RemoteBackend {
         var attempts = 0

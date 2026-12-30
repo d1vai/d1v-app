@@ -24,7 +24,12 @@ fun RemoteScreen(client: D1vClient, hideTabs: (Boolean) -> Unit) {
     val id = account ?: return
     val context = LocalContext.current
     val substitute = LocalRemoteBackend.current
-    val c = remember(client, id) { RemoteController(substitute?.invoke(id) ?: RelayBackend(context, client, id)) }
+    val c = remember(client, id) {
+        val app = context.applicationContext
+        RemoteController(substitute?.invoke(id) ?: RelayBackend(context, client, id)) { waiting ->
+            if (substitute == null) PairingService.setWaiting(app, waiting)
+        }
+    }
     // Account-lifetime only. Never store a remote conversation or scroll history on disk.
     val positions = remember(c) { linkedMapOf<Pair<String, String>, ScrollAnchor>() }
     DisposableEffect(c) {
