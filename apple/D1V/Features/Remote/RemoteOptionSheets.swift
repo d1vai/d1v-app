@@ -1,6 +1,43 @@
 #if os(iOS)
 import SwiftUI
 
+struct ModelChannelChip: View {
+    let channel: String?
+    let title: String
+    let selected: Bool
+    let select: () -> Void
+
+    var body: some View {
+        Button(action: select) {
+            HStack(spacing: 6) {
+                channelIcon.frame(width: 16, height: 16).accessibilityHidden(true)
+                Text(verbatim: title).lineLimit(1)
+                if selected && channel != nil {
+                    Image(systemName: "checkmark").font(.caption.bold()).accessibilityHidden(true)
+                }
+            }
+            .font(.subheadline.weight(selected ? .semibold : .medium))
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+            .background(selected ? Color.accentColor.opacity(0.16) : Color.secondary.opacity(0.09), in: Capsule())
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    @ViewBuilder private var channelIcon: some View {
+        if let channel, channel.isEmpty {
+            Image("BrandLogo").resizable().scaledToFit()
+        } else if let channel, channel.hasPrefix("agent:") {
+            AgentIcon(id: String(channel.dropFirst("agent:".count)), fallback: "terminal")
+        } else {
+            Image(systemName: channel == nil ? "square.grid.2x2" : "point.3.connected.trianglepath.dotted")
+        }
+    }
+}
+
 /// The models of the computer, by provider, with search and reasoning effort.
 struct RemoteModelSheet: View {
     let session: RemoteComputerSession
@@ -59,18 +96,7 @@ struct RemoteModelSheet: View {
     }
 
     private func chip(_ key: String?, _ title: String) -> some View {
-        let selected = channel == key
-        return Button { channel = selected ? nil : key } label: {
-            HStack(spacing: 5) {
-                if selected { Image(systemName: "checkmark").imageScale(.small) }
-                Text(verbatim: title).lineLimit(1)
-            }
-            .font(.subheadline.weight(.medium))
-            .padding(.horizontal, 13).padding(.vertical, 8)
-            .foregroundStyle(selected ? Color.accentColor : Color.primary)
-            .background(selected ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.09), in: Capsule())
-            .frame(minHeight: 44)
-        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+        ModelChannelChip(channel: key, title: title, selected: channel == key) { channel = key }
     }
 
     private func list(_ catalog: LocalModelsListResult) -> some View {

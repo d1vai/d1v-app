@@ -201,4 +201,6 @@
     <plurals name="remote_sum_app"><item quantity="other">アプリで %d 回操作</item></plurals>
     <plurals name="remote_sum_tool"><item quantity="other">%d 個のツールを使用</item></plurals>
     <plurals name="remote_failed"><item quantity="other">%d 件失敗</item></plurals>
+    <string name="model_all_channels">すべてのチャンネル</string>
+    <string name="model_recent">最近使用したモデル</string>
 </resources>

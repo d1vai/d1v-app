@@ -72,6 +72,11 @@ internal data class ModelProvider(val id: String, val name: String, val availabl
 internal data class ModelChoice(val provider: String, val model: String, val effort: String? = null)
 internal data class ModelCatalog(val providers: List<ModelProvider>, val default: ModelChoice?) {
     fun info(choice: ModelChoice?) = choice?.let { c -> providers.firstOrNull { it.id == c.provider }?.models?.firstOrNull { it.id == c.model } }
+    fun availableChoice(choice: ModelChoice): ModelChoice? {
+        val provider = providers.firstOrNull { it.id == choice.provider && it.available } ?: return null
+        val info = provider.models.firstOrNull { it.id == choice.model } ?: return null
+        return choice.copy(effort = choice.effort?.takeIf { info.effort && it in RemoteController.EFFORTS })
+    }
     fun filtered(query: String): List<ModelProvider> {
         val terms = query.lowercase().split(Regex("\\s+")).filter(String::isNotEmpty)
         return providers.mapNotNull { p ->

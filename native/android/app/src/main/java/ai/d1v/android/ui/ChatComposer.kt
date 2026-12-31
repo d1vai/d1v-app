@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -68,6 +69,8 @@ import kotlinx.coroutines.launch
     val prefs = remember(context) { ChatPrefs(context) }
     var engine by remember { mutableStateOf(prefs.engine) }
     var remembered by remember { mutableStateOf(prefs.model) }
+    var recent by remember(api) { mutableStateOf(listOfNotNull(prefs.model)) }
+    var changingModel by remember { mutableStateOf(false) }
     val config = rememberLoadable("chat-models") { service.models() }
     val model = config.value?.selected(remembered)
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -163,7 +166,7 @@ import kotlinx.coroutines.launch
                             enabled = !picking && !exhausted && images.size < ChatImage.MAX_COUNT,
                             tint = MaterialTheme.colorScheme.primary) { picker.launch("image/*") }
                         Box(Modifier.weight(1f)) {
-                            ModelChip(engine, model, !exhausted) { choosing = true }
+                            ModelChip(engine, model, !exhausted && !changingModel) { choosing = true }
                         }
                         if (dictation != null) MicButton(dictation, enabled = !exhausted)
                         when {
@@ -184,20 +187,24 @@ import kotlinx.coroutines.launch
         }
     }
 
-    if (choosing) ModelSheet(config, engine, model,
+    if (choosing) ModelSheet(config, engine, model, recent,
         chooseEngine = { engine = it; prefs.engine = it },
         chooseModel = { chosen ->
             choosing = false
             val previous = model?.id
-            if (chosen.id != previous) {
-                remembered = chosen.id; prefs.model = chosen.id; modelError = null
+            if (!changingModel && chosen.id != previous) {
+                changingModel = true
+                modelError = null
                 scope.launch {
-                    try { service.setModel(chosen.id) }
+                    try {
+                        service.setModel(chosen.id)
+                        remembered = chosen.id; prefs.model = chosen.id
+                        recent = (listOfNotNull(chosen.id, previous) + recent).distinct().take(5)
+                    }
                     catch (e: CancellationException) { throw e }
                     catch (e: Exception) {
-                        remembered = previous; prefs.model = previous
                         modelError = (e as? ApiFailure)?.message ?: requestFailed
-                    }
+                    } finally { changingModel = false }
                 }
             }
         }, close = { choosing = false })
@@ -316,7 +323,7 @@ private fun engineIcon(engine: String) = if (engine == "claude") Icons.Outlined.
     }
 }
 
-@Composable private fun ModelSheet(config: Loadable<ModelConfig>, engine: String, selected: ChatModel?,
+@Composable private fun ModelSheet(config: Loadable<ModelConfig>, engine: String, selected: ChatModel?, recent: List<String>,
     chooseEngine: (String) -> Unit, chooseModel: (ChatModel) -> Unit, close: () -> Unit) {
     var query by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { if (config.value?.models.isNullOrEmpty() && !config.loading) config.reload() }
@@ -330,10 +337,27 @@ private fun engineIcon(engine: String) = if (engine == "claude") Icons.Outlined.
             value == null && config.loading -> Progress()
             value == null -> FailedState(config.error, config::reload)
             else -> {
-                val shown = value.models.filter { it.displayName.contains(query.trim(), true) || it.id.contains(query.trim(), true) }
+                var channel by remember(value.models) { mutableStateOf<String?>(null) }
+                val channels = remember(value.models) { value.models.map { it.id.substringBefore('/', "") }.filter { it.isNotBlank() }.distinct() }
+                if (channels.isNotEmpty()) LazyRow(contentPadding = PaddingValues(horizontal = Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                    item { FilterChip(channel == null, { channel = null }, { Text(stringResource(R.string.model_all_channels)) }) }
+                    itemsIndexed(channels) { _, name ->
+                        FilterChip(channel == name, { channel = if (channel == name) null else name }, { Text(name) })
+                    }
+                }
+                val shown = remember(value.models, channel, query) {
+                    value.models.filter { (channel == null || it.id.substringBefore('/', "") == channel) &&
+                        (it.displayName.contains(query.trim(), true) || it.id.contains(query.trim(), true)) }
+                }
+                val previous = remember(value.models, recent) { recent.mapNotNull { id -> value.models.find { it.id == id } } }
                 if (shown.isEmpty()) Text(stringResource(R.string.chat_no_models), Modifier.fillMaxWidth().padding(Space.xl),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 else LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(Space.l)) {
+                    if (channel == null && query.isBlank() && previous.isNotEmpty()) {
+                        item { SectionLabel(stringResource(R.string.model_recent)) }
+                        itemsIndexed(previous) { _, m -> ModelRow(m, m.id == selected?.id) { chooseModel(m) } }
+                        item { SectionLabel(stringResource(R.string.model_all_channels)) }
+                    }
                     itemsIndexed(shown, key = { _, m -> m.id }) { index, m ->
                         val top = if (index == 0) 16.dp else 0.dp
                         val bottom = if (index == shown.lastIndex) 16.dp else 0.dp

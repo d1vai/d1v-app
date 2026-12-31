@@ -284,7 +284,7 @@ internal val IconRowInset = 52.dp
 @Composable private fun ButtonLabel(text: String, busy: Boolean, icon: ImageVector?, size: Dp = 18.dp) {
     if (busy) { CircularProgressIndicator(Modifier.size(size), color = LocalContentColor.current, strokeWidth = 2.dp); Spacer(Modifier.width(Space.s)) }
     else if (icon != null) { Icon(icon, null, Modifier.size(size)); Spacer(Modifier.width(Space.s)) }
-    Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
 }
 
 /** A filled text field with its name above it. `error` replaces the hint below. */
@@ -309,17 +309,18 @@ internal val IconRowInset = 52.dp
 
 @Composable internal fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, onSearch: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     BasicTextField(value, onChange, modifier.fillMaxWidth().semantics { contentDescription = placeholder }, singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); onSearch() }),
         decorationBox = { inner ->
-            Row(Modifier.background(c.surfaceContainer, CircleShape).height(44.dp).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.background(c.surfaceContainer, CircleShape).heightIn(min = 48.dp).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Search, null, Modifier.size(20.dp), tint = c.onSurfaceVariant)
                 Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     inner()
                 }
-                if (value.isNotEmpty()) IconButton({ onChange("") }, Modifier.size(44.dp)) {
+                if (value.isNotEmpty()) IconButton({ onChange("") }, Modifier.size(48.dp)) {
                     Icon(Icons.Rounded.Cancel, stringResource(R.string.ui_clear), Modifier.size(18.dp), tint = c.onSurfaceVariant)
                 }
             }
@@ -386,8 +387,11 @@ internal val IconRowInset = 52.dp
 /** Nothing here yet: an icon, a title, one sentence and, when there is one, the action that fixes it. */
 @Composable internal fun EmptyState(icon: ImageVector, title: String, message: String? = null, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth().padding(horizontal = Space.xxl, vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s)) {
-        Icon(icon, null, Modifier.size(44.dp), tint = c.outline)
+    Column(modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        Box(Modifier.size(64.dp).background(c.primaryContainer.copy(alpha = 0.55f), RoundedCornerShape(22.dp)),
+            contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(30.dp), tint = c.primary)
+        }
         Text(title, Modifier.padding(top = Space.s).semantics { heading() }, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         if (message != null) Text(message, Modifier.widthIn(max = 360.dp), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
         if (action != null) PrimaryButton(action, Modifier.padding(top = Space.m), onClick = onAction)
@@ -423,7 +427,7 @@ internal fun finiteRatio(used: Long?, limit: Long?): Float? =
     ModalBottomSheet({ if (dismissible) close() }, sheetState = state, containerColor = MaterialTheme.colorScheme.background,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
         Column(Modifier.fillMaxWidth().imePadding()) {
-            if (title != null) Text(title, Modifier.padding(horizontal = Space.xl).padding(bottom = Space.m).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            if (title != null) Text(title, Modifier.fillMaxWidth().padding(horizontal = Space.xl).padding(bottom = Space.m).semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             content()
         }
     }
