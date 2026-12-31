@@ -43,7 +43,7 @@ import kotlinx.coroutines.launch
         val title = listOfNotNull(session?.emoji?.ifBlank { null }, session?.title?.ifBlank { null } ?: stringResource(R.string.remote_untitled)).joinToString(" ")
         TopBar(title, if (embedded) null else c::leaveSession, if (embedded) session?.folderName else c.computer?.name) {
             if (c.connectingInToolbar || (c.ready && !c.loaded && !c.loadFailed)) {
-                RemoteToolbarLoading(c.connectingInToolbar)
+                RemoteToolbarLoading(c.phase)
             } else Box {
                 IconAction(Icons.Rounded.MoreHoriz, stringResource(R.string.remote_more), enabled = c.mayWrite && !c.busy) { menu = true }
                 DropdownMenu(menu, { menu = false }) {

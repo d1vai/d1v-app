@@ -39,10 +39,10 @@ struct RemoteSessionsView: View {
         }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                if let message = session.toolbarConnectionMessage {
-                    RemoteToolbarLoading(message: message)
+                if let status = session.toolbarStatus {
+                    RemoteToolbarLoading(status: status)
                 } else if session.isConnected && !store.hasListed && store.lastError == nil {
-                    RemoteToolbarLoading(message: String(localized: "Loading…"))
+                    RemoteToolbarLoading(status: .loading)
                 } else {
                     Button { showingUsage = true } label: { Image(systemName: "chart.donut") }
                         .disabled(!session.isConnected)
@@ -143,7 +143,7 @@ struct RemoteSessionsView: View {
             }
             .multilineTextAlignment(.center)
             .padding()
-        } else if session.isConnected || session.toolbarConnectionMessage != nil {
+        } else if session.isConnected || session.toolbarStatus != nil {
             Color.clear
         } else {
             ContentUnavailableView {

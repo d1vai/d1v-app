@@ -19,7 +19,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.PI
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -97,23 +104,50 @@ internal val RemoteController.connectingInToolbar: Boolean
     get() = phase == Phase.CONNECTING || phase == Phase.SECURING ||
         (phase == Phase.RECONNECTING && fault != "offline")
 
-@Composable internal fun RemoteToolbarLoading(connecting: Boolean) {
+@Composable internal fun RemoteToolbarLoading(phase: Phase) {
+    val reconnecting = phase == Phase.RECONNECTING
+    val loading = phase == Phase.CONNECTED
     val colors = MaterialTheme.colorScheme
-    val label = stringResource(if (connecting) R.string.remote_connecting else R.string.ui_loading)
+    val tint = if (reconnecting) Tone.Warning.colors().content else colors.primary
+    val label = stringResource(when {
+        reconnecting -> R.string.remote_reconnecting
+        loading -> R.string.ui_loading
+        else -> R.string.remote_connecting
+    })
+    val cycle = rememberInfiniteTransition(label = "Session status")
+    val progress = cycle.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing)),
+        label = "Signal",
+    )
     Row(
-        Modifier.padding(end = Space.m).background(colors.primaryContainer, androidx.compose.foundation.shape.CircleShape)
-            .padding(horizontal = Space.s, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        Modifier.padding(end = Space.m).widthIn(max = 156.dp)
+            .background(tint.copy(alpha = 0.09f), androidx.compose.foundation.shape.CircleShape)
+            .padding(horizontal = 9.dp, vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.s),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.size(18.dp),
-            )
-            CircularProgressIndicator(Modifier.size(28.dp).clearAndSetSemantics {}, strokeWidth = 1.5.dp,
-                color = colors.onPrimaryContainer, trackColor = colors.onPrimaryContainer.copy(alpha = 0.12f))
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher_foreground), null,
+            Modifier.size(19.dp).graphicsLayer { scaleX = 2f; scaleY = 2f },
+        )
+        Canvas(Modifier.size(22.dp, 18.dp)) {
+            val time = progress.value
+            repeat(5) { index ->
+                val delay = when {
+                    reconnecting -> abs(index - 2) * 0.17
+                    loading -> index * 0.14
+                    else -> (2 - abs(index - 2)) * 0.17
+                }
+                val wave = (0.5 + 0.5 * cos(2 * PI * (time - delay))).toFloat()
+                val strength = wave * wave
+                val half = (1.2f + strength * if (loading) 5f else 2.6f).dp.toPx()
+                val x = size.width * (index + 0.5f) / 5
+                drawLine(tint.copy(alpha = 0.32f + 0.68f * strength),
+                    Offset(x, center.y - half), Offset(x, center.y + half), 2.4.dp.toPx(), StrokeCap.Round)
+            }
         }
-        Text(label, color = colors.onPrimaryContainer, style = MaterialTheme.typography.labelMedium,
+        Text(label, color = tint, style = MaterialTheme.typography.labelMedium,
             maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
@@ -129,7 +163,7 @@ internal val RemoteController.connectingInToolbar: Boolean
     val loading = c.connectingInToolbar || (c.ready && !c.sessionsListed)
     Column(Modifier.fillMaxSize()) {
         TopBar(c.computer?.name.orEmpty(), c::leaveHost) {
-            if (loading) RemoteToolbarLoading(c.connectingInToolbar) else {
+            if (loading) RemoteToolbarLoading(c.phase) else {
                 IconAction(Icons.Outlined.DonutLarge, stringResource(R.string.remote_usage), enabled = c.ready, onClick = usage)
                 IconAction(Icons.Outlined.Info, stringResource(R.string.remote_access), enabled = c.grant != null, onClick = info)
                 IconAction(Icons.Rounded.Add, stringResource(R.string.remote_new_session), enabled = c.mayCreate, onClick = create)

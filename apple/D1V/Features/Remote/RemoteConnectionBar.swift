@@ -40,35 +40,78 @@ struct RemoteConnectionBar: View {
         }
     }
 }
+
+enum RemoteToolbarStatus {
+    case connecting(String)
+    case reconnecting(String)
+    case loading
+
+    var label: String {
+        switch self {
+        case let .connecting(message), let .reconnecting(message): return message
+        case .loading: return String(localized: "Loading…")
+        }
+    }
+
+    var tint: Color {
+        if case .reconnecting = self { return .orange }
+        return .accentColor
+    }
+
+    func strength(at index: Int, time: Double) -> Double {
+        let distance = Double(abs(index - 2))
+        let delay: Double
+        switch self {
+        case .connecting: delay = (2 - distance) * 0.17
+        case .reconnecting: delay = distance * 0.17
+        case .loading: delay = Double(index) * 0.14
+        }
+        let wave = 0.5 + 0.5 * cos(2 * Double.pi * (time - delay))
+        return wave * wave
+    }
+
+    var amplitude: Double {
+        if case .loading = self { return 5 }
+        return 2.6
+    }
+}
+
 struct RemoteToolbarLoading: View {
-    let message: String
+    let status: RemoteToolbarStatus
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 6) {
+            Image("BrandLogo").resizable().scaledToFit().frame(width: 19, height: 19).accessibilityHidden(true)
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
-                let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.25) / 1.25
-                ZStack {
-                    Circle().stroke(Color.accentColor.opacity(0.16), lineWidth: 1.5)
-                    Circle()
-                        .trim(from: 0, to: 0.28)
-                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                        .rotationEffect(.degrees(reduceMotion ? -90 : phase * 360 - 90))
-                    Image("BrandLogo").resizable().scaledToFit().frame(width: 14, height: 14)
+                let time = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6) / 1.6
+                Canvas { graphics, size in
+                    for index in 0..<5 {
+                        let strength = status.strength(at: index, time: reduceMotion ? 0.25 : time)
+                        let half = 1.2 + strength * status.amplitude
+                        let x = size.width * (Double(index) + 0.5) / 5
+                        var path = Path()
+                        path.move(to: CGPoint(x: x, y: size.height / 2 - half))
+                        path.addLine(to: CGPoint(x: x, y: size.height / 2 + half))
+                        graphics.stroke(path, with: .color(status.tint.opacity(0.32 + 0.68 * strength)),
+                                        style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+                    }
                 }
-            }.frame(width: 25, height: 25).accessibilityHidden(true)
-            Text(verbatim: message).font(.caption.weight(.semibold)).lineLimit(1)
+            }.frame(width: 22, height: 18).accessibilityHidden(true)
+            Text(verbatim: status.label).font(.caption.weight(.semibold)).lineLimit(1)
         }
-        .padding(.horizontal, 8).padding(.vertical, 3)
-        .foregroundStyle(Color.accentColor)
-        .background(Color.accentColor.opacity(0.10), in: Capsule())
+        .padding(.horizontal, 9).padding(.vertical, 6)
+        .frame(maxWidth: 156)
+        .foregroundStyle(Color.primary)
+        .background(status.tint.opacity(0.10), in: Capsule())
     }
 }
 
 extension RemoteComputerSession {
-    var toolbarConnectionMessage: String? {
+    var toolbarStatus: RemoteToolbarStatus? {
         guard let model = RemoteConnectionBarModel(state), model.isWorking else { return nil }
-        return model.message
+        if case .reconnecting = state { return .reconnecting(String(localized: "Reconnecting…")) }
+        return .connecting(model.message)
     }
 }
 #endif
