@@ -381,10 +381,16 @@ private struct ProjectModelSheet: View {
                         Text("Deep Thinking").tag(ChatEngine.codex)
                     }.pickerStyle(.segmented)
                     if !channels.isEmpty {
-                        Picker("All channels", selection: $channel) {
-                            Text("All channels").tag(String?.none)
-                            ForEach(channels, id: \.self) { name in Text(verbatim: name).tag(Optional(name)) }
-                        }
+                        ScrollView(.horizontal) {
+                            HStack(spacing: DS.Spacing.s) {
+                                ModelChannelChip(channel: nil, title: String(localized: "All channels"), selected: channel == nil) {
+                                    channel = nil
+                                }
+                                ForEach(channels, id: \.self) { name in
+                                    ModelChannelChip(channel: name, title: name, selected: channel == name) { channel = name }
+                                }
+                            }
+                        }.scrollIndicators(.hidden)
                     }
                 }
                 if query.isEmpty && channel == nil && !recent.isEmpty {
@@ -400,6 +406,7 @@ private struct ProjectModelSheet: View {
             .navigationTitle("Model and mode").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+        .presentationDetents([.large])
     }
 
     private func row(_ model: ChatModel) -> some View {
