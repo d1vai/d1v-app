@@ -1,12 +1,12 @@
 {
   "notes": {
     "en": [
-      "Keep your Cloud Computer conversation connected during short app switches.",
-      "If the connection drops, catch up on missed messages without losing your place or draft."
+      "Filter models by channel or choose a recently used model.",
+      "New Cloud Computer sessions start with your most recent model available for the project."
     ],
     "zh-Hans": [
-      "短暂切换应用时，云电脑对话会尽量保持连接。",
-      "连接中断后自动补齐新消息，保留阅读位置和草稿。"
+      "切换模型时，可以按渠道筛选，也可以直接选择最近用过的模型。",
+      "新建云电脑会话时，自动选中当前项目可用的最近一个模型。"
     ]
   }
 }
