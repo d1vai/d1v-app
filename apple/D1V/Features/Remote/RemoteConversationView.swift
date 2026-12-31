@@ -21,6 +21,11 @@ struct RemoteConversationView: View {
     private var store: LocalAgentStore { session.store }
     private var info: LocalSessionInfo? { store.session(sessionId) }
 
+    private var loadingMessage: String? {
+        session.toolbarConnectionMessage ?? (session.isConnected && !store.isLoaded(sessionId)
+            && store.transcriptStates[sessionId]?.loadError == nil ? String(localized: "Loading…") : nil)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if embedded {
@@ -40,7 +45,7 @@ struct RemoteConversationView: View {
                 Color.clear.onChange(of: geometry.size.height, initial: true) { _, value in height = value }
             }
         }
-        .modifier(RemoteConversationChrome(embedded: embedded, info: info, computer: session.name))
+        .modifier(RemoteConversationChrome(embedded: embedded, info: info, computer: session.name, loadingMessage: loadingMessage))
         .onAppear { store.selectedSessionId = sessionId }
         .sheet(item: $diff) { RemoteDiffSheet(diff: $0) }
         #if DEBUG
@@ -72,15 +77,16 @@ struct RemoteConversationView: View {
 
     private var header: some View {
         VStack(spacing: 0) {
-            if let info {
+            if info != nil || loadingMessage != nil {
                 HStack(spacing: DS.Spacing.s) {
-                    Text(verbatim: info.emoji ?? "💬").accessibilityHidden(true)
-                    Text(verbatim: info.title).font(.headline).lineLimit(1)
-                    Text(verbatim: (info.folder as NSString).lastPathComponent)
+                    Text(verbatim: info?.emoji ?? "💬").accessibilityHidden(true)
+                    Text(verbatim: info?.title ?? "").font(.headline).lineLimit(1)
+                    Text(verbatim: ((info?.folder ?? "") as NSString).lastPathComponent)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     Spacer(minLength: 0)
+                    if let loadingMessage { RemoteToolbarLoading(message: loadingMessage) }
                 }
                 .padding(.horizontal, DS.Spacing.l)
                 .padding(.vertical, DS.Spacing.m)
@@ -153,6 +159,7 @@ private struct RemoteConversationChrome: ViewModifier {
     let embedded: Bool
     let info: LocalSessionInfo?
     let computer: String
+    let loadingMessage: String?
 
     func body(content: Content) -> some View {
         if embedded {
@@ -163,6 +170,9 @@ private struct RemoteConversationChrome: ViewModifier {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar(.hidden, for: .tabBar)
                 .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        if let loadingMessage { RemoteToolbarLoading(message: loadingMessage) }
+                    }
                     ToolbarItem(placement: .principal) {
                         VStack(spacing: 0) {
                             Text(verbatim: [info?.emoji, info?.title].compactMap { $0 }.joined(separator: " "))

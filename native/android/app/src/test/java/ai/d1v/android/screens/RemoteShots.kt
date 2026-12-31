@@ -65,6 +65,19 @@ class RemoteShots : Shots() {
     @Test fun emptyChat() { start(); session("Order emails in Spanish"); shot("remote-empty-chat") }
     @Test fun viewOnly() { start(remote = DemoRemote(Grant.VIEW)); session("Fix docs links"); shot("remote-view-only") }
     @Test fun models() { start(); session("Fix docs links"); chip("Model"); shot("remote-models") }
+    @Test fun modelSheetKeepsItsHeightWhenFiltering() {
+        start()
+        session("Fix docs links")
+        chip("Model")
+        val heading = compose.onNode(hasText("Model") and
+            SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Heading))
+        val top = heading.fetchSemanticsNode().boundsInWindow.top
+        tap("OpenRouter")
+        compose.onNodeWithText("Qwen3 Coder").assertIsDisplayed()
+        compose.onNodeWithText("kimi-k2.6").assertDoesNotExist()
+        org.junit.Assert.assertEquals(top, heading.fetchSemanticsNode().boundsInWindow.top, 1f)
+        shot("remote-models-channel")
+    }
     @Test fun permissions() { start(); session("Fix docs links"); chip("Permission Mode"); shot("remote-permissions") }
     @Test fun commands() { start(); session("Fix docs links"); compose.onNodeWithContentDescription("Message").performTextInput("/"); settle(); shot("remote-commands") }
     @Test fun tablet() { start(Look.Tablet); shot("remote-tablet-computers"); tap("MacBook Pro"); shot("remote-tablet-sessions"); tap("Apple Pay in checkout"); shot("remote-tablet") }

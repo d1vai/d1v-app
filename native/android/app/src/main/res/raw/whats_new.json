@@ -1,12 +1,6 @@
 {
   "notes": {
-    "en": [
-      "Filter models by channel or choose a recently used model.",
-      "New Cloud Computer sessions start with your most recent model available for the project."
-    ],
-    "zh-Hans": [
-      "切换模型时，可以按渠道筛选，也可以直接选择最近用过的模型。",
-      "新建云电脑会话时，自动选中当前项目可用的最近一个模型。"
-    ]
+    "en": ["Model channels have clearer icons and selection. The picker stays the same height as you switch channels."],
+    "zh-Hans": ["模型渠道新增图标，选中状态更清楚。切换渠道时，模型抽屉保持同一高度。"]
   }
 }
