@@ -39,24 +39,30 @@ struct RemoteSessionsView: View {
         }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { showingUsage = true } label: { Image(systemName: "chart.donut") }
-                    .disabled(!session.isConnected)
-                    .accessibilityLabel(Text("Model usage"))
-                Menu {
-                    if let access = session.access {
-                        Section(RemoteComputerText.explanation(access, platform: platform)) {
-                            Label(RemoteComputerText.title(access), systemImage: "checkmark.shield")
+                if let message = session.toolbarConnectionMessage {
+                    RemoteToolbarLoading(message: message)
+                } else if session.isConnected && !store.hasListed && store.lastError == nil {
+                    RemoteToolbarLoading(message: String(localized: "Loading…"))
+                } else {
+                    Button { showingUsage = true } label: { Image(systemName: "chart.donut") }
+                        .disabled(!session.isConnected)
+                        .accessibilityLabel(Text("Model usage"))
+                    Menu {
+                        if let access = session.access {
+                            Section(RemoteComputerText.explanation(access, platform: platform)) {
+                                Label(RemoteComputerText.title(access), systemImage: "checkmark.shield")
+                            }
                         }
+                    } label: {
+                        Image(systemName: "info.circle")
                     }
-                } label: {
-                    Image(systemName: "info.circle")
+                    .accessibilityLabel(Text("Access"))
+                    Button { creating = true } label: { Image(systemName: "square.and.pencil") }
+                        .disabled(!session.may(.createSession))
+                        .accessibilityLabel(Text("New Session"))
+                        .accessibilityHint(Text(verbatim: session.reason(for: .createSession) ?? ""))
+                        .keyboardShortcut("n", modifiers: [.command, .shift])
                 }
-                .accessibilityLabel(Text("Access"))
-                Button { creating = true } label: { Image(systemName: "square.and.pencil") }
-                    .disabled(!session.may(.createSession))
-                    .accessibilityLabel(Text("New Session"))
-                    .accessibilityHint(Text(verbatim: session.reason(for: .createSession) ?? ""))
-                    .keyboardShortcut("n", modifiers: [.command, .shift])
             }
         }
         .sheet(isPresented: $showingUsage) { RemoteUsageView(session: session) }
@@ -127,10 +133,18 @@ struct RemoteSessionsView: View {
                     Button("New Session") { creating = true }.buttonStyle(.borderedProminent)
                 }
             }
-        } else if session.isConnected {
-            ProgressView("Loading…")
-        } else if case .connecting = session.state {
-            ProgressView("Connecting…")
+        } else if session.isConnected, let error = store.lastError {
+            VStack(spacing: DS.Spacing.m) {
+                Text(verbatim: error).foregroundStyle(.secondary)
+                Button("Retry") {
+                    store.lastError = nil
+                    Task { await store.reload() }
+                }.buttonStyle(.bordered)
+            }
+            .multilineTextAlignment(.center)
+            .padding()
+        } else if session.isConnected || session.toolbarConnectionMessage != nil {
+            Color.clear
         } else {
             ContentUnavailableView {
                 Label("Not Connected", systemImage: "desktopcomputer.trianglebadge.exclamationmark")

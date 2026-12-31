@@ -7,37 +7,16 @@ struct RemoteConnectionBar: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    @State private var showProgress = false
-
     var body: some View {
-        let working = RemoteConnectionBarModel(session.state)?.isWorking == true
-        bar
-            .frame(height: working && !showProgress ? 0 : nil)
-            .clipped()
-            .accessibilityHidden(working && !showProgress)
-            .allowsHitTesting(!working || showProgress)
-            .task(id: working) {
-                showProgress = false
-                guard working else { return }
-                do { try await Task.sleep(for: .milliseconds(1500)) } catch { return }
-                showProgress = true
-            }
-    }
-
-    @ViewBuilder private var bar: some View {
-        if let model = RemoteConnectionBarModel(session.state) {
+        if let model = RemoteConnectionBarModel(session.state), !model.isWorking {
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: DS.Spacing.s))
                 : AnyLayout(HStackLayout(spacing: DS.Spacing.s))
             layout {
                 HStack(spacing: DS.Spacing.s) {
-                    if model.isWorking {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
-                            .accessibilityHidden(true)
-                    }
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .accessibilityHidden(true)
                     Text(verbatim: model.message)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -59,6 +38,37 @@ struct RemoteConnectionBar: View {
                 if session.state == .paused { await environment.remoteComputers.refresh() }
             }
         }
+    }
+}
+struct RemoteToolbarLoading: View {
+    let message: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 6) {
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+                let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.25) / 1.25
+                ZStack {
+                    Circle().stroke(Color.accentColor.opacity(0.16), lineWidth: 1.5)
+                    Circle()
+                        .trim(from: 0, to: 0.28)
+                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                        .rotationEffect(.degrees(reduceMotion ? -90 : phase * 360 - 90))
+                    Image("BrandLogo").resizable().scaledToFit().frame(width: 14, height: 14)
+                }
+            }.frame(width: 25, height: 25).accessibilityHidden(true)
+            Text(verbatim: message).font(.caption.weight(.semibold)).lineLimit(1)
+        }
+        .padding(.horizontal, 8).padding(.vertical, 3)
+        .foregroundStyle(Color.accentColor)
+        .background(Color.accentColor.opacity(0.10), in: Capsule())
+    }
+}
+
+extension RemoteComputerSession {
+    var toolbarConnectionMessage: String? {
+        guard let model = RemoteConnectionBarModel(state), model.isWorking else { return nil }
+        return model.message
     }
 }
 #endif

@@ -28,8 +28,6 @@ struct RemoteTranscriptView: View {
                 if let error = store.transcriptStates[sessionId]?.loadError {
                     Text(verbatim: error).foregroundStyle(.secondary)
                     Button("Retry") { store.open(sessionId) }.buttonStyle(.bordered)
-                } else {
-                    ProgressView("Loading…")
                 }
             }
             .multilineTextAlignment(.center)
