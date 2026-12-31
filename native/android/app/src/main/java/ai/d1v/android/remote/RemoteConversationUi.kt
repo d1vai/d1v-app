@@ -42,7 +42,9 @@ import kotlinx.coroutines.launch
     Column(Modifier.fillMaxSize()) {
         val title = listOfNotNull(session?.emoji?.ifBlank { null }, session?.title?.ifBlank { null } ?: stringResource(R.string.remote_untitled)).joinToString(" ")
         TopBar(title, if (embedded) null else c::leaveSession, if (embedded) session?.folderName else c.computer?.name) {
-            Box {
+            if (c.connectingInToolbar || (c.ready && !c.loaded && !c.loadFailed)) {
+                RemoteToolbarLoading(c.connectingInToolbar)
+            } else Box {
                 IconAction(Icons.Rounded.MoreHoriz, stringResource(R.string.remote_more), enabled = c.mayWrite && !c.busy) { menu = true }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text(stringResource(R.string.remote_archive)) }, { menu = false; archiving = true },
@@ -94,7 +96,7 @@ import kotlinx.coroutines.launch
     if (!c.loaded && c.timeline.rows.isEmpty()) {
         when {
             c.loadFailed -> FailedState(R.string.remote_load_failed, c::retrySession)
-            c.ready || c.phase == Phase.CONNECTING || c.phase == Phase.SECURING -> Progress()
+            c.ready || c.connectingInToolbar -> Unit
             else -> EmptyState(Icons.Rounded.DesktopAccessDisabled, stringResource(R.string.remote_not_connected),
                 stringResource(R.string.remote_not_connected_detail))
         }

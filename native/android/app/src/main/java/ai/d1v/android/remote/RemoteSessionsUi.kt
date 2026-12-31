@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -64,6 +65,7 @@ import kotlinx.coroutines.delay
 /** Under the title while the computer is not connected. */
 @Composable internal fun ConnectionBar(c: RemoteController) {
     val phase = c.phase
+    if (c.connectingInToolbar) return
     if (phase == Phase.CONNECTED || phase == Phase.IDLE) return
     if (c.selected != null && phase != Phase.STOPPED) {
         var visible by remember(c, c.selected) { mutableStateOf(false) }
@@ -91,6 +93,31 @@ import kotlinx.coroutines.delay
     }
 }
 
+internal val RemoteController.connectingInToolbar: Boolean
+    get() = phase == Phase.CONNECTING || phase == Phase.SECURING ||
+        (phase == Phase.RECONNECTING && fault != "offline")
+
+@Composable internal fun RemoteToolbarLoading(connecting: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val label = stringResource(if (connecting) R.string.remote_connecting else R.string.ui_loading)
+    Row(
+        Modifier.padding(end = Space.m).background(colors.primaryContainer, androidx.compose.foundation.shape.CircleShape)
+            .padding(horizontal = Space.s, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.s),
+    ) {
+        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.size(18.dp),
+            )
+            CircularProgressIndicator(Modifier.size(28.dp).clearAndSetSemantics {}, strokeWidth = 1.5.dp,
+                color = colors.onPrimaryContainer, trackColor = colors.onPrimaryContainer.copy(alpha = 0.12f))
+        }
+        Text(label, color = colors.onPrimaryContainer, style = MaterialTheme.typography.labelMedium,
+            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun Sessions(c: RemoteController, highlighted: String?, info: () -> Unit, usage: () -> Unit, create: () -> Unit) {
     var search by remember(c.computer?.id) { mutableStateOf("") }
@@ -99,11 +126,14 @@ import kotlinx.coroutines.delay
     LaunchedEffect(pulled) { if (pulled) { delay(1_000); pulled = false } }
     val pending = c.timeline.approvals.values.map { it.session }.toSet()
     val sections = remember(c.sessions, search, pending) { sessionSections(c.sessions, search, pending) }
+    val loading = c.connectingInToolbar || (c.ready && !c.sessionsListed)
     Column(Modifier.fillMaxSize()) {
         TopBar(c.computer?.name.orEmpty(), c::leaveHost) {
-            IconAction(Icons.Outlined.DonutLarge, stringResource(R.string.remote_usage), enabled = c.ready, onClick = usage)
-            IconAction(Icons.Outlined.Info, stringResource(R.string.remote_access), enabled = c.grant != null, onClick = info)
-            IconAction(Icons.Rounded.Add, stringResource(R.string.remote_new_session), enabled = c.mayCreate, onClick = create)
+            if (loading) RemoteToolbarLoading(c.connectingInToolbar) else {
+                IconAction(Icons.Outlined.DonutLarge, stringResource(R.string.remote_usage), enabled = c.ready, onClick = usage)
+                IconAction(Icons.Outlined.Info, stringResource(R.string.remote_access), enabled = c.grant != null, onClick = info)
+                IconAction(Icons.Rounded.Add, stringResource(R.string.remote_new_session), enabled = c.mayCreate, onClick = create)
+            }
         }
         ConnectionBar(c)
         c.createError?.takeIf { !c.creating }?.let {
@@ -134,7 +164,7 @@ import kotlinx.coroutines.delay
                                 stringResource(R.string.remote_no_match_detail), action = stringResource(R.string.ui_clear), onAction = { search = "" })
                             c.ready && c.sessionsListed -> EmptyState(Icons.Outlined.Forum, stringResource(R.string.remote_no_sessions),
                                 stringResource(R.string.remote_no_sessions_detail), action = if (c.mayCreate) stringResource(R.string.remote_new_session) else null, onAction = create)
-                            c.phase == Phase.CONNECTING || c.phase == Phase.SECURING -> Progress()
+                            loading -> Unit
                             else -> EmptyState(Icons.Rounded.DesktopAccessDisabled, stringResource(R.string.remote_not_connected),
                                 stringResource(R.string.remote_not_connected_detail))
                         }

@@ -1,6 +1,6 @@
 {
   "notes": {
-    "en": ["Model channels have clearer icons and selection. The picker stays the same height as you switch channels."],
-    "zh-Hans": ["模型渠道新增图标，选中状态更清楚。切换渠道时，模型抽屉保持同一高度。"]
+    "en": ["Cloud Computer sessions now show connection and loading progress in the top bar."],
+    "zh-Hans": ["云电脑会话的连接与加载状态移至顶部栏，并加入 D1V 标志动效。"]
   }
 }
