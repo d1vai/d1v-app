@@ -121,22 +121,19 @@ import kotlinx.coroutines.delay
                                 Modifier.padding(start = Space.xs, top = Space.m).semantics { heading() }, style = MaterialTheme.typography.titleSmall,
                                 color = if (folder.isEmpty()) Tone.Warning.colors().content else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        item(folder.ifEmpty { "waiting" }) {
+                        items(sessions, key = { "session:" + it.id }, contentType = { "session" }) { session ->
                             Card {
-                                sessions.forEachIndexed { index, session ->
-                                    if (index > 0) RowDivider(IconRowInset)
-                                    SessionRow(session, session.id in pending, folder.isEmpty(), session.id == highlighted, c.ready,
-                                        open = { c.openSession(session.id) }, fork = { c.fork(session) }, archive = { archiving = session }.takeIf { c.mayWrite(session) })
-                                }
+                                SessionRow(session, session.id in pending, folder.isEmpty(), session.id == highlighted, c.ready,
+                                    open = { c.openSession(session.id) }, fork = { c.fork(session) }, archive = { archiving = session }.takeIf { c.mayWrite(session) })
                             }
                         }
                     }
                     if (sections.isEmpty()) item("none") {
                         when {
                             c.sessions.isNotEmpty() -> EmptyState(Icons.Rounded.Search, stringResource(R.string.remote_no_match),
-                                stringResource(R.string.remote_no_match_detail))
+                                stringResource(R.string.remote_no_match_detail), action = stringResource(R.string.ui_clear), onAction = { search = "" })
                             c.ready && c.sessionsListed -> EmptyState(Icons.Outlined.Forum, stringResource(R.string.remote_no_sessions),
-                                stringResource(R.string.remote_no_sessions_detail))
+                                stringResource(R.string.remote_no_sessions_detail), action = if (c.mayCreate) stringResource(R.string.remote_new_session) else null, onAction = create)
                             c.phase == Phase.CONNECTING || c.phase == Phase.SECURING -> Progress()
                             else -> EmptyState(Icons.Rounded.DesktopAccessDisabled, stringResource(R.string.remote_not_connected),
                                 stringResource(R.string.remote_not_connected_detail))

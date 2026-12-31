@@ -221,4 +221,6 @@
     <string name="remote_opened_fork">Opened fork</string>
     <string name="remote_goal_hint">Describe a goal for this chat</string>
     <string name="remote_btw_hint">Ask in a side chat</string>
+    <string name="model_all_channels">All channels</string>
+    <string name="model_recent">Recently used</string>
 </resources>

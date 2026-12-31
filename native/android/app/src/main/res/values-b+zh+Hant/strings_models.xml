@@ -1,0 +1,4 @@
+<resources>
+    <string name="model_all_channels">全部渠道</string>
+    <string name="model_recent">最近使用</string>
+</resources>

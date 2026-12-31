@@ -221,4 +221,6 @@
     <string name="remote_opened_fork">已进入分支会话</string>
     <string name="remote_goal_hint">为当前会话描述任务目标</string>
     <string name="remote_btw_hint">在旁支会话中提问</string>
+    <string name="model_all_channels">全部渠道</string>
+    <string name="model_recent">最近使用</string>
 </resources>

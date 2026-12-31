@@ -119,7 +119,7 @@ import androidx.compose.ui.unit.dp
         }
     }
     when (choosing) {
-        "model" -> ModelSheet(c.catalog, choice, writeReason(c.ready, c.grant, session.preset), { choosing = "" }, c::changeModel)
+        "model" -> ModelSheet(c, c.catalog, choice, writeReason(c.ready, c.grant, session.preset), { choosing = "" }, c::changeModel)
         "preset" -> PermissionSheet(session.preset, c.computer?.name.orEmpty(), { item ->
             // Lowering the mode of a session is also an action in it.
             writeReason(c.ready, c.grant, session.preset) ?: R.string.remote_r_bypass_full.takeIf { item == "full_access" && c.grant != Grant.FULL }

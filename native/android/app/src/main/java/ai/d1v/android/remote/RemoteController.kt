@@ -117,6 +117,7 @@ internal class RemoteController(
     var loadFailed by mutableStateOf(false); private set
     var hasOlder by mutableStateOf(false); private set
     var loadingOlder by mutableStateOf(false); private set
+    var fetchingModels by mutableStateOf(false); private set
     var catalog by mutableStateOf<ModelCatalog?>(null); private set
     var commands by mutableStateOf(emptyList<SlashCommand>()); private set
 
@@ -370,7 +371,7 @@ internal class RemoteController(
         if (!again) { hasOlder = false; oldest = 0L }
         selected = id; loadingOlder = false
         if (!again) timeline = Timeline()
-        replaceLive(); loaded = false; loadFailed = false; catalog = null; commands = emptyList()
+        replaceLive(); loaded = false; loadFailed = false; fetchingModels = false; catalog = null; commands = emptyList()
         draft = computer?.id?.let { drafts[it to id] }.orEmpty()
         busy = computer?.id?.let { (it to id) in approving } == true; failure = null
         deliveryUnconfirmed = computer?.id?.let { (it to id) in unconfirmed } == true
@@ -400,8 +401,10 @@ internal class RemoteController(
                 require(info.id == id); if (revision == sessionRevision) updateSession(info)
                 if (seq == timeline.seen && liveBuffer.revision == streamRevision) replaceLive(snapshot.text("live_text"))
                 loaded = true
+                fetchingModels = true
                 val choices = modelsFor(info.cwd)
                 if (!current(e) || !slot.accept(generation)) return@launch
+                fetchingModels = false
                 catalog = choices
                 if (mayWrite) {
                     val found = optional { conn.call("commands.list", obj("cwd" to info.cwd))
@@ -424,6 +427,17 @@ internal class RemoteController(
     suspend fun modelsFor(cwd: String): ModelCatalog? {
         val conn = rpc ?: return null
         return optional { ModelCatalog.read(conn.call("models.list", obj("cwd" to cwd, "include_agents" to true))) }
+    }
+
+    fun reloadModels() {
+        val info = session ?: return
+        if (!ready || fetchingModels) return
+        val generation = slot.value
+        fetchingModels = true
+        scope.launch {
+            val result = modelsFor(info.cwd)
+            if (slot.accept(generation)) { catalog = result; fetchingModels = false }
+        }
     }
 
     suspend fun providerUsage(): List<ProviderUsage>? {
@@ -507,10 +521,27 @@ internal class RemoteController(
 
     // ---- Changes. Each one is sent once, on an explicit tap. ----------------------------------
 
+    private var picked by mutableStateOf(emptyList<ModelChoice>())
+    private fun rememberModel(choice: ModelChoice) {
+        picked = (listOf(choice) + picked).distinctBy { it.provider to it.model }.take(5)
+    }
+
+    fun recentModels(list: ModelCatalog): List<ModelChoice> {
+        val history = sessions.sortedByDescending { it.updatedAt }.asSequence()
+            .map { ModelChoice(it.provider, it.model, it.effort) }
+        return (picked.asSequence() + history).distinctBy { it.provider to it.model }
+            .mapNotNull(list::availableChoice).take(5).toList()
+    }
+
     fun changeModel(choice: ModelChoice) {
+        val id = selected ?: return
+        if (catalog?.availableChoice(choice) != choice) return
         val info = catalog?.info(choice) ?: return
         if (choice.effort != null && (!info.effort || choice.effort !in EFFORTS)) return
-        act("sessions.update", obj("provider" to choice.provider, "model" to choice.model, "effort" to choice.effort))
+        act("sessions.update", obj("provider" to choice.provider, "model" to choice.model, "effort" to choice.effort)) {
+            rememberModel(choice)
+            patchSession(id) { it.copy(provider = choice.provider, model = choice.model, effort = choice.effort) }
+        }
     }
     fun changePreset(preset: String, ownerConfirmed: Boolean = false) {
         if (!allowedPreset(preset, ownerConfirmed)) return
@@ -677,6 +708,7 @@ internal class RemoteController(
                 if (!here()) return@launch
                 val made = requireNotNull(AgentSession.read(info))
                 updateSession(made)
+                choice?.let(::rememberModel)
                 // Never automatically repeat an ambiguous send. Preserve the draft for the owner.
                 drafts[host to made.id] = firstMessage
                 val deliveryError = try {
@@ -700,7 +732,7 @@ internal class RemoteController(
     fun leaveSession() {
         detail?.cancel(); slot.advance(); selected = null; loaded = false; loadFailed = false; busy = false
         draft = ""; pendingEvents = null; timeline = Timeline(); replaceLive(); failure = null; deliveryUnconfirmed = false
-        catalog = null; commands = emptyList()
+        fetchingModels = false; catalog = null; commands = emptyList()
     }
     fun leaveHost() { disconnect(clear = true); refresh() }
     private fun disconnect(clear: Boolean) {
@@ -710,6 +742,7 @@ internal class RemoteController(
         rpc = null; grant = null; busy = false; creating = false; switching = false; loading = false
         loaded = false; pendingEvents = null; replaceLive(); phase = Phase.IDLE; fault = null
         if (clear) {
+            picked = emptyList()
             leaveSession(); sessions = emptyList(); sessionsListed = false; computer = null; setPairingState(null); createError = null
         }
     }

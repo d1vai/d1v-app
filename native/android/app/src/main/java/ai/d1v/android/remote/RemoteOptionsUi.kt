@@ -12,6 +12,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -46,15 +49,35 @@ private fun effortLabel(effort: String) = when (effort) {
 }
 
 /** The computer's models by provider, with search and reasoning effort. */
-@Composable internal fun ModelSheet(catalog: ModelCatalog?, choice: ModelChoice?, disabledReason: Int?, close: () -> Unit, pick: (ModelChoice) -> Unit) {
+@Composable internal fun ModelSheet(c: RemoteController, catalog: ModelCatalog?, choice: ModelChoice?, disabledReason: Int?, close: () -> Unit, pick: (ModelChoice) -> Unit) {
     var query by remember { mutableStateOf("") }
+    var channel by remember(catalog) { mutableStateOf<String?>(null) }
     Sheet(stringResource(R.string.remote_model), close) {
-        if (catalog == null) { Progress(R.string.remote_loading_models); Spacer(Modifier.height(Space.xxl)); return@Sheet }
-        val providers = catalog.filtered(query)
+        if (catalog == null) {
+            if (c.fetchingModels) Progress(R.string.remote_loading_models)
+            else EmptyState(Icons.Rounded.CloudOff, stringResource(R.string.remote_no_models),
+                action = stringResource(R.string.ui_retry), onAction = c::reloadModels)
+            return@Sheet
+        }
+        val providers = remember(catalog, query, channel) {
+            catalog.filtered(query).filter { channel == null || it.id == channel }
+        }
+        val recent = remember(catalog, c.sessions) { c.recentModels(catalog) }
+        val scroll = rememberLazyListState()
+        LaunchedEffect(channel, query) { scroll.scrollToItem(0) }
         SearchField(query, { query = it }, stringResource(R.string.remote_search_models), Modifier.padding(horizontal = Space.l))
-        LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(Space.l), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        if (catalog.providers.size > 1) LazyRow(contentPadding = PaddingValues(horizontal = Space.l),
+            horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            item { FilterChip(channel == null, { channel = null }, { Text(stringResource(R.string.model_all_channels)) }) }
+            itemsIndexed(catalog.providers) { _, p ->
+                FilterChip(channel == p.id, { channel = if (channel == p.id) null else p.id }, { Text(p.name) })
+            }
+        }
+        val enabled = disabledReason == null && !c.busy && c.ready
+        LazyColumn(Modifier.weight(1f, fill = false), state = scroll, contentPadding = PaddingValues(Space.l),
+            verticalArrangement = Arrangement.spacedBy(Space.s)) {
             disabledReason?.let { item { Hint(stringResource(it)) } }
-            if (catalog.info(choice)?.effort == true && query.isEmpty() && disabledReason == null) item {
+            if (catalog.info(choice)?.effort == true && query.isBlank() && enabled && (channel == null || channel == choice?.provider)) item {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                     SectionLabel(stringResource(R.string.remote_effort))
                     Segmented(RemoteController.EFFORTS.map { it to stringResource(effortLabel(it)) }, choice?.effort.orEmpty()) { effort ->
@@ -62,30 +85,38 @@ private fun effortLabel(effort: String) = when (effort) {
                     }
                 }
             }
-            providers.forEach { provider ->
-                item(provider.id + ":label") { SectionLabel(provider.name, Modifier.padding(top = Space.s)) }
-                item(provider.id + ":models") {
+            if (channel == null && query.isBlank() && recent.isNotEmpty()) {
+                item { SectionLabel(stringResource(R.string.model_recent)) }
+                itemsIndexed(recent) { _, entry ->
+                    val provider = catalog.providers.first { it.id == entry.provider }
                     Card {
-                        val enabled = provider.available && disabledReason == null
-                        provider.models.forEachIndexed { index, model ->
-                            if (index > 0) RowDivider()
-                            val current = choice?.provider == provider.id && choice.model == model.id
-                            ListRow(model.name, enabled = enabled, onClick = {
-                                pick(ModelChoice(provider.id, model.id, choice?.effort.takeIf { model.effort }))
-                                if (!model.effort) close()
-                            }, trailing = {
-                                if (model.free) StatusPill(stringResource(R.string.remote_free), Tone.Success)
-                                Selected(current)
-                            })
-                        }
+                        ListRow(modelTitle(catalog, entry), subtitle = provider.name, icon = Icons.Rounded.History,
+                            enabled = enabled, onClick = { pick(entry); close() },
+                            trailing = { Selected(choice?.provider == entry.provider && choice.model == entry.model) })
                     }
                 }
-                if (!provider.available) item(provider.id + ":why") {
-                    Text(provider.reason.ifEmpty { stringResource(R.string.remote_unavailable) }, Modifier.padding(horizontal = Space.l),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            providers.forEach { provider ->
+                item { SectionLabel(provider.name, Modifier.padding(top = Space.s)) }
+                if (!provider.available) item { Hint(provider.reason.ifEmpty { stringResource(R.string.remote_unavailable) }) }
+                itemsIndexed(provider.models) { _, model ->
+                    val current = choice?.provider == provider.id && choice.model == model.id
+                    Card {
+                        ListRow(model.name, enabled = provider.available && enabled, onClick = {
+                            pick(ModelChoice(provider.id, model.id, choice?.effort.takeIf { model.effort }))
+                            if (!model.effort) close() else { query = ""; channel = provider.id }
+                        }, trailing = {
+                            if (model.free) StatusPill(stringResource(R.string.remote_free), Tone.Success)
+                            Selected(current)
+                        })
+                    }
                 }
             }
-            if (providers.isEmpty()) item { EmptyState(Icons.Rounded.Search, stringResource(R.string.remote_no_models)) }
+            if (providers.isEmpty()) item {
+                EmptyState(Icons.Rounded.Search, stringResource(R.string.remote_no_models),
+                    action = if (query.isNotBlank() || channel != null) stringResource(R.string.model_all_channels) else null,
+                    onAction = { query = ""; channel = null })
+            }
         }
     }
 }

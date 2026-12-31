@@ -1,0 +1,4 @@
+<resources>
+    <string name="model_all_channels">모든 채널</string>
+    <string name="model_recent">최근 사용</string>
+</resources>

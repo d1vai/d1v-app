@@ -42,6 +42,19 @@ class RemoteParsingTest {
         assertEquals(listOf("p"), catalog.filtered("m2").map { it.id })
     }
 
+    @Test fun recentChoiceRequiresAnAvailableChannelAndCompatibleEffort() {
+        val model = ModelInfo("same", "Model", true, false)
+        val provider = ModelProvider("a", "Alpha", true, "", listOf(model))
+        val catalog = ModelCatalog(listOf(provider, provider.copy(id = "b", available = false),
+            provider.copy(id = "", models = listOf(model.copy(effort = false)))), null)
+        val choice = ModelChoice("a", "same", "high")
+        assertEquals(choice, catalog.availableChoice(choice))
+        assertNull(catalog.availableChoice(choice.copy(provider = "b")))
+        assertNull(catalog.availableChoice(choice.copy(model = "removed")))
+        assertEquals(ModelChoice("", "same"), catalog.availableChoice(choice.copy(provider = "")))
+        assertEquals(choice.copy(effort = null), catalog.availableChoice(choice.copy(effort = "unknown")))
+    }
+
     private fun timeline(vararg events: Pair<String, Array<Pair<String, Any?>>>) = events.foldIndexed(Timeline()) { index, timeline, (type, fields) ->
         timeline.append("s", obj("session_id" to "s", "seq" to index + 1, "type" to type, "turn_id" to "t", *fields))
     }

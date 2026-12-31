@@ -1,0 +1,4 @@
+<resources>
+    <string name="model_all_channels">Wszystkie kanały</string>
+    <string name="model_recent">Ostatnio używane</string>
+</resources>
