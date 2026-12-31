@@ -15,6 +15,9 @@ struct RemoteComposer: View {
     @State private var catalog: LocalModelsListResult?
     @State private var commands: [LocalCustomCommand] = []
     @State private var showsModels = false
+    @State private var retryModels = 0
+    @State private var loadingModels = true
+    private struct Request: Equatable { let cwd: String?; let connected: Bool; let retry: Int }
     @State private var showsPermissions = false
     @State private var voice = RemoteVoiceDraft()
     @Environment(\.scenePhase) private var scenePhase
@@ -88,15 +91,20 @@ struct RemoteComposer: View {
         .padding(.vertical, DS.Spacing.s)
         .sensoryFeedback(.impact(weight: .light), trigger: sends)
         .onChange(of: focusRequest) { _, _ in focused = true }
-        .task(id: session.isConnected) {
-            guard session.isConnected, let cwd = info?.cwd else { return }
-            catalog = try? await store.listModels(cwd: cwd)
+        .task(id: Request(cwd: info?.cwd, connected: session.isConnected, retry: retryModels)) {
+            guard session.isConnected, let cwd = info?.cwd else { loadingModels = false; return }
+            loadingModels = true
+            let result = try? await store.listModels(cwd: cwd)
+            guard !Task.isCancelled else { return }
+            catalog = result
+            loadingModels = false
             if session.may(.send) { commands = (try? await store.listCommands(cwd: cwd)) ?? [] }
         }
         .sheet(isPresented: $showsModels) {
-            RemoteModelSheet(catalog: catalog, choice: choice,
+            RemoteModelSheet(session: session, catalog: catalog, choice: choice, loading: loadingModels, retry: { retryModels += 1 },
                              disabledReason: session.reason(for: .changeSettings, in: sessionId)) {
-                store.setModel($0, for: sessionId)
+                let selection = $0
+                store.setModel(selection, for: sessionId) { session.rememberModel(selection) }
             }
         }
         .sheet(isPresented: $showsPermissions) {

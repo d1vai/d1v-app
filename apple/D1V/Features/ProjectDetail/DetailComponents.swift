@@ -52,8 +52,10 @@ struct SkeletonList: View {
         }
         .platformGroupedListStyle()
         .redacted(reason: .placeholder)
+        .overlay { ProgressView("Loading…").padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16)) }
         .disabled(true)
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Loading…"))
     }
 }
 

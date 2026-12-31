@@ -102,10 +102,10 @@ struct RemoteSessionsView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollDismissesKeyboard(.interactively)
         .modifier(RemoteSessionSearch(text: $search, inColumn: wide))
         .refreshable {
-            session.retry()
-            await store.reload()
+            if session.isConnected { await store.reload() } else { session.retry() }
         }
         .overlay {
             if sections.isEmpty { emptyState }
@@ -122,6 +122,10 @@ struct RemoteSessionsView: View {
                 Label("No Sessions Yet", systemImage: "bubble.left.and.text.bubble.right")
             } description: {
                 Text(verbatim: RemoteComputerText.noSessionsMessage(platform: platform))
+            } actions: {
+                if session.may(.createSession) {
+                    Button("New Session") { creating = true }.buttonStyle(.borderedProminent)
+                }
             }
         } else if session.isConnected {
             ProgressView("Loading…")

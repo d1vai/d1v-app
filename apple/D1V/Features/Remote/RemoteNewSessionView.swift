@@ -13,6 +13,10 @@ struct RemoteNewSessionView: View {
     @State private var preset = LocalPermissionPreset.ask
     @State private var message = ""
     @State private var starting = false
+    @State private var loading = true
+    @State private var loadedFolder = ""
+    @State private var reload = 0
+    private struct Request: Equatable { let folder: String; let connected: Bool; let reload: Int }
     @State private var error: String?
     @State private var showsModels = false
     @State private var showsPermissions = false
@@ -42,7 +46,15 @@ struct RemoteNewSessionView: View {
                     }
                 }
                 Section {
-                    option("Model", symbol: "cpu", value: RemoteModels.title(choice, in: catalog)) { showsModels = true }
+                    if loading && !folder.isEmpty && session.isConnected {
+                        HStack { Label("Model", systemImage: "cpu"); Spacer(); ProgressView() }
+                    } else if catalog == nil && !folder.isEmpty {
+                        Button { reload += 1 } label: { LabeledContent("Model") { Text("Retry") } }
+                            .disabled(!session.isConnected)
+                    } else {
+                        option("Model", symbol: "cpu", value: RemoteModels.title(choice, in: catalog)) { showsModels = true }
+                            .disabled(catalog == nil)
+                    }
                     option("Permission Mode", symbol: RemotePermissionOption.symbol(preset),
                            value: RemotePermissionOption.title(preset), tint: preset == .fullAccess ? .orange : .secondary) {
                         showsPermissions = true
@@ -68,7 +80,7 @@ struct RemoteNewSessionView: View {
                     } else {
                         Button("Start", action: start)
                             .fontWeight(.semibold)
-                            .disabled(folder.isEmpty || disabledReason != nil
+                            .disabled(loading || loadedFolder != folder || folder.isEmpty || disabledReason != nil
                                       || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .keyboardShortcut(.return, modifiers: .command)
                     }
@@ -76,17 +88,27 @@ struct RemoteNewSessionView: View {
             }
             .errorAlert("Couldn’t Start the Session", message: $error)
         }
-        .interactiveDismissDisabled(!message.isEmpty)
+        .interactiveDismissDisabled(starting || !message.isEmpty)
+        .disabled(starting)
         .onAppear {
             if folder.isEmpty { folder = session.projectFolders.first ?? "" }
         }
-        .task(id: folder) {
-            guard !folder.isEmpty, let result = try? await store.listModels(cwd: folder) else { return }
+        .task(id: Request(folder: folder, connected: session.isConnected, reload: reload)) {
+            let target = folder
+            if loadedFolder != target { catalog = nil; choice = nil }
+            guard !target.isEmpty, session.isConnected else { return }
+            loading = true
+            let result = try? await store.listModels(cwd: target)
+            guard !Task.isCancelled, target == folder else { return }
+            loadedFolder = target
+            loading = false
             catalog = result
-            choice = result.default.map { LocalModelChoice(provider: $0.provider, model: $0.model) }
+            guard let result else { choice = nil; return }
+            choice = choice.flatMap(result.availableChoice) ?? session.recentModels(in: result).first
+                ?? result.default.flatMap { result.availableChoice(LocalModelChoice(provider: $0.provider, model: $0.model)) }
         }
         .sheet(isPresented: $showsModels) {
-            RemoteModelSheet(catalog: catalog, choice: choice, disabledReason: nil) { choice = $0 }
+            RemoteModelSheet(session: session, catalog: catalog, choice: choice, disabledReason: disabledReason) { choice = $0 }
         }
         .sheet(isPresented: $showsPermissions) {
             RemotePermissionSheet(current: preset, computer: session.name,
@@ -120,6 +142,7 @@ struct RemoteNewSessionView: View {
             defer { starting = false }
             do {
                 let info = try await store.startSession(params, text: "")
+                if let choice { session.rememberModel(choice) }
                 do {
                     try await store.sendMessage(text, to: info.id)
                 } catch {

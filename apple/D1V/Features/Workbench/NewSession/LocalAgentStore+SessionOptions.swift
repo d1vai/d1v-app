@@ -85,7 +85,7 @@ extension LocalAgentStore {
 
     /// Changes a session's provider, model and effort at once; the daemon applies them to the
     /// next turn. Already queued messages keep their selection.
-    func setModel(_ choice: LocalModelChoice, for sessionId: LocalSessionID) {
+    func setModel(_ choice: LocalModelChoice, for sessionId: LocalSessionID, onSuccess: (() -> Void)? = nil) {
         guard let session = directory[sessionId] else { return }
         let providerChanged = session.provider != choice.provider
         let modelChanged = session.model != choice.model
@@ -96,7 +96,7 @@ extension LocalAgentStore {
                                                provider: providerChanged ? (choice.provider ?? "") : nil,
                                                model: modelChanged || providerChanged ? choice.model : nil,
                                                effort: effortChanged ? choice.effort : nil)
-        update(sessionId, params) {
+        update(sessionId, params, onSuccess: onSuccess) {
             $0.provider = choice.provider
             $0.model = choice.model
             if choice.effort != nil { $0.effort = choice.effort }
