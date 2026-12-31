@@ -327,7 +327,7 @@ private fun engineIcon(engine: String) = if (engine == "claude") Icons.Outlined.
     chooseEngine: (String) -> Unit, chooseModel: (ChatModel) -> Unit, close: () -> Unit) {
     var query by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { if (config.value?.models.isNullOrEmpty() && !config.loading) config.reload() }
-    Sheet(stringResource(R.string.chat_model_and_mode), close) {
+    Sheet(stringResource(R.string.chat_model_and_mode), close, fixedHeight = true) {
         Column(Modifier.padding(horizontal = Space.l), verticalArrangement = Arrangement.spacedBy(Space.m)) {
             Segmented(listOf("claude" to stringResource(R.string.chat_fast), "codex" to stringResource(R.string.chat_deep)), engine, onSelect = chooseEngine)
             SearchField(query, { query = it }, stringResource(R.string.chat_search_models))
@@ -340,9 +340,9 @@ private fun engineIcon(engine: String) = if (engine == "claude") Icons.Outlined.
                 var channel by remember(value.models) { mutableStateOf<String?>(null) }
                 val channels = remember(value.models) { value.models.map { it.id.substringBefore('/', "") }.filter { it.isNotBlank() }.distinct() }
                 if (channels.isNotEmpty()) LazyRow(contentPadding = PaddingValues(horizontal = Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                    item { FilterChip(channel == null, { channel = null }, { Text(stringResource(R.string.model_all_channels)) }) }
+                    item { ModelChannelChip(null, stringResource(R.string.model_all_channels), channel == null) { channel = null } }
                     itemsIndexed(channels) { _, name ->
-                        FilterChip(channel == name, { channel = if (channel == name) null else name }, { Text(name) })
+                        ModelChannelChip(name, name, channel == name) { channel = name }
                     }
                 }
                 val shown = remember(value.models, channel, query) {
@@ -352,7 +352,7 @@ private fun engineIcon(engine: String) = if (engine == "claude") Icons.Outlined.
                 val previous = remember(value.models, recent) { recent.mapNotNull { id -> value.models.find { it.id == id } } }
                 if (shown.isEmpty()) Text(stringResource(R.string.chat_no_models), Modifier.fillMaxWidth().padding(Space.xl),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                else LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(Space.l)) {
+                else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(Space.l)) {
                     if (channel == null && query.isBlank() && previous.isNotEmpty()) {
                         item { SectionLabel(stringResource(R.string.model_recent)) }
                         itemsIndexed(previous) { _, m -> ModelRow(m, m.id == selected?.id) { chooseModel(m) } }

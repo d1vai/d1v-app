@@ -52,7 +52,7 @@ private fun effortLabel(effort: String) = when (effort) {
 @Composable internal fun ModelSheet(c: RemoteController, catalog: ModelCatalog?, choice: ModelChoice?, disabledReason: Int?, close: () -> Unit, pick: (ModelChoice) -> Unit) {
     var query by remember { mutableStateOf("") }
     var channel by remember(catalog) { mutableStateOf<String?>(null) }
-    Sheet(stringResource(R.string.remote_model), close) {
+    Sheet(stringResource(R.string.remote_model), close, fixedHeight = true) {
         if (catalog == null) {
             if (c.fetchingModels) Progress(R.string.remote_loading_models)
             else EmptyState(Icons.Rounded.CloudOff, stringResource(R.string.remote_no_models),
@@ -68,13 +68,13 @@ private fun effortLabel(effort: String) = when (effort) {
         SearchField(query, { query = it }, stringResource(R.string.remote_search_models), Modifier.padding(horizontal = Space.l))
         if (catalog.providers.size > 1) LazyRow(contentPadding = PaddingValues(horizontal = Space.l),
             horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            item { FilterChip(channel == null, { channel = null }, { Text(stringResource(R.string.model_all_channels)) }) }
+            item { ModelChannelChip(null, stringResource(R.string.model_all_channels), channel == null) { channel = null } }
             itemsIndexed(catalog.providers) { _, p ->
-                FilterChip(channel == p.id, { channel = if (channel == p.id) null else p.id }, { Text(p.name) })
+                ModelChannelChip(p.id, p.name, channel == p.id) { channel = p.id }
             }
         }
         val enabled = disabledReason == null && !c.busy && c.ready
-        LazyColumn(Modifier.weight(1f, fill = false), state = scroll, contentPadding = PaddingValues(Space.l),
+        LazyColumn(Modifier.weight(1f), state = scroll, contentPadding = PaddingValues(Space.l),
             verticalArrangement = Arrangement.spacedBy(Space.s)) {
             disabledReason?.let { item { Hint(stringResource(it)) } }
             if (catalog.info(choice)?.effort == true && query.isBlank() && enabled && (channel == null || channel == choice?.provider)) item {

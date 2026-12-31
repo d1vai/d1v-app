@@ -420,13 +420,45 @@ internal fun finiteRatio(used: Long?, limit: Long?): Float? =
 
 // ---- Over the page -------------------------------------------------------------------------
 
+@Composable
+internal fun ModelChannelChip(channel: String?, label: String, selected: Boolean, onClick: () -> Unit) {
+    val symbol = when {
+        channel == null -> Icons.Rounded.GridView
+        channel.isEmpty() -> Icons.Rounded.AutoAwesome
+        channel.startsWith("agent:") -> Icons.Rounded.Terminal
+        else -> Icons.Rounded.Hub
+    }
+    val colors = MaterialTheme.colorScheme
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = Modifier.widthIn(max = 220.dp),
+        leadingIcon = { Icon(symbol, null, Modifier.size(16.dp)) },
+        trailingIcon = if (selected && channel != null) {
+            { Icon(Icons.Rounded.Check, null, Modifier.size(14.dp)) }
+        } else null,
+        shape = CircleShape,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = colors.surfaceContainer,
+            labelColor = colors.onSurfaceVariant,
+            iconColor = colors.onSurfaceVariant,
+            selectedContainerColor = colors.primaryContainer,
+            selectedLabelColor = colors.onPrimaryContainer,
+            selectedLeadingIconColor = colors.onPrimaryContainer,
+            selectedTrailingIconColor = colors.onPrimaryContainer,
+        ),
+        border = null,
+    )
+}
+
 /** A sheet from the bottom for choices and short forms. Dialogs are only for confirmations. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun Sheet(title: String?, close: () -> Unit, dismissible: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+@Composable internal fun Sheet(title: String?, close: () -> Unit, dismissible: Boolean = true, fixedHeight: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { dismissible || it != SheetValue.Hidden })
     ModalBottomSheet({ if (dismissible) close() }, sheetState = state, containerColor = MaterialTheme.colorScheme.background,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-        Column(Modifier.fillMaxWidth().imePadding()) {
+        Column(Modifier.fillMaxWidth().then(if (fixedHeight) Modifier.fillMaxHeight(0.88f) else Modifier).imePadding()) {
             if (title != null) Text(title, Modifier.fillMaxWidth().padding(horizontal = Space.xl).padding(bottom = Space.m).semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             content()
         }
