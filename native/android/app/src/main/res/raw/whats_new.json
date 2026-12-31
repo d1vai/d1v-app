@@ -1,6 +1,6 @@
 {
   "notes": {
-    "en": ["Model channels have clearer icons and selection. The picker stays the same height as you switch channels."],
-    "zh-Hans": ["模型渠道新增图标，选中状态更清楚。切换渠道时，模型抽屉保持同一高度。"]
+    "en": ["Distinct animations in the session toolbar show when you’re connecting, reconnecting or loading messages."],
+    "zh-Hans": ["会话顶部栏用不同的动效区分连接、重连和内容加载。"]
   }
 }

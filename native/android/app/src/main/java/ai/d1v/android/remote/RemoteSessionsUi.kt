@@ -19,6 +19,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.PI
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -64,6 +72,7 @@ import kotlinx.coroutines.delay
 /** Under the title while the computer is not connected. */
 @Composable internal fun ConnectionBar(c: RemoteController) {
     val phase = c.phase
+    if (c.connectingInToolbar) return
     if (phase == Phase.CONNECTED || phase == Phase.IDLE) return
     if (c.selected != null && phase != Phase.STOPPED) {
         var visible by remember(c, c.selected) { mutableStateOf(false) }
@@ -91,6 +100,58 @@ import kotlinx.coroutines.delay
     }
 }
 
+internal val RemoteController.connectingInToolbar: Boolean
+    get() = phase == Phase.CONNECTING || phase == Phase.SECURING ||
+        (phase == Phase.RECONNECTING && fault != "offline")
+
+@Composable internal fun RemoteToolbarLoading(phase: Phase) {
+    val reconnecting = phase == Phase.RECONNECTING
+    val loading = phase == Phase.CONNECTED
+    val colors = MaterialTheme.colorScheme
+    val tint = if (reconnecting) Tone.Warning.colors().content else colors.primary
+    val label = stringResource(when {
+        reconnecting -> R.string.remote_reconnecting
+        loading -> R.string.ui_loading
+        else -> R.string.remote_connecting
+    })
+    val cycle = rememberInfiniteTransition(label = "Session status")
+    val progress = cycle.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing)),
+        label = "Signal",
+    )
+    Row(
+        Modifier.padding(end = Space.m).widthIn(max = 156.dp)
+            .background(tint.copy(alpha = 0.09f), androidx.compose.foundation.shape.CircleShape)
+            .padding(horizontal = 9.dp, vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher_foreground), null,
+            Modifier.size(19.dp).graphicsLayer { scaleX = 2f; scaleY = 2f },
+        )
+        Canvas(Modifier.size(22.dp, 18.dp)) {
+            val time = progress.value
+            repeat(5) { index ->
+                val delay = when {
+                    reconnecting -> abs(index - 2) * 0.17
+                    loading -> index * 0.14
+                    else -> (2 - abs(index - 2)) * 0.17
+                }
+                val wave = (0.5 + 0.5 * cos(2 * PI * (time - delay))).toFloat()
+                val strength = wave * wave
+                val half = (1.2f + strength * if (loading) 5f else 2.6f).dp.toPx()
+                val x = size.width * (index + 0.5f) / 5
+                drawLine(tint.copy(alpha = 0.32f + 0.68f * strength),
+                    Offset(x, center.y - half), Offset(x, center.y + half), 2.4.dp.toPx(), StrokeCap.Round)
+            }
+        }
+        Text(label, color = tint, style = MaterialTheme.typography.labelMedium,
+            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun Sessions(c: RemoteController, highlighted: String?, info: () -> Unit, usage: () -> Unit, create: () -> Unit) {
     var search by remember(c.computer?.id) { mutableStateOf("") }
@@ -99,11 +160,14 @@ import kotlinx.coroutines.delay
     LaunchedEffect(pulled) { if (pulled) { delay(1_000); pulled = false } }
     val pending = c.timeline.approvals.values.map { it.session }.toSet()
     val sections = remember(c.sessions, search, pending) { sessionSections(c.sessions, search, pending) }
+    val loading = c.connectingInToolbar || (c.ready && !c.sessionsListed)
     Column(Modifier.fillMaxSize()) {
         TopBar(c.computer?.name.orEmpty(), c::leaveHost) {
-            IconAction(Icons.Outlined.DonutLarge, stringResource(R.string.remote_usage), enabled = c.ready, onClick = usage)
-            IconAction(Icons.Outlined.Info, stringResource(R.string.remote_access), enabled = c.grant != null, onClick = info)
-            IconAction(Icons.Rounded.Add, stringResource(R.string.remote_new_session), enabled = c.mayCreate, onClick = create)
+            if (loading) RemoteToolbarLoading(c.phase) else {
+                IconAction(Icons.Outlined.DonutLarge, stringResource(R.string.remote_usage), enabled = c.ready, onClick = usage)
+                IconAction(Icons.Outlined.Info, stringResource(R.string.remote_access), enabled = c.grant != null, onClick = info)
+                IconAction(Icons.Rounded.Add, stringResource(R.string.remote_new_session), enabled = c.mayCreate, onClick = create)
+            }
         }
         ConnectionBar(c)
         c.createError?.takeIf { !c.creating }?.let {
@@ -134,7 +198,7 @@ import kotlinx.coroutines.delay
                                 stringResource(R.string.remote_no_match_detail), action = stringResource(R.string.ui_clear), onAction = { search = "" })
                             c.ready && c.sessionsListed -> EmptyState(Icons.Outlined.Forum, stringResource(R.string.remote_no_sessions),
                                 stringResource(R.string.remote_no_sessions_detail), action = if (c.mayCreate) stringResource(R.string.remote_new_session) else null, onAction = create)
-                            c.phase == Phase.CONNECTING || c.phase == Phase.SECURING -> Progress()
+                            loading -> Unit
                             else -> EmptyState(Icons.Rounded.DesktopAccessDisabled, stringResource(R.string.remote_not_connected),
                                 stringResource(R.string.remote_not_connected_detail))
                         }
