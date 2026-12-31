@@ -3,8 +3,13 @@ import SwiftUI
 
 /// The models of the computer, by provider, with search and reasoning effort.
 struct RemoteModelSheet: View {
+    let session: RemoteComputerSession
     let catalog: LocalModelsListResult?
     let choice: LocalModelChoice?
+    var loading = false
+    var retry: (() -> Void)? = nil
+    @State private var channel: String?
+    @State private var recent: [LocalModelChoice] = []
     /// Why nothing can be chosen.
     let disabledReason: String?
     let pick: (LocalModelChoice) -> Void
@@ -15,9 +20,31 @@ struct RemoteModelSheet: View {
         NavigationStack {
             Group {
                 if let catalog {
-                    list(catalog)
-                } else {
+                    VStack(spacing: 0) {
+                        if catalog.providers.count > 1 {
+                            ScrollView(.horizontal) {
+                                HStack(spacing: DS.Spacing.s) {
+                                    chip(nil, String(localized: "All channels"))
+                                    ForEach(catalog.providers, id: \.key) { provider in
+                                        chip(provider.key, RemoteModels.providerName(provider))
+                                    }
+                                }.padding(.horizontal).padding(.vertical, 6)
+                            }.scrollIndicators(.hidden)
+                        }
+                        list(catalog)
+                    }
+                    .onChange(of: catalog, initial: true) { _, next in
+                        recent = session.recentModels(in: next)
+                        if !next.providers.contains(where: { $0.key == channel }) { channel = nil }
+                    }
+                } else if loading {
                     ProgressView("Loading…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ContentUnavailableView {
+                        Label("Couldn't Load", systemImage: "wifi.exclamationmark")
+                    } actions: {
+                        if let retry { Button("Retry", action: retry).disabled(!session.isConnected) }
+                    }
                 }
             }
             .navigationTitle("Model")
@@ -31,13 +58,28 @@ struct RemoteModelSheet: View {
         .presentationDetents([.large])
     }
 
+    private func chip(_ key: String?, _ title: String) -> some View {
+        let selected = channel == key
+        return Button { channel = selected ? nil : key } label: {
+            HStack(spacing: 5) {
+                if selected { Image(systemName: "checkmark").imageScale(.small) }
+                Text(verbatim: title).lineLimit(1)
+            }
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 13).padding(.vertical, 8)
+            .foregroundStyle(selected ? Color.accentColor : Color.primary)
+            .background(selected ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.09), in: Capsule())
+            .frame(minHeight: 44)
+        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     private func list(_ catalog: LocalModelsListResult) -> some View {
-        let providers = RemoteModels.filtered(catalog.providers, query: query)
+        let providers = RemoteModels.filtered(catalog.providers.filter { channel == nil || $0.key == channel }, query: query)
         return List {
             if let disabledReason {
                 Section { Label(disabledReason, systemImage: "lock").foregroundStyle(.secondary) }
             }
-            if let model = RemoteModels.model(choice, in: catalog), model.supportsEffort, query.isEmpty {
+            if let model = RemoteModels.model(choice, in: catalog), model.supportsEffort, query.isEmpty, channel == nil || channel == choice?.providerKey {
                 Section("Effort") {
                     Picker("Effort", selection: effort) {
                         ForEach(LocalEffort.offered, id: \.self) { effort in
@@ -46,6 +88,30 @@ struct RemoteModelSheet: View {
                     }
                     .pickerStyle(.segmented)
                     .disabled(disabledReason != nil)
+                }
+            }
+            if query.isEmpty && channel == nil && !recent.isEmpty {
+                Section("Recent") {
+                    ForEach(recent, id: \.self) { entry in
+                        if let provider = catalog.provider(entry.provider) {
+                            Button {
+                                pick(entry)
+                                dismiss()
+                            } label: {
+                                HStack {
+                                    Image(systemName: "clock.arrow.circlepath").foregroundStyle(.secondary)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(verbatim: RemoteModels.title(entry, in: catalog))
+                                        Text(verbatim: RemoteModels.providerName(provider)).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if entry.provider == choice?.provider && entry.model == choice?.model {
+                                        Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
+                                    }
+                                }.frame(minHeight: 44).contentShape(Rectangle())
+                            }.tint(.primary).disabled(disabledReason != nil || !session.isConnected)
+                        }
+                    }
                 }
             }
             ForEach(providers, id: \.key) { provider in
@@ -64,6 +130,7 @@ struct RemoteModelSheet: View {
             if providers.isEmpty { ContentUnavailableView.search(text: query) }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search models and providers"))
+        .scrollDismissesKeyboard(.interactively)
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
     }
@@ -80,7 +147,7 @@ struct RemoteModelSheet: View {
         let current = choice?.provider == provider.id && choice?.model == model.id
         return Button {
             pick(LocalModelChoice(provider: provider.id, model: model.id, effort: model.supportsEffort ? choice?.effort : nil))
-            if !model.supportsEffort { dismiss() }
+            if !model.supportsEffort { dismiss() } else { query = ""; channel = provider.key }
         } label: {
             HStack(spacing: DS.Spacing.s) {
                 Text(verbatim: model.displayName)
@@ -94,11 +161,11 @@ struct RemoteModelSheet: View {
                     .opacity(current ? 1 : 0)
                     .accessibilityHidden(true)
             }
-            .frame(minHeight: 28)
+            .frame(minHeight: 36)
             .contentShape(Rectangle())
         }
         .tint(.primary)
-        .disabled(!provider.available || disabledReason != nil)
+        .disabled(!provider.available || disabledReason != nil || !session.isConnected)
         .accessibilityAddTraits(current ? .isSelected : [])
     }
 }

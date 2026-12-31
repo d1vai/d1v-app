@@ -1,6 +1,7 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "All channels": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"全部渠道"}}}},
     "Click the control under the pointer?": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"要点击鼠标指向的控件吗？"}}}},
     "Live audio and video · Gemini": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"实时音视频 · Gemini"}}}},
     "Optional and billed separately. After triple tap, select one window. While Live is connected, its contents and your microphone go to Google. Visual hints may reach your agent. Avoid private windows. Esc stops sharing.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"可选功能，独立计费。连按三次后选择一个窗口。连接期间，窗口画面和麦克风声音将发送至 Google，画面提示可能提供给智能体。请避开敏感窗口，按 Esc 停止共享。"}}}},

@@ -13,6 +13,7 @@ struct ChatComposer: View {
     @State private var showPhotoPicker = false
     @State private var showFileImporter = false
     @State private var dropTargeted = false
+    @State private var choosingModel = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.s) {
@@ -157,6 +158,34 @@ struct ChatComposer: View {
         .accessibilityLabel(Text("Attach image"))
     }
 
+    #if os(iOS)
+    private var modelMenu: some View {
+        Button { focused = false; choosingModel = true } label: {
+            HStack(spacing: 4) {
+                Image(systemName: store.engine == .claude ? "bolt" : "brain")
+                    .imageScale(.small)
+                if let model = store.selectedModel {
+                    Text(verbatim: model.displayName)
+                } else {
+                    store.engine == .claude ? Text("Fast") : Text("Deep Thinking")
+                }
+                Image(systemName: "chevron.up.chevron.down")
+                    .imageScale(.small)
+                    .foregroundStyle(.tertiary)
+            }
+            .font(.footnote)
+            .lineLimit(1)
+            .foregroundStyle(.secondary)
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
+            .expandedHitArea(8)
+        }
+        .disabled(!store.canCompose || store.savingModel)
+        .accessibilityLabel(Text("Model and mode"))
+        .accessibilityValue(Text(verbatim: store.selectedModel?.displayName ?? ""))
+        .sheet(isPresented: $choosingModel) { ProjectModelSheet(store: store) }
+    }
+    #else
     private var modelMenu: some View {
         Menu {
             Picker(selection: Binding(get: { store.engine }, set: { store.selectEngine($0) })) {
@@ -208,6 +237,8 @@ struct ChatComposer: View {
         .disabled(!store.canCompose)
         .accessibilityLabel(Text("Model and mode"))
     }
+
+    #endif
 
     @ViewBuilder
     private var sendButton: some View {
@@ -322,3 +353,67 @@ enum ChatImagePreparer {
         return CGImageDestinationFinalize(destination) ? output as Data : nil
     }
 }
+
+#if os(iOS)
+private struct ProjectModelSheet: View {
+    let store: ChatStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var channel: String?
+
+    private func source(_ model: ChatModel) -> String? {
+        guard let slash = model.id.firstIndex(of: "/") else { return nil }
+        return String(model.id[..<slash])
+    }
+
+    var body: some View {
+        let channels = Set(store.models.compactMap(source)).sorted()
+        let shown = store.models.filter {
+            (channel == nil || source($0) == channel) &&
+            (query.isEmpty || $0.displayName.localizedCaseInsensitiveContains(query) || $0.id.localizedCaseInsensitiveContains(query))
+        }
+        let recent = store.recentModelIDs.compactMap { id in store.models.first { $0.id == id } }
+        NavigationStack {
+            List {
+                Section {
+                    Picker("Mode", selection: Binding(get: { store.engine }, set: { store.selectEngine($0) })) {
+                        Text("Fast").tag(ChatEngine.claude)
+                        Text("Deep Thinking").tag(ChatEngine.codex)
+                    }.pickerStyle(.segmented)
+                    if !channels.isEmpty {
+                        Picker("All channels", selection: $channel) {
+                            Text("All channels").tag(String?.none)
+                            ForEach(channels, id: \.self) { name in Text(verbatim: name).tag(Optional(name)) }
+                        }
+                    }
+                }
+                if query.isEmpty && channel == nil && !recent.isEmpty {
+                    Section("Recent") { ForEach(recent) { row($0) } }
+                }
+                Section("Model") {
+                    if shown.isEmpty { ContentUnavailableView.search(text: query) }
+                    ForEach(shown) { row($0) }
+                }
+            }
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search models and providers"))
+            .textInputAutocapitalization(.never).autocorrectionDisabled().scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Model and mode").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+
+    private func row(_ model: ChatModel) -> some View {
+        Button { store.selectModel(model.id); dismiss() } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: model.displayName)
+                    if let name = source(model) { Text(verbatim: name).font(.caption).foregroundStyle(.secondary) }
+                }
+                Spacer()
+                if model.isFreeTier { Text("Free").font(.caption.bold()).foregroundStyle(.green) }
+                if store.selectedModelID == model.id { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+            }.frame(minHeight: 40).contentShape(Rectangle())
+        }.tint(.primary).disabled(!store.canCompose || store.savingModel)
+    }
+}
+#endif

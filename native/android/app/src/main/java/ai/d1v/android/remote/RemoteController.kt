@@ -232,17 +232,46 @@ internal class RemoteController(
     }
     /** The sheet's "allowed" state has been seen: go on into the sessions. */
     fun finishPairing() { if (pairing is Pairing.Approved) pairing = null }
+    private var grace: Job? = null
+    private var probe: Job? = null
+
     fun suspendScreen() {
+        probe?.cancel()
         background = true
         // Keep the exact pending socket. A reconnect creates a different approval code.
-        if (waiting || pairing is Pairing.Failed) return
+        if (waiting || pairing is Pairing.Failed || phase == Phase.STOPPED) return
+        if (ready && selected != null) {
+            if (grace == null) grace = scope.launch {
+                delay(120_000)
+                if (background) suspendNow()
+            }
+            return
+        }
+        suspendNow()
+    }
+
+    private fun suspendNow() {
         active = false
         disconnect(clear = false)
         phase = Phase.SUSPENDED
     }
     fun resumeScreen() {
+        if (!background) return
         background = false
-        if (active) return
+        grace?.cancel(); grace = null
+        if (active) {
+            val conn = rpc ?: return
+            if (!ready) return
+            val e = epoch
+            probe = scope.launch {
+                val alive = try {
+                    withTimeoutOrNull(3_000) { conn.call("remote.self") } != null
+                } catch (cancel: CancellationException) { throw cancel }
+                catch (_: Exception) { false }
+                if (!alive && isActive && !background && current(e) && rpc === conn && ready) retry()
+            }
+            return
+        }
         active = true
         if (computer == null) { phase = Phase.IDLE; refresh() } else retry()
     }
@@ -274,6 +303,7 @@ internal class RemoteController(
                         if (reason == "paused") hosts = hosts.map { if (it.id == host.id) it.copy(paused = true) else it }
                         phase = Phase.STOPPED; return@launch
                     }
+                    if (background) { suspendNow(); return@launch }
                     phase = Phase.RECONNECTING
                     delay(delayMs); delayMs = (delayMs * 2).coerceAtMost(15_000)
                 }
@@ -336,8 +366,9 @@ internal class RemoteController(
         val conn = rpc ?: return
         if (!ready || !validAccount() || sessions.none { it.id == id }) return
         detail?.cancel(); val generation = slot.advance(); val e = epoch
-        val again = selected == id && loaded
-        selected = id; hasOlder = false; oldest = 0L; loadingOlder = false
+        val again = selected == id && timeline.seen > 0
+        if (!again) { hasOlder = false; oldest = 0L }
+        selected = id; loadingOlder = false
         if (!again) timeline = Timeline()
         replaceLive(); loaded = false; loadFailed = false; catalog = null; commands = emptyList()
         draft = computer?.id?.let { drafts[it to id] }.orEmpty()
@@ -346,15 +377,22 @@ internal class RemoteController(
         val buffer = sortedMapOf<Long, JSONObject>(); pendingEvents = buffer
         detail = scope.launch {
             try {
-                val history = conn.call("events.list", obj("session_id" to id, "before_seq" to 0, "after_seq" to 0, "limit" to 160))
-                if (!current(e) || !slot.accept(generation)) return@launch
-                val events = history.getJSONArray("events").objects()
-                oldest = events.filter { it.optString("session_id") == id }.minOfOrNull { it.getLong("seq") } ?: 0L
-                hasOlder = oldest > 0 && history.optBoolean("has_more")
-                events.forEach { ev -> if (ev.optString("session_id") == id) buffer[ev.getLong("seq")] = ev }
-                timeline = buffer.values.fold(Timeline()) { t, ev -> t.append(id, ev) }
-                pendingEvents = null
+                // The daemon replays events after the cursor before acknowledging subscribe.
+                if (!again) {
+                    val history = conn.call("events.list", obj("session_id" to id, "before_seq" to 0, "after_seq" to 0, "limit" to 160))
+                    if (!current(e) || !slot.accept(generation)) return@launch
+                    val events = history.getJSONArray("events").objects()
+                    oldest = events.filter { it.optString("session_id") == id }.minOfOrNull { it.getLong("seq") } ?: 0L
+                    hasOlder = oldest > 0 && history.optBoolean("has_more")
+                    events.forEach { ev -> if (ev.optString("session_id") == id) buffer[ev.getLong("seq")] = ev }
+                    timeline = buffer.values.fold(Timeline()) { t, ev -> t.append(id, ev) }
+                    buffer.clear()
+                }
                 conn.call("events.subscribe", obj("session_id" to id, "after_seq" to timeline.seen))
+                if (!current(e) || !slot.accept(generation)) return@launch
+                // Live notifications can race the replay. Merge in sequence order.
+                timeline = buffer.values.fold(timeline) { t, ev -> t.append(id, ev) }
+                pendingEvents = null
                 val seq = timeline.seen; val streamRevision = liveBuffer.revision; val revision = sessionRevision
                 val snapshot = conn.call("sessions.get", obj("session_id" to id))
                 if (!current(e) || !slot.accept(generation)) return@launch
@@ -666,6 +704,8 @@ internal class RemoteController(
     }
     fun leaveHost() { disconnect(clear = true); refresh() }
     private fun disconnect(clear: Boolean) {
+        grace?.cancel(); grace = null
+        probe?.cancel(); probe = null
         epoch++; slot.advance(); detail?.cancel(); listing?.cancel(); attempt?.cancel()
         rpc = null; grant = null; busy = false; creating = false; switching = false; loading = false
         loaded = false; pendingEvents = null; replaceLive(); phase = Phase.IDLE; fault = null

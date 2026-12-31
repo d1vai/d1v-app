@@ -61,6 +61,8 @@ final class ChatStore {
 
     private(set) var models: [ChatModel] = []
     private(set) var selectedModelID = ""
+    private(set) var recentModelIDs: [String] = []
+    private(set) var savingModel = false
     private(set) var engine: ChatEngine
 
     private(set) var previewURL: URL?
@@ -392,13 +394,16 @@ final class ChatStore {
     }
 
     func selectModel(_ id: String) {
-        guard id != selectedModelID else { return }
+        guard !savingModel, id != selectedModelID else { return }
+        savingModel = true
         let previous = selectedModelID
         selectedModelID = id
         defaults.set(id, forKey: ChatStore.selectedModelKey)
         Task {
+            defer { savingModel = false }
             do {
                 try await chat.setModel(id)
+                recentModelIDs = Array(([id, previous] + recentModelIDs.filter { $0 != id && $0 != previous }).prefix(5))
             } catch {
                 let apiError = error.asAPIError
                 guard !apiError.isCancelled else { return }

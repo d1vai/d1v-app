@@ -58,6 +58,31 @@ public final class RemoteComputerSession: Identifiable {
     public let store: LocalAgentStore
     /// Unsent composer text per session.
     let drafts = RemoteDrafts()
+    private var pickedModels: [LocalModelChoice] = []
+
+    func rememberModel(_ choice: LocalModelChoice) {
+        pickedModels.removeAll { $0.provider == choice.provider && $0.model == choice.model }
+        pickedModels.insert(choice, at: 0)
+        pickedModels = Array(pickedModels.prefix(5))
+    }
+
+    func recentModels(in catalog: LocalModelsListResult) -> [LocalModelChoice] {
+        let history = store.sessions.sorted { $0.updatedAt > $1.updatedAt }.lazy.map {
+            LocalModelChoice(provider: $0.provider, model: $0.model, effort: $0.effort)
+        }
+        var recent: [LocalModelChoice] = []
+        func add(_ value: LocalModelChoice) {
+            guard let choice = catalog.availableChoice(value),
+                  !recent.contains(where: { $0.provider == choice.provider && $0.model == choice.model }) else { return }
+            recent.append(choice)
+        }
+        for choice in pickedModels { add(choice) }
+        for choice in history {
+            if recent.count == 5 { break }
+            add(choice)
+        }
+        return recent
+    }
     /// Sessions whose approved plan is on its way, so it is not sent twice.
     private(set) var startingPlans: Set<LocalSessionID> = []
     /// From `remote.self`, kept current by `remote.access_changed`. Before the first answer, the
@@ -224,5 +249,15 @@ public final class RemoteComputerSession: Identifiable {
             let folder = session.folder
             return seen.insert(folder).inserted ? folder : nil
         }
+    }
+}
+
+extension LocalModelsListResult {
+    func availableChoice(_ value: LocalModelChoice) -> LocalModelChoice? {
+        guard let provider = provider(value.provider), provider.available,
+              let model = provider.model(value.model) else { return nil }
+        var choice = value
+        if !model.supportsEffort || !LocalEffort.offered.contains(where: { $0 == value.effort }) { choice.effort = nil }
+        return choice
     }
 }

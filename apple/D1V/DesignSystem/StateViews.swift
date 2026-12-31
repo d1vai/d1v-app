@@ -13,12 +13,16 @@ public struct ErrorStateView: View {
     public var body: some View {
         ContentUnavailableView {
             Label("Couldn't Load", systemImage: "wifi.exclamationmark")
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(Color.accentColor)
         } description: {
             Text(verbatim: error.userMessage)
         } actions: {
             if let retry {
                 Button("Try Again", action: retry)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.large)
             }
         }
     }

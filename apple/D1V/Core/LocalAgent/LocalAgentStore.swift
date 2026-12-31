@@ -833,7 +833,7 @@ public final class LocalAgentStore {
     /// sends keep their local value over copies from the daemon: a `session.changed` for an earlier
     /// update can arrive after this change and must not put the earlier values back. On failure
     /// those fields go back to the daemon's values.
-    func update(_ sessionId: LocalSessionID, _ params: LocalSessionsUpdateParams, change: (inout LocalSessionInfo) -> Void) {
+    func update(_ sessionId: LocalSessionID, _ params: LocalSessionsUpdateParams, onSuccess: (() -> Void)? = nil, change: (inout LocalSessionInfo) -> Void) {
         guard let before = directory.patch(sessionId, change), let local = directory[sessionId] else { return }
         refreshDerived()
         editGeneration += 1
@@ -846,6 +846,7 @@ public final class LocalAgentStore {
             do {
                 try await client.updateSession(params)
                 settle(sessionId, generation: generation, failed: false)
+                onSuccess?()
             } catch {
                 settle(sessionId, generation: generation, failed: true)
                 report(error)

@@ -1,12 +1,12 @@
 {
   "notes": {
     "en": [
-      "Switch apps while waiting for Cloud Computer approval without restarting pairing or changing the code.",
-      "If your computer approves while D1V is in the background, return to D1V to continue."
+      "Keep your Cloud Computer conversation connected during short app switches.",
+      "If the connection drops, catch up on missed messages without losing your place or draft."
     ],
     "zh-Hans": [
-      "等待云电脑批准时，切换到其他应用会保留当前配对请求和验证码。",
-      "电脑在后台等待期间批准后，返回 D1V 即可继续连接。"
+      "短暂切换应用时，云电脑对话会尽量保持连接。",
+      "连接中断后自动补齐新消息，保留阅读位置和草稿。"
     ]
   }
 }
